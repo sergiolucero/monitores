@@ -243,7 +243,7 @@ carpeta `data/` de su monitor, así los dos ciclos nunca chocan.
   `nodata` (#cbd5e1). Las etiquetas visibles están en español: Alerta,
   Vigilancia, OK, Desactualizado, Sin datos / Solo catálogo.
 * **Interfaz:** todo el texto visible, documentación y mensajes de scripts están
-  en español; Leaflet 1.9.4 + mapa claro CARTO + Chart.js 4.4.1 vía CDN; pila de
+  en español; Leaflet 1.9.4 + mapa claro Esri (World Light Gray, sin clave) + Chart.js 4.4.1 vía CDN; pila de
   fuentes del sistema; CSS inline en cada `index.html`; lógica en `app.js`; sin
   paso de compilación ni framework.
 * **Procedencia:** cada instantánea lleva `generated_utc` y etiquetas de fuente;
