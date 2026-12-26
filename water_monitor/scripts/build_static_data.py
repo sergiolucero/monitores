@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Build the static JSON data files served by GitHub Pages.
+"""Construye los archivos JSON estáticos servidos por GitHub Pages.
 
-Inputs:
-  * data/santiago.duckdb (produced by openaq_duckdb_santiago.ipynb)
+Entradas:
+  * data/santiago.duckdb (generado por openaq_duckdb_santiago.ipynb)
   * data/stations/<city>_stations.json + data/live/*.json (fetch_dga.py)
-  * data/raw/gemstat_chl.csv (optional, process_gemstat.py)
+  * data/raw/gemstat_chl.csv (opcional, process_gemstat.py)
 
-Outputs (all committed, compact):
+Salidas (todas confirmadas y compactas):
   * data/latest/<city>.json
   * data/stations_geo.json
   * data/history/baseline_stats.json
@@ -68,14 +68,14 @@ def infer_type(name: str, type_raw: str = "") -> str:
     n = (name or "").lower()
     t = (type_raw or "").lower()
     if "embalse" in n or "lago" in n or "laguna" in n or "lago" in t:
-        return "lake"
+        return "lago/embalse"
     if "pozo" in n or "noria" in n or "nivel" in t or "pozo" in t:
-        return "groundwater"
+        return "agua subterránea"
     if "canal" in n or "compuerta" in n:
         return "canal"
     if "quebrada" in n or "estero" in n or "vertiente" in n:
-        return "stream"
-    return "river"
+        return "estero"
+    return "río"
 
 
 def clean_num(v):
@@ -340,7 +340,7 @@ def attach_hydrometric(stations: dict, alerts: list, embalses: list,
             st = make_station_base(
                 e["id"], (e.get("name") or e["id"]).title(), e.get("lat"),
                 e.get("lon"), basin=None, subbasin=None, source="DGA-Embalse",
-                city=city_id, type="lake",
+                city=city_id, type="lago/embalse",
                 has={"lab": False, "sensor": True, "flow": False},
                 parameters=["Nivel embalse", "Volumen embalse"],
             )
@@ -365,8 +365,8 @@ def build_santiago(con, has_duck: bool, registry, alerts, embalses) -> dict:
     city = next(c for c in registry["cities"] if c["id"] == "santiago")
     stations: dict[str, dict] = {}
 
-    # Without the DuckDB lab/sensor layers (e.g. hourly CI run), preserve the
-    # committed validated readings/series and only refresh the live tier.
+    # Sin las capas de laboratorio/sensor de DuckDB (p. ej. ejecución horaria de CI),
+    # conservar las lecturas/series validadas confirmadas y refrescar solo el nivel en vivo.
     if not has_duck:
         existing = read_json(LATEST_DIR / "santiago.json") or {}
         for st in existing.get("stations", []):
@@ -679,19 +679,19 @@ def main() -> int:
     has_duck = duckdb is not None and DUCKDB_PATH.exists()
     con = duckdb.connect(str(DUCKDB_PATH), read_only=True) if has_duck else None
     if not has_duck:
-        print("[build] data/santiago.duckdb not found — Santiago lab/sensor "
-              "layers will be sparse")
+        print("[build] no se encontró data/santiago.duckdb — las capas de "
+              "laboratorio/sensor de Santiago quedarán escasas")
 
     alerts, embalses = load_hydrometric()
     if not alerts:
-        print("[build] data/live/dga_alertas.json missing — run fetch_dga.py")
+        print("[build] falta data/live/dga_alertas.json — ejecuta fetch_dga.py")
 
     standards = build_standards(con, has_duck)
     if standards and (has_duck or not (DATA / "standards.json").exists()):
         write_json(DATA / "standards.json", {
             "generated_utc": now_utc(),
             "sources": ["DS 53/2013 (Mapocho MP-1/MP-2, Lampa LA-1)",
-                        "NCh 1333 irrigation water quality"],
+                        "NCh 1333 calidad de agua de riego"],
             "limits": standards,
         })
 
@@ -718,12 +718,12 @@ def main() -> int:
             doc = build_other_city(city, alerts, embalses)
         doc["generated_utc"] = now_utc()
         doc["sources_note"] = (
-            "Live/validated layers per SOURCES.md; GEMStat portal export "
-            "requires login, baseline here is DGA 2020-2025 + SMA 2026."
+            "Capas en vivo/validadas según SOURCES.md; la exportación del portal "
+            "GEMStat requiere inicio de sesión, aquí la línea base es DGA 2020-2025 + SMA 2026."
         )
         write_json(LATEST_DIR / f"{city['id']}.json", doc)
         docs.append(doc)
-        print(f"[build] {city['id']}: {len(doc['stations'])} stations -> "
+        print(f"[build] {city['id']}: {len(doc['stations'])} estaciones -> "
               f"data/latest/{city['id']}.json")
         if con is not None and wanted and city["id"] != "santiago":
             pass
@@ -744,7 +744,7 @@ def main() -> int:
                 all_docs.append(existing)
         write_json(DATA / "stations_geo.json", build_geojson(all_docs))
 
-    print("[build] done")
+    print("[build] listo")
     return 0
 
 

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>OpenWAQ Chile · Live Water &amp; Air Monitors</title>
+<title>OpenWAQ Chile · Monitores en vivo de Agua y Aire</title>
 <style>
   :root {
     --bg: #f4f7fa; --panel: #fff; --ink: #0f172a; --muted: #64748b;
@@ -96,17 +96,17 @@
 <header>
   <div class="wrap">
     <div class="eyebrow">OpenWAQ Chile · github.com/sergiolucero/monitors</div>
-    <h1>Live Water &amp; Air Monitors</h1>
+    <h1>Monitores en vivo de Agua y Aire</h1>
     <p>
-      Two zero-backend, GitHub-Pages dashboards over official Chilean open data.
-      Hourly GitHub Actions refresh live layers; monthly runs rebuild validated
-      baselines. Default views: Santiago de Chile — Maipo–Mapocho basin and the
-      national SINCA air network.
+      Dos tableros sin backend sobre datos abiertos oficiales de Chile, publicados en GitHub Pages.
+      GitHub Actions actualiza cada hora las capas en vivo; ejecuciones mensuales reconstruyen las
+      líneas base validadas. Vistas por defecto: Santiago de Chile — cuenca Maipo–Mapocho y la red
+      nacional de aire SINCA.
     </p>
     <div class="badges">
-      <span class="badge">No API keys required</span>
-      <span class="badge">Static JSON + Leaflet + Chart.js</span>
-      <span class="badge">DGA · SINCA · SMA · Zenodo CC-BY-4.0</span>
+      <span class="badge">Sin claves de API obligatorias</span>
+      <span class="badge">JSON estático + Leaflet + Chart.js</span>
+      <span class="badge">DGA · SINCA · SMA · OpenAQ · Zenodo CC-BY-4.0</span>
     </div>
   </div>
 </header>
@@ -117,23 +117,23 @@
       <div class="card-top">
         <div class="card-icon">💧</div>
         <div>
-          <h2>Water Monitor</h2>
-          <p>GEMStat / DGA two-tier water quality · Santiago default + 5 regions</p>
+          <h2>Monitor de Agua</h2>
+          <p>Calidad de agua en dos niveles GEMStat / DGA · Santiago por defecto + 5 regiones</p>
         </div>
       </div>
       <div class="card-body">
         <div class="stat-row" id="waterStats">
-          <div class="stat"><div class="l">Basin status</div><div class="v">…</div></div>
-          <div class="stat"><div class="l">Active alerts</div><div class="v">…</div></div>
-          <div class="stat"><div class="l">Stations</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Estado de cuenca</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Alertas activas</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Estaciones</div><div class="v">…</div></div>
         </div>
         <p class="desc">
-          Live DGA hydrometric alerts, reservoirs and 30-minute pH/EC/turbidity
-          sensors paired with the 2026 SMA enforcement lab record and DGA
-          2020–2025 baseline. Thresholds: DS 53/2013 &amp; NCh 1333.
+          Alertas hidrométricas DGA en vivo, embalses y sensores de pH/CE/turbidez cada 30 minutos,
+          junto al registro de fiscalización SMA 2026 y la línea base DGA 2020–2025.
+          Umbrales: DS 53/2013 y NCh 1333.
         </p>
-        <div class="meta" id="waterMeta">loading…</div>
-        <span class="go">Open water monitor →</span>
+        <div class="meta" id="waterMeta">cargando…</div>
+        <span class="go">Abrir monitor de agua →</span>
       </div>
     </a>
 
@@ -141,50 +141,51 @@
       <div class="card-top">
         <div class="card-icon">🌤️</div>
         <div>
-          <h2>Air Monitor</h2>
-          <p>SINCA (MMA) official real-time network · 121 stations nationwide</p>
+          <h2>Monitor de Aire</h2>
+          <p>Red oficial SINCA (MMA) en tiempo real · 121 estaciones en el país</p>
         </div>
       </div>
       <div class="card-body">
         <div class="stat-row" id="airStats">
-          <div class="stat"><div class="l">Stations</div><div class="v">…</div></div>
-          <div class="stat"><div class="l">Worst ICAP</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Estaciones</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Peor ICAP</div><div class="v">…</div></div>
           <div class="stat"><div class="l">PM2.5 24 h</div><div class="v">…</div></div>
         </div>
         <p class="desc">
-          Hourly PM2.5, PM10, NO₂, SO₂, CO and O₃ across 15 regions with
-          official SINCA ICAP labels and rolled 24-hour WHO 2021 guideline
-          comparisons. Filter by region or the six shared study cities.
+          PM2.5, PM10, NO₂, SO₂, CO y O₃ horarios en 15 regiones, con etiquetas ICAP oficiales de
+          SINCA, comparación con guías OMS 2021 a 24 horas y contraste opcional con OpenAQ.
+          Filtra por región o por las seis ciudades de estudio.
         </p>
-        <div class="meta" id="airMeta">loading…</div>
-        <span class="go">Open air monitor →</span>
+        <div class="meta" id="airMeta">cargando…</div>
+        <span class="go">Abrir monitor de aire →</span>
       </div>
     </a>
   </div>
   <div class="err" id="err"></div>
 
-  <h2 class="section-title">How the loop works</h2>
+  <h2 class="section-title">Cómo funciona el ciclo</h2>
   <div class="how">
     <div class="step">
-      <b>1 · Hourly live fetch</b>
-      <span><code>update-water.yml</code> pulls DGA hydrometric alerts, reservoirs and station catalogues; <code>update-air.yml</code> pulls the national SINCA JSON feed.</span>
+      <b>1 · Descarga horaria en vivo</b>
+      <span><code>update-water.yml</code> obtiene alertas hidrométricas DGA, embalses y catálogos de estaciones; <code>update-air.yml</code> obtiene la red nacional SINCA y el contraste opcional OpenAQ.</span>
     </div>
     <div class="step">
-      <b>2 · Static JSON &amp; alerts</b>
-      <span>Scripts normalise readings, compute threshold/baseline flags and commit small JSON snapshots into each monitor's <code>data/</code> folder.</span>
+      <b>2 · JSON estático y alertas</b>
+      <span>Los scripts normalizan las lecturas, calculan umbrales y desvíos respecto de la línea base, y confirman instantáneas JSON pequeñas en la carpeta <code>data/</code> de cada monitor.</span>
     </div>
     <div class="step">
-      <b>3 · Pages frontends</b>
-      <span>Single-page Leaflet + Chart.js apps read only static files. A monthly workflow refreshes the validated baseline from the Zenodo record.</span>
+      <b>3 · Frontends en Pages</b>
+      <span>Aplicaciones de una página con Leaflet + Chart.js que solo leen archivos estáticos. Un flujo mensual refresca la línea base validada desde el registro de Zenodo.</span>
     </div>
   </div>
 </main>
 
 <footer>
-  Water data: DGA (MOP), SMA 2026 enforcement record curated by Galbán-Malagón et al. (Zenodo
+  Datos de agua: DGA (MOP), registro de fiscalización SMA 2026 curado por Galbán-Malagón et al. (Zenodo
   <a href="https://doi.org/10.5281/zenodo.25573961" target="_blank" rel="noopener">10.5281/zenodo.25573961</a>, CC-BY-4.0).
-  Air data: <a href="https://sinca.mma.gob.cl/" target="_blank" rel="noopener">SINCA</a> (MMA Chile).
-  Indicators are informative; consult the official services for compliance decisions.
+  Datos de aire: <a href="https://sinca.mma.gob.cl/" target="_blank" rel="noopener">SINCA</a> (MMA Chile);
+  contraste opcional: <a href="https://openaq.org/" target="_blank" rel="noopener">OpenAQ</a>.
+  Los indicadores son informativos; para decisiones de cumplimiento consulta los servicios oficiales.
 </footer>
 
 <script>
@@ -193,6 +194,7 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmtTs = (ts) => ts ? String(ts).replace("T", " ").slice(0, 16) : "—";
+  const STATUS_ES = { alert: "ALERTA", watch: "VIGILANCIA", ok: "OK", stale: "DESACTUALIZADO", nodata: "SIN DATOS" };
   const load = async (p) => {
     const r = await fetch(p, { cache: "no-store" });
     if (!r.ok) throw new Error(p + " → HTTP " + r.status);
@@ -213,34 +215,34 @@
       const d = w.value, k = d.kpis || {};
       const status = k.basin_status || "nodata";
       document.getElementById("waterStats").innerHTML =
-        stat("Santiago status", status.toUpperCase(), status, status) +
-        stat("Active alerts", k.active_alerts ?? 0, (k.active_alerts ?? 0) > 0 ? "alert" : "ok") +
-        stat("Stations", k.stations_total ?? (d.stations || []).length);
+        stat("Estado Santiago", STATUS_ES[status] || status.toUpperCase(), status, status) +
+        stat("Alertas activas", k.active_alerts ?? 0, (k.active_alerts ?? 0) > 0 ? "alert" : "ok") +
+        stat("Estaciones", k.stations_total ?? (d.stations || []).length);
       document.getElementById("waterMeta").textContent =
-        `Snapshot ${fmtTs(d.generated_utc)} UTC · ${k.stations_live ?? 0} live · ${k.stations_lab ?? 0} validated lab`;
+        `Instantánea ${fmtTs(d.generated_utc)} UTC · ${k.stations_live ?? 0} en vivo · ${k.stations_lab ?? 0} laboratorio validado`;
     } else {
-      document.getElementById("waterMeta").textContent = "water snapshot unavailable";
+      document.getElementById("waterMeta").textContent = "instantánea de agua no disponible";
     }
     if (a.status === "fulfilled") {
       const d = a.value, k = d.kpis || {};
       document.getElementById("airStats").innerHTML =
-        stat("Stations", k.stations_reporting ?? 0) +
-        stat("Worst ICAP", k.worst_icap != null ? Math.round(k.worst_icap) : "—",
+        stat("Estaciones", k.stations_reporting ?? 0) +
+        stat("Peor ICAP", k.worst_icap != null ? Math.round(k.worst_icap) : "—",
              (k.worst_icap || 0) >= 150 ? "alert" : (k.worst_icap || 0) >= 100 ? "watch" : "ok") +
         stat("PM2.5 24 h", (k.pm25_mean_24h != null ? k.pm25_mean_24h : "—") + " µg/m³",
              (k.pm25_mean_24h || 0) > 15 ? "alert" : "ok");
       document.getElementById("airMeta").textContent =
-        `Snapshot ${fmtTs(d.generated_utc)} UTC · ${k.active_alerts ?? 0} alerts · ${k.active_watch ?? 0} watch · ${k.regions ?? 0} regions`;
+        `Instantánea ${fmtTs(d.generated_utc)} UTC · ${k.active_alerts ?? 0} alertas · ${k.active_watch ?? 0} vigilancia · ${k.regions ?? 0} regiones`;
     } else {
-      document.getElementById("airMeta").textContent = "air snapshot unavailable";
+      document.getElementById("airMeta").textContent = "instantánea de aire no disponible";
     }
     const failed = results.filter((r) => r.status === "rejected");
     if (failed.length) {
       const e = document.getElementById("err");
       e.style.display = "block";
       e.textContent =
-        "Some snapshots could not be loaded (serve the repo root with " +
-        "python -m http.server 8000 rather than file://). Details: " +
+        "No se pudieron cargar algunas instantáneas (sirve la raíz del repositorio con " +
+        "python -m http.server 8000 en vez de file://). Detalle: " +
         failed.map((f) => f.reason.message).join("; ");
     }
   })();

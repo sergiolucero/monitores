@@ -1,0 +1,8 @@
+{
+ "generated_utc": "2026-12-26T04:36:02+00:00",
+ "source": "OpenAQ v3",
+ "source_url": "https://openaq.org/",
+ "status": "not_configured",
+ "message": "OpenAQ no está configurado: falta el secreto OPENAQ_API_KEY (clave gratuita en explore.openaq.org/register).",
+ "stations": []
+}

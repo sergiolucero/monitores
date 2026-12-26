@@ -1,8 +1,8 @@
-name: Update Air Monitor
+name: Actualizar monitor de aire
 
 on:
   schedule:
-    - cron: '25 * * * *'   # hourly at :25 UTC
+    - cron: '25 * * * *'   # cada hora a los :25 UTC
   workflow_dispatch:
 
 permissions:
@@ -16,31 +16,40 @@ jobs:
   fetch-air:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Clonar repositorio
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Configurar Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Install lightweight dependencies
+      - name: Instalar dependencias livianas
         run: pip install requests
 
-      - name: Fetch SINCA official air quality JSON
+      - name: Obtener JSON oficial de calidad del aire SINCA
         run: |
-          # SINCA blocks GitHub-hosted runner IPs (403). The dashboard fetches
-          # SINCA live in the visitor's browser with the committed air.json as
-          # fallback, so a blocked CI fetch is non-fatal; if the runner can
-          # reach SINCA, the fresh snapshot is committed below.
+          # SINCA bloquea las IP de los runners de GitHub (403). El tablero consulta
+          # SINCA en vivo desde el navegador del visitante y usa air.json confirmado
+          # como respaldo; por eso un bloqueo en CI no es fatal. Si el runner logra
+          # alcanzar SINCA, la instantánea nueva se confirma más abajo.
           python air_monitor/scripts/fetch_air.py || \
-            echo "::warning::SINCA unreachable from CI (expected geo-block); serving browser-live fetch + committed snapshot"
+            echo "::warning::SINCA inalcanzable desde CI (geobloqueo esperado); se sirve consulta en vivo en el navegador + instantánea confirmada"
 
-      - name: Commit updated air data
+      - name: Obtener contraste opcional OpenAQ
+        env:
+          OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
+        run: |
+          # Fuente de contraste opcional (solo aire). Sin OPENAQ_API_KEY el script
+          # no falla: publica estado 'not_configured' o conserva la instantánea previa.
+          python air_monitor/scripts/fetch_openaq.py || \
+            echo "::warning::No se pudo actualizar el contraste OpenAQ (opcional)"
+
+      - name: Confirmar datos de aire actualizados
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add air_monitor/data/air.json
+          git add air_monitor/data/air.json air_monitor/data/openaq.json
           git diff --staged --quiet || \
-            git commit -m "chore(air): hourly SINCA data update"
+            git commit -m "chore(aire): actualización horaria SINCA / OpenAQ"
           git push

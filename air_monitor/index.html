@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>OpenWAQ Air · SINCA Chile Live Air Quality</title>
+<title>OpenWAQ Aire · Calidad del Aire SINCA Chile</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
@@ -107,12 +107,17 @@
   .map-head .sub { color: var(--muted); font-size: 12px; }
   .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; font-size: 11.5px; color: #334155; }
   .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .oa-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: #5b21b6; cursor: pointer; user-select: none; }
+  .oa-note { font-size: 11.5px; color: #475569; line-height: 1.5; margin: 4px 2px 10px; }
+  .oa-link { color: #6d28d9; font-weight: 600; text-decoration: none; }
+  .oa-link:hover { text-decoration: underline; }
   .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
   .dot.alert { background: var(--alert); }
   .dot.watch { background: var(--watch); }
   .dot.ok { background: var(--ok); }
   .dot.stale { background: var(--stale); }
   .dot.nodata { background: var(--nodata); }
+  .dot.openaq { background: transparent; border: 2px dashed #7c3aed; }
 
   .side { display: flex; flex-direction: column; min-height: 0; }
   .city-note {
@@ -246,43 +251,43 @@
   <div class="brand">
     <div class="mark" aria-hidden="true"></div>
     <div>
-      <h1>OpenWAQ Air · SINCA Chile</h1>
-      <p>Official MMA real-time air quality · hourly PM2.5 / PM10 / NO₂ / SO₂ / CO / O₃</p>
-      <a href="../">← Landing hub</a> · <a href="../water_monitor/">Water monitor</a>
+      <h1>OpenWAQ Aire · SINCA Chile</h1>
+      <p>Calidad del aire oficial MMA en tiempo real · PM2.5 / PM10 / NO₂ / SO₂ / CO / O₃ horarios</p>
+      <a href="../">← Inicio</a> · <a href="../water_monitor/">Monitor de agua</a>
     </div>
   </div>
   <div>
-    <label for="regionSelect">Region / City</label><br />
-    <select id="regionSelect" aria-label="Select region or city"></select>
+    <label for="regionSelect">Región / Ciudad</label><br />
+    <select id="regionSelect" aria-label="Seleccionar región o ciudad"></select>
   </div>
-  <div class="sync" id="syncInfo">loading…</div>
+  <div class="sync" id="syncInfo">cargando…</div>
 </header>
 
 <div class="banner" id="banner"></div>
 
-<section class="kpis" aria-label="Key indicators">
+<section class="kpis" aria-label="Indicadores clave">
   <div class="kpi">
-    <div class="k-label">Stations reporting</div>
+    <div class="k-label">Estaciones reportando</div>
     <div class="k-value" id="kpiStations">—</div>
     <div class="k-sub" id="kpiStationsSub">&nbsp;</div>
   </div>
   <div class="kpi">
-    <div class="k-label">Worst ICAP</div>
+    <div class="k-label">Peor ICAP</div>
     <div class="k-value" id="kpiIcap">—</div>
     <div class="k-sub" id="kpiIcapSub">&nbsp;</div>
   </div>
   <div class="kpi">
-    <div class="k-label">PM2.5 mean 24 h</div>
+    <div class="k-label">PM2.5 promedio 24 h</div>
     <div class="k-value" id="kpiPm25">—</div>
     <div class="k-sub" id="kpiPm25Sub">&nbsp;</div>
   </div>
   <div class="kpi">
-    <div class="k-label">Above WHO guideline</div>
+    <div class="k-label">Sobre guía OMS</div>
     <div class="k-value" id="kpiWho">—</div>
     <div class="k-sub" id="kpiWhoSub">&nbsp;</div>
   </div>
   <div class="kpi">
-    <div class="k-label">Latest reading</div>
+    <div class="k-label">Última lectura</div>
     <div class="k-value" id="kpiLatest" style="font-size:17px">—</div>
     <div class="k-sub" id="kpiLatestSub">&nbsp;</div>
   </div>
@@ -292,14 +297,16 @@
   <section class="panel map-wrap">
     <div class="map-head">
       <div>
-        <div class="title" id="mapTitle">Chile — SINCA network</div>
+        <div class="title" id="mapTitle">Chile — Red SINCA</div>
         <div class="sub" id="mapSub">&nbsp;</div>
       </div>
-      <div class="legend" aria-label="Status legend">
-        <span><i class="dot alert"></i>Alert</span>
-        <span><i class="dot watch"></i>Watch</span>
+      <div class="legend" aria-label="Leyenda de estado">
+        <span><i class="dot alert"></i>Alerta</span>
+        <span><i class="dot watch"></i>Vigilancia</span>
         <span><i class="dot ok"></i>OK</span>
-        <span><i class="dot nodata"></i>No data</span>
+        <span><i class="dot nodata"></i>Sin datos</span>
+        <span title="Estaciones de contraste OpenAQ"><i class="dot openaq"></i>OpenAQ</span>
+        <label class="oa-toggle" title="Mostrar u ocultar estaciones de contraste OpenAQ"><input type="checkbox" id="toggleOpenaq" checked /> OpenAQ (contraste)</label>
       </div>
     </div>
     <div id="map"></div>
@@ -308,18 +315,19 @@
   <aside class="panel side">
     <div class="city-note" id="cityNote"></div>
     <div class="tabs" role="tablist">
-      <button class="tab active" data-tab="stations" role="tab">Stations</button>
-      <button class="tab" data-tab="exceed" role="tab">Exceedances</button>
-      <button class="tab" data-tab="pollutants" role="tab">Pollutants</button>
+      <button class="tab active" data-tab="stations" role="tab">Estaciones</button>
+      <button class="tab" data-tab="exceed" role="tab">Superaciones</button>
+      <button class="tab" data-tab="pollutants" role="tab">Contaminantes</button>
+      <button class="tab" data-tab="openaq" role="tab">OpenAQ</button>
     </div>
     <div class="filter-row" id="stationFilters">
-      <input id="stationSearch" type="search" placeholder="Search station…" aria-label="Search station" />
-      <select id="statusFilter" aria-label="Filter by status">
-        <option value="">All statuses</option>
-        <option value="alert">Alert</option>
-        <option value="watch">Watch</option>
+      <input id="stationSearch" type="search" placeholder="Buscar estación…" aria-label="Buscar estación" />
+      <select id="statusFilter" aria-label="Filtrar por estado">
+        <option value="">Todos los estados</option>
+        <option value="alert">Alerta</option>
+        <option value="watch">Vigilancia</option>
         <option value="ok">OK</option>
-        <option value="nodata">No data</option>
+        <option value="nodata">Sin datos</option>
       </select>
     </div>
     <div class="tab-body" id="tabBody"></div>
@@ -327,23 +335,26 @@
 </main>
 
 <p class="footnote">
-  Source: <a href="https://sinca.mma.gob.cl/" target="_blank" rel="noopener">SINCA</a> (Ministerio del Medio Ambiente, Chile).
-  The dashboard fetches the SINCA national JSON directly in your browser (live), falling back to the committed
-  snapshot in <code>data/air.json</code> if that request is blocked; <code>update-air.yml</code> refreshes the
-  snapshot whenever GitHub's runners can reach SINCA.
-  Bands &amp; official labels follow SINCA's ICAP index and tooltip text; the WHO 2021 24-hour guideline comparison
-  (PM2.5 15, PM10 45 µg/m³; NO₂ 25, SO₂ 40, O₃ 100 µg/m³; CO 4 mg/m³) is rolled by this dashboard from hourly data and is
-  indicative, not a compliance determination.
+  Fuente principal: <a href="https://sinca.mma.gob.cl/" target="_blank" rel="noopener">SINCA</a> (Ministerio del Medio Ambiente, Chile).
+  El tablero consulta el JSON nacional de SINCA directamente en tu navegador (en vivo) y usa como respaldo la
+  instantánea confirmada en <code>data/air.json</code> si la solicitud se bloquea; <code>update-air.yml</code> refresca
+  esa instantánea cuando los runners de GitHub logran alcanzar SINCA.
+  <b>Contraste opcional:</b> <a href="https://openaq.org/" target="_blank" rel="noopener">OpenAQ</a> (agregador abierto,
+  solo aire) se muestra como capa independiente cuando está configurada la clave gratuita <code>OPENAQ_API_KEY</code>
+  en los secretos del repositorio; ver pestaña <b>OpenAQ</b>.
+  Las bandas y etiquetas oficiales siguen el índice ICAP y el texto de SINCA; la comparación con la guía OMS 2021
+  de 24 horas (PM2.5 15, PM10 45 µg/m³; NO₂ 25, SO₂ 40, O₃ 100 µg/m³; CO 4 mg/m³) es calculada por este tablero a
+  partir de datos horarios y es indicativa, no una determinación de cumplimiento.
 </p>
 
 <div class="modal" id="stationModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
   <div class="modal-card">
     <div class="modal-head">
       <div>
-        <h2 id="modalTitle">Station</h2>
+        <h2 id="modalTitle">Estación</h2>
         <div class="meta" id="modalMeta"></div>
       </div>
-      <button id="modalClose" aria-label="Close station details">×</button>
+      <button id="modalClose" aria-label="Cerrar detalle de estación">×</button>
     </div>
     <div class="modal-body" id="modalBody"></div>
   </div>

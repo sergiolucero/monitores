@@ -6,9 +6,26 @@
     stale: "#64748b", nodata: "#cbd5e1"
   };
   const STATUS_LABEL = {
-    alert: "Alert", watch: "Watch", ok: "OK", stale: "Stale",
-    nodata: "Catalogue only"
+    alert: "Alerta", watch: "Vigilancia", ok: "OK", stale: "Desactualizado",
+    nodata: "Solo catálogo"
   };
+  const KIND_LABEL = {
+    regulatory: "normativa", anomaly: "anomalía", hydrometric_alert: "alerta hidrométrica"
+  };
+  const SOURCE_LABEL = {
+    live_dga: "sensor DGA en vivo",
+    live_dga_hidrometrica: "DGA hidrométrica en vivo",
+    gemstat_validated: "laboratorio validado",
+    "DGA/SMA": "DGA/SMA"
+  };
+  const TYPE_LABEL = {
+    river: "río", stream: "estero", lake: "lago/embalse",
+    groundwater: "agua subterránea", canal: "canal",
+    "río": "río", "estero": "estero", "lago/embalse": "lago/embalse",
+    "agua subterránea": "agua subterránea", "canal": "canal"
+  };
+  function sourceLabel(s) { return SOURCE_LABEL[s] || s || ""; }
+  function typeLabel(t) { return TYPE_LABEL[t] || t || ""; }
   const SERIES_COLORS = ["#0b6bcb", "#0f766e", "#7c3aed", "#be123c", "#b45309"];
 
   const state = {
@@ -89,11 +106,11 @@
       await selectCity(sel.value);
     } catch (err) {
       showBanner(
-        "Could not load the static data files (" + err.message + "). " +
-        "If you opened index.html via file://, serve the folder instead: " +
+        "No se pudieron cargar los archivos de datos estáticos (" + err.message + "). " +
+        "Si abriste index.html vía file://, sirve la carpeta con " +
         "python -m http.server 8000 → http://localhost:8000/"
       );
-      $("syncInfo").textContent = "data load failed";
+      $("syncInfo").textContent = "error al cargar datos";
     }
   }
 
@@ -127,21 +144,21 @@
     const k = doc.kpis || {};
     const status = k.basin_status || "nodata";
     $("kpiStatus").innerHTML = pillHtml(status);
-    $("kpiStatusSub").textContent = `${k.stations_total || 0} stations in ${city.name}`;
+    $("kpiStatusSub").textContent = `${k.stations_total || 0} estaciones en ${city.name}`;
     $("kpiAlerts").textContent = k.active_alerts ?? 0;
     $("kpiAlerts").style.color = (k.active_alerts ?? 0) > 0 ? "var(--alert)" : "var(--ink)";
-    $("kpiAlertsSub").textContent = `${k.total_flags ?? 0} flags inside freshness window`;
+    $("kpiAlertsSub").textContent = `${k.total_flags ?? 0} marcas dentro de la ventana de vigencia`;
     $("kpiWatch").textContent = k.active_watch ?? 0;
     $("kpiWatch").style.color = (k.active_watch ?? 0) > 0 ? "var(--watch)" : "var(--ink)";
-    $("kpiWatchSub").textContent = "baseline anomalies & near-limit";
+    $("kpiWatchSub").textContent = "anomalías de línea base y cercanas al límite";
     $("kpiStations").textContent = k.stations_live ?? 0;
     $("kpiStationsSub").textContent =
-      `${k.stations_lab ?? 0} validated lab · ${k.stations_total ?? 0} total`;
+      `${k.stations_lab ?? 0} laboratorio validado · ${k.stations_total ?? 0} en total`;
     $("kpiLatest").textContent = fmtTs(k.last_reading_ts || doc.generated_utc);
-    $("kpiLatestSub").textContent = "newest reading in the static snapshot";
+    $("kpiLatestSub").textContent = "lectura más reciente de la instantánea estática";
     $("syncInfo").innerHTML =
-      `Snapshot: ${esc(fmtTs(doc.generated_utc))} UTC<br>` +
-      `City: ${esc(city.name)}`;
+      `Instantánea: ${esc(fmtTs(doc.generated_utc))} UTC<br>` +
+      `Ciudad: ${esc(city.name)}`;
   }
 
   function updateCityNote(city, doc) {
@@ -150,11 +167,11 @@
     $("cityNote").innerHTML =
       `<b>${esc(city.name)}</b> · ${esc(city.headline || city.basins.join(" / "))}` +
       `<div class="chips">${chips}</div>` +
-      `<div style="margin-top:6px;color:#64748b">Reference time: ${esc(fmtTs(k.reference_ts))} ` +
-      `· live window start: ${esc(fmtTs(k.active_window_start))}</div>`;
+      `<div style="margin-top:6px;color:#64748b">Hora de referencia: ${esc(fmtTs(k.reference_ts))} ` +
+      `· inicio de ventana activa: ${esc(fmtTs(k.active_window_start))}</div>`;
     $("mapTitle").textContent = `${city.name} — ${city.basins.join(" / ")}`;
     $("mapSub").textContent =
-      `${k.stations_live ?? 0} live · ${k.stations_lab ?? 0} validated · ${k.stations_total ?? 0} stations`;
+      `${k.stations_live ?? 0} en vivo · ${k.stations_lab ?? 0} validadas · ${k.stations_total ?? 0} estaciones`;
   }
 
   function drawStations(city, doc) {
@@ -172,8 +189,8 @@
       });
       marker.bindTooltip(
         `<b>${esc(st.name)}</b><br>` +
-        `${esc(STATUS_LABEL[status] || status)} · ${esc(st.source || "")}<br>` +
-        (st.latest_ts ? `Latest: ${esc(fmtTs(st.latest_ts))}` : "No live reading"),
+        `${esc(STATUS_LABEL[status] || status)} · ${esc(sourceLabel(st.source))}<br>` +
+        (st.latest_ts ? `Última: ${esc(fmtTs(st.latest_ts))}` : "Sin lectura en vivo"),
         { direction: "top", offset: [0, -6] }
       );
       marker.on("click", () => openStation(st, doc));
@@ -224,7 +241,7 @@
   function renderAlertsTab(doc, body) {
     const alerts = doc.alerts || [];
     if (!alerts.length) {
-      body.innerHTML = `<div class="empty">No fresh threshold or baseline flags in this city's current data window.</div>`;
+      body.innerHTML = `<div class="empty">Sin marcas frescas de umbral o línea base en la ventana de datos actual de esta ciudad.</div>`;
       return;
     }
     body.innerHTML = alerts.map((a) => {
@@ -235,8 +252,8 @@
         <div class="main">
           <div class="t1">${esc(a.station_name)}</div>
           <div class="t2">${esc(a.parameter)} = <b>${esc(fmtNum(a.value, 3))} ${esc(a.unit || "")}</b>
-            · ${esc(a.norm || a.kind)}${a.limit != null ? " limit " + esc(fmtNum(a.limit, 3)) : ""}</div>
-          <div class="t3">${esc(a.kind)} · ${esc(fmtTs(a.timestamp))}${a.stale ? " · stale" : ""}</div>
+            · ${esc(a.norm || KIND_LABEL[a.kind] || a.kind)}${a.limit != null ? " límite " + esc(fmtNum(a.limit, 3)) : ""}</div>
+          <div class="t3">${esc(KIND_LABEL[a.kind] || a.kind)} · ${esc(fmtTs(a.timestamp))}${a.stale ? " · fuera de vigencia" : ""}</div>
         </div>
         ${badge}
       </div>`;
@@ -261,7 +278,7 @@
       return d !== 0 ? d : String(a.name).localeCompare(String(b.name));
     });
     if (!stations.length) {
-      body.innerHTML = `<div class="empty">No stations match the filter.</div>`;
+      body.innerHTML = `<div class="empty">Ninguna estación coincide con el filtro.</div>`;
       return;
     }
     body.innerHTML = stations.slice(0, 400).map((st) => {
@@ -272,8 +289,8 @@
         <i class="dot ${statusClass(status)}"></i>
         <div class="main">
           <div class="t1">${esc(st.name)}</div>
-          <div class="t2">${esc(STATUS_LABEL[status] || status)} · ${esc(st.source || "")}${st.basin ? " · " + esc(st.basin) : ""}</div>
-          <div class="t3">${readingBits || (st.latest_ts ? "Latest: " + esc(fmtTs(st.latest_ts)) : "Station catalogue entry")}</div>
+          <div class="t2">${esc(STATUS_LABEL[status] || status)} · ${esc(sourceLabel(st.source))}${st.basin ? " · " + esc(st.basin) : ""}</div>
+          <div class="t3">${readingBits || (st.latest_ts ? "Última: " + esc(fmtTs(st.latest_ts)) : "Registro de catálogo de estaciones")}</div>
         </div>
       </div>`;
     }).join("");
@@ -287,19 +304,19 @@
     const body = $("tabBody");
     const items = (state.recentExceedances && state.recentExceedances.items) || [];
     if (!items.length) {
-      body.innerHTML = `<div class="empty">No recent enforcement exceedance log available.</div>`;
+      body.innerHTML = `<div class="empty">No hay registro reciente de superaciones de fiscalización.</div>`;
       return;
     }
     const win = state.recentExceedances;
     body.innerHTML = `<div class="empty" style="padding:6px 8px 10px;text-align:left">
-        SMA / DGA filed exceedances ${esc(win.window_start)} → ${esc(win.window_end)}
+        Superaciones registradas SMA / DGA ${esc(win.window_start)} → ${esc(win.window_end)}
       </div>` + items.slice(0, 120).map((it) => {
       return `<div class="item" data-station="${esc(it.station)}">
         <i class="dot alert"></i>
         <div class="main">
           <div class="t1">${esc(it.station)}</div>
           <div class="t2">${esc(it.parameter)} = <b>${esc(fmtNum(it.value, 3))} ${esc(it.unit || "")}</b>
-            · ${esc(it.norm || "")} limit ${esc(fmtNum(it.limit, 3))}</div>
+            · ${esc(it.norm || "")} límite ${esc(fmtNum(it.limit, 3))}</div>
           <div class="t3">${esc(it.ts)}${it.flag ? " · " + esc(it.flag) : ""}</div>
         </div>
         <span class="badge">×${fmtNum(it.times_limit, 1)}</span>
@@ -352,15 +369,15 @@
     $("modalTitle").textContent = st.name;
     const has = st.has || {};
     const flags = [
-      st.source || "", st.type || "",
+      sourceLabel(st.source), typeLabel(st.type),
       st.basin ? st.basin : "", st.subbasin ? st.subbasin : "",
-      st.ds53_area ? "DS53 area " + st.ds53_area : "",
-      has.lab ? "lab" : "", has.sensor ? "sensor" : "", has.flow ? "flow" : ""
+      st.ds53_area ? "zona DS53 " + st.ds53_area : "",
+      has.lab ? "laboratorio" : "", has.sensor ? "sensor" : "", has.flow ? "caudal" : ""
     ].filter(Boolean);
     $("modalMeta").innerHTML =
       `${pillHtml(status)} <span class="tag">${esc(String(st.id))}</span><br>` +
       `${esc(flags.join(" · "))}<br>` +
-      `Latest reading: ${esc(fmtTs(st.latest_ts))}` +
+      `Última lectura: ${esc(fmtTs(st.latest_ts))}` +
       (st.parameters_raw ? `<br>${esc(String(st.parameters_raw).replace(/\n/g, " ").slice(0, 220))}` : "");
 
     const readings = st.readings || [];
@@ -373,26 +390,26 @@
 
     const readingsHtml = readings.length ? `
       <table class="readings">
-        <thead><tr><th>Parameter</th><th>Value</th><th>Source</th><th>Timestamp</th><th></th></tr></thead>
+        <thead><tr><th>Parámetro</th><th>Valor</th><th>Fuente</th><th>Fecha y hora</th><th></th></tr></thead>
         <tbody>${readings.map((r) => {
           const stt = r.status || "ok";
           const stale = r.stale ? " stale" : "";
           return `<tr>
             <td>${esc(r.parameter)}</td>
             <td><b>${esc(fmtNum(r.value, 4))}</b> ${esc(r.unit || "")}${r.censored ? ' <span class="tag">LD</span>' : ""}</td>
-            <td><span class="tag">${esc(r.source || "")}</span>${r.historical ? ' <span class="tag stale">hist</span>' : ""}</td>
+            <td><span class="tag">${esc(sourceLabel(r.source))}</span>${r.historical ? ' <span class="tag stale">hist</span>' : ""}</td>
             <td>${esc(fmtTs(r.timestamp))}</td>
             <td><span class="tag ${statusClass(stt)}${stale}">${esc(STATUS_LABEL[stt] || stt)}</span></td>
           </tr>`;
         }).join("")}</tbody>
-      </table>` : `<div class="empty">No readings for this station in the current data tier.</div>`;
+      </table>` : `<div class="empty">Sin lecturas para esta estación en el nivel de datos actual.</div>`;
 
     const alertsHtml = (st.alerts || []).length ? (st.alerts || []).map((a) => `
       <div class="a ${a.severity === "watch" ? "watch" : ""}${a.stale ? " stale" : ""}">
-        <b>${esc(a.severity === "watch" ? "Watch" : "Alert")}</b> · ${esc(a.message || "")}
+        <b>${esc(a.severity === "watch" ? "Vigilancia" : "Alerta")}</b> · ${esc(a.message || "")}
         ${a.times_limit ? `<b> ×${fmtNum(a.times_limit, 1)}</b>` : ""}
-        <div style="opacity:.75">${esc(a.norm || "")}${a.stale ? " · outside freshness window" : ""}</div>
-      </div>`).join("") : `<div class="empty" style="padding:6px">No threshold or baseline flags.</div>`;
+        <div style="opacity:.75">${esc(a.norm || "")}${a.stale ? " · fuera de la ventana de vigencia" : ""}</div>
+      </div>`).join("") : `<div class="empty" style="padding:6px">Sin marcas de umbral ni de línea base.</div>`;
 
     const paramOptions = paramKeys.map((k) => {
       const label = (st.series[k] && st.series[k].label) ||
@@ -403,19 +420,19 @@
     $("modalBody").innerHTML = `
       <div class="detail-grid">
         <div class="card">
-          <h3>Trend vs historical band
-            <select id="paramSelect" aria-label="Choose parameter">${paramOptions}</select>
+          <h3>Tendencia vs banda histórica
+            <select id="paramSelect" aria-label="Elegir parámetro">${paramOptions}</select>
           </h3>
           <div class="chart-wrap"><canvas id="stationChart"></canvas></div>
           <div id="chartNote" style="font-size:11px;color:#64748b;margin-top:6px"></div>
         </div>
         <div class="card">
-          <h3>Flags</h3>
+          <h3>Marcas</h3>
           <div class="alert-box">${alertsHtml}</div>
         </div>
       </div>
       <div class="card">
-        <h3>Latest readings (${readings.length})</h3>
+        <h3>Últimas lecturas (${readings.length})</h3>
         ${readingsHtml}
       </div>`;
 
@@ -480,22 +497,22 @@
     const limits = limitsFor(st, key);
     const notes = [];
     if (base) {
-      notes.push(`Historical band: p05 ${fmtNum(base.p05, 3)} – p95 ${fmtNum(base.p95, 3)} ${unit}` +
-        ` (median ${fmtNum(base.p50, 3)}, n=${base.n})`);
+      notes.push(`Banda histórica: p05 ${fmtNum(base.p05, 3)} – p95 ${fmtNum(base.p95, 3)} ${unit}` +
+        ` (mediana ${fmtNum(base.p50, 3)}, n=${base.n})`);
     }
     limits.forEach((l) => {
-      if (l.max != null) notes.push(`${l.norm} max: ${fmtNum(l.max, 3)} ${l.unit || ""}`);
-      if (l.min != null) notes.push(`${l.norm} min: ${fmtNum(l.min, 3)} ${l.unit || ""}`);
+      if (l.max != null) notes.push(`${l.norm} máx: ${fmtNum(l.max, 3)} ${l.unit || ""}`);
+      if (l.min != null) notes.push(`${l.norm} mín: ${fmtNum(l.min, 3)} ${l.unit || ""}`);
     });
-    if (series && series.source) notes.push(`Series source: ${series.source}`);
-    $("chartNote").textContent = notes.join(" · ") || "No historical baseline for this parameter.";
+    if (series && series.source) notes.push(`Fuente de la serie: ${sourceLabel(series.source)}`);
+    $("chartNote").textContent = notes.join(" · ") || "Sin línea base histórica para este parámetro.";
 
     const labels = clean.map((p) => String(p[0]).slice(0, 10));
     const data = clean.map((p) => Number(p[1]));
     const annotationLines = [];
     limits.forEach((l) => {
-      if (l.max != null) annotationLines.push({ value: l.max, color: "#dc2626", label: `${l.norm} max` });
-      if (l.min != null) annotationLines.push({ value: l.min, color: "#dc2626", label: `${l.norm} min` });
+      if (l.max != null) annotationLines.push({ value: l.max, color: "#dc2626", label: `${l.norm} máx` });
+      if (l.min != null) annotationLines.push({ value: l.min, color: "#dc2626", label: `${l.norm} mín` });
     });
 
     const limitPlugin = {
@@ -524,7 +541,7 @@
       data: {
         labels,
         datasets: [{
-          label: `${label} (${unit || "value"})`,
+          label: `${label} (${unit || "valor"})`,
           data,
           borderColor: SERIES_COLORS[0],
           backgroundColor: "rgba(11,107,203,0.10)",

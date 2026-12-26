@@ -1,10 +1,10 @@
-"""Smoke-test the OpenAQ code path with a mocked v3 API.
+"""Prueba de humo de la ruta OpenAQ con una API v3 simulada.
 
-The notebook's OpenAQ cells need a real (free) key. This script runs those same
-cells against stubbed v3 payloads, so a typo/NameError in the parsing code is
-caught without a key. It reads the notebook, takes every code cell that touches
-OpenAQ, and executes it in one namespace with `openaq_api` and `time.sleep`
-patched out.
+Las celdas de OpenAQ del cuaderno necesitan una clave real (gratuita). Este script
+ejecuta esas mismas celdas contra respuestas v3 simuladas, de modo que un error de
+tipeo/NameError en el código de análisis se detecta sin clave. Lee el cuaderno,
+toma cada celda de código que toca OpenAQ y la ejecuta en un solo espacio de nombres
+con `openaq_api` y `time.sleep` reemplazados.
 
     python tools/test_openaq_path.py
 """
@@ -26,7 +26,7 @@ OPENAQ_CELL_MARKERS = ("duckdb.connect", "def http_get",
 
 cells = [c.source for c in nb.cells
          if c.cell_type == "code" and any(m in c.source for m in OPENAQ_CELL_MARKERS)]
-assert len(cells) >= 4, f"expected the OpenAQ cells, found {len(cells)}"
+assert len(cells) >= 4, f"se esperaban las celdas de OpenAQ, se encontraron {len(cells)}"
 
 FAKE_LOC = {
     "meta": {"page": 1, "limit": 100, "found": 1},
@@ -84,7 +84,7 @@ def strip_def(src: str) -> str:
     return re.sub(r"def openaq_api\(.*?return r\.json\(\)\n", "", src, flags=re.S)
 
 for i, src in enumerate(cells[2:], start=3):
-    print(f"\n--- running OpenAQ cell #{i} ---")
+    print(f"\n--- ejecutando celda OpenAQ #{i} ---")
     exec(compile(strip_def(src), f"<cell{i}>", "exec"), ns)
 
 q = ns["q"]
@@ -99,4 +99,4 @@ assert loc.sensors == 2 and meas.readings == 6 and uni.rows == 6
 # the joined view must carry the station name from the catalogue
 row = q("SELECT location, parameter, value FROM openaq_all ORDER BY parameter, value LIMIT 1").iloc[0]
 assert row.location == "Parque O'Higgins (mock)", row.location
-print("OK: OpenAQ code path runs end to end on mocked v3 payloads")
+print("OK: la ruta de código OpenAQ corre de extremo a extremo con respuestas v3 simuladas")

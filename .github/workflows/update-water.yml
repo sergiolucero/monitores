@@ -1,13 +1,13 @@
-name: Update Water Monitor
+name: Actualizar monitor de agua
 
 on:
   schedule:
-    - cron: '15 * * * *'   # hourly live refresh
-    - cron: '30 4 1 * *'   # monthly validated-baseline refresh
+    - cron: '15 * * * *'   # refresco horario en vivo
+    - cron: '30 4 1 * *'   # refresco mensual de línea base validada
   workflow_dispatch:
     inputs:
       baseline:
-        description: 'Run the monthly validated baseline job instead of the hourly live job'
+        description: 'Ejecutar el trabajo mensual de línea base validada en vez del trabajo horario en vivo'
         type: boolean
         default: false
 
@@ -25,30 +25,30 @@ jobs:
       (github.event_name == 'schedule' && github.event.schedule == '15 * * * *')
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Clonar repositorio
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Configurar Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Install lightweight dependencies
+      - name: Instalar dependencias livianas
         run: pip install requests
 
-      - name: Fetch DGA station catalogue, hydrometric alerts & reservoirs
+      - name: Obtener catálogo DGA, alertas hidrométricas y embalses
         working-directory: water_monitor
         run: python scripts/fetch_dga.py
 
-      - name: Rebuild static JSON (preserves committed validated layers)
+      - name: Reconstruir JSON estático (conserva las capas validadas confirmadas)
         working-directory: water_monitor
         run: python scripts/build_static_data.py
 
-      - name: Run threshold & anomaly engine
+      - name: Ejecutar motor de umbrales y anomalías
         working-directory: water_monitor
         run: python scripts/check_alerts.py
 
-      - name: Commit updated water data
+      - name: Confirmar datos de agua actualizados
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -57,7 +57,7 @@ jobs:
                   water_monitor/data/alerts.json \
                   water_monitor/data/history/recent_exceedances.json
           git diff --staged --quiet || \
-            git commit -m "chore(water): hourly live data update"
+            git commit -m "chore(agua): actualización horaria de datos en vivo"
           git push
 
   baseline:
@@ -66,41 +66,41 @@ jobs:
       (github.event_name == 'schedule' && github.event.schedule == '30 4 1 * *')
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Clonar repositorio
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Configurar Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Install pinned dependencies
+      - name: Instalar dependencias fijadas
         run: pip install -r requirements.txt
 
-      - name: Refresh curated Mapocho record (Zenodo) and DuckDB
+      - name: Refrescar registro curado Mapocho (Zenodo) y DuckDB
         env:
           OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
         run: |
           jupyter nbconvert --to notebook --execute --inplace \
             water_monitor/openaq_duckdb_santiago.ipynb
 
-      - name: Process optional GEMStat CSV export
+      - name: Procesar exportación CSV opcional de GEMStat
         working-directory: water_monitor
         run: python scripts/process_gemstat.py || true
 
-      - name: Fetch DGA catalogue & live layers
+      - name: Obtener catálogo DGA y capas en vivo
         working-directory: water_monitor
         run: python scripts/fetch_dga.py
 
-      - name: Rebuild baseline, stations and latest JSON
+      - name: Reconstruir línea base, estaciones y JSON latest
         working-directory: water_monitor
         run: python scripts/build_static_data.py
 
-      - name: Re-run threshold & anomaly engine
+      - name: Reejecutar motor de umbrales y anomalías
         working-directory: water_monitor
         run: python scripts/check_alerts.py
 
-      - name: Commit updated baseline and data
+      - name: Confirmar línea base y datos actualizados
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -109,5 +109,5 @@ jobs:
                   water_monitor/data/stations/ water_monitor/data/stations_geo.json \
                   water_monitor/data/alerts.json water_monitor/data/cities.json
           git diff --staged --quiet || \
-            git commit -m "chore(water): monthly validated baseline sync"
+            git commit -m "chore(agua): sincronización mensual de línea base validada"
           git push

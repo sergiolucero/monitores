@@ -1,129 +1,141 @@
-# OpenWAQ Chile — Double Monitor Monorepo Plan
+# OpenWAQ Chile — Plan del monorepositorio de doble monitor
 
 ```text
 github.com/sergiolucero/monitors
 ├── .github/
 │   └── workflows/
-│       ├── update-water.yml      # Hourly (+ monthly baseline job), only touches water_monitor/data/
-│       └── update-air.yml        # Hourly, only touches air_monitor/data/
-├── index.html                    # Landing hub linking to both monitors
+│       ├── update-water.yml      # Cada hora (+ trabajo mensual de línea base), solo toca water_monitor/data/
+│       └── update-air.yml        # Cada hora (+ contraste OpenAQ), solo toca air_monitor/data/
+├── index.html                    # Página de inicio que enlaza ambos monitores
 ├── water_monitor/
-│   ├── index.html                # GEMStat / DGA Water Monitor
+│   ├── index.html                # Monitor de Agua GEMStat / DGA
 │   ├── app.js
-│   ├── data/                     # Auto-committed JSONs
+│   ├── data/                     # JSON confirmados automáticamente
 │   └── scripts/
-│       └── fetch_water.py        # implemented as fetch_dga.py + build_static_data.py + check_alerts.py
+│       └── fetch_dga.py + build_static_data.py + check_alerts.py + process_gemstat.py
 └── air_monitor/
-    ├── index.html                # Air Quality Monitor (SINCA)
+    ├── index.html                # Monitor de Aire (SINCA) + contraste OpenAQ
     ├── app.js
-    ├── data/                     # Auto-committed JSONs
+    ├── data/                     # air.json + openaq.json confirmados automáticamente
     └── scripts/
-        └── fetch_air.py
+        ├── fetch_air.py          # SINCA -> air.json
+        └── fetch_openaq.py       # OpenAQ v3 (opcional) -> openaq.json
 ```
 
-> **Status: structure + both monitors implemented.** The existing water work
-> was moved into `water_monitor/`; the air monitor, landing hub and split
-> workflows were built to the plan below. This file remains the plan of record
-> for the double-monitor repository.
+> **Estado: estructura y ambos monitores implementados y publicados.** El trabajo
+> de agua se movió a `water_monitor/`; el monitor de aire, la página de inicio y
+> los flujos separados se construyeron según este plan. El sitio está desplegado
+> en `https://sergiolucero.github.io/monitors/`. Este archivo es el plan de
+> registro del repositorio de doble monitor.
 
 ---
 
-## 1. Goal
+## 1. Objetivo
 
-One GitHub repository, one GitHub Pages deployment, **two independent live
-monitors** sharing a landing hub:
+Un repositorio de GitHub, un despliegue de GitHub Pages, **dos monitores en vivo
+independientes** que comparten una página de inicio:
 
-| Monitor | Scope | Primary sources | Refresh |
+| Monitor | Alcance | Fuentes principales | Refresco |
 | :--- | :--- | :--- | :--- |
-| **Water** (`water_monitor/`) | Santiago (Maipo–Mapocho) by default + 6-region selector: live DGA hydrometric/embalse telemetry, 30-min water-quality sensors, SMA 2026 enforcement lab record, DGA 2020–2025 baseline, DS 53/2013 + NCh 1333 thresholds | DGA ArcGIS (keyless), Zenodo curated record `10.5281/zenodo.25573961` (CC-BY-4.0), optional GEMStat CSV export | hourly live; monthly baseline |
-| **Air** (`air_monitor/`) | All Chile via SINCA network (121 stations, 15 regions) + the six shared focus cities: Santiago, Antofagasta, Valparaíso, La Serena/Coquimbo, Concepción, Puerto Montt | SINCA (MMA) keyless JSON `listadomapa2k19` | hourly |
+| **Agua** (`water_monitor/`) | Santiago (Maipo–Mapocho) por defecto + selector de 6 regiones: telemetría hidrométrica/embalses DGA en vivo, sensores de calidad de agua cada 30 min, registro de laboratorio de fiscalización SMA 2026, línea base DGA 2020–2025, umbrales DS 53/2013 + NCh 1333 | ArcGIS DGA (sin clave), registro curado Zenodo `10.5281/zenodo.25573961` (CC-BY-4.0), exportación CSV opcional de GEMStat | en vivo cada hora; línea base mensual |
+| **Aire** (`air_monitor/`) | Todo Chile vía red SINCA (121 estaciones, 15 regiones) + las seis ciudades de estudio: Santiago, Antofagasta, Valparaíso, La Serena/Coquimbo, Concepción, Puerto Montt | JSON SINCA (MMA) sin clave `listadomapa2k19`; **contraste opcional OpenAQ v3** (requiere `OPENAQ_API_KEY` gratuita) | cada hora; navegador consulta SINCA en vivo; OpenAQ opcional |
 
-Both are zero-backend: GitHub Actions fetches and commits small static JSON
-files; GitHub Pages serves HTML/JS/JSON only.
+Ambos son sin backend: GitHub Actions obtiene y confirma archivos JSON estáticos
+pequeños; GitHub Pages sirve solo HTML/JS/JSON.
 
 ---
 
-## 2. Repository Layout (as implemented)
+## 2. Estructura del repositorio (implementada)
 
 ```text
 monitors/
 ├── .github/workflows/
-│   ├── update-water.yml          # cron :15 hourly (live) + 04:30 on 1st (baseline job)
-│   └── update-air.yml            # cron :25 hourly
-├── index.html                    # Landing hub: live mini-KPIs for both monitors
+│   ├── update-water.yml          # cron :15 cada hora (en vivo) + 04:30 día 1 (línea base)
+│   └── update-air.yml            # cron :25 cada hora (SINCA + contraste OpenAQ)
+├── index.html                    # Inicio: mini-KPI en vivo de ambos monitores
 ├── water_monitor/
-│   ├── index.html                # Leaflet + Chart.js UI (CSS inline)
-│   ├── app.js                    # UI logic, chart bands & limit lines
-│   ├── openaq_duckdb_santiago.ipynb  # Data-source notebook (DuckDB build)
+│   ├── index.html                # Interfaz Leaflet + Chart.js (CSS inline)
+│   ├── app.js                    # Lógica de interfaz, bandas y líneas de límite
+│   ├── openaq_duckdb_santiago.ipynb  # Cuaderno de fuentes (construcción DuckDB)
 │   ├── data/
-│   │   ├── cities.json           # 6 focus cities, bbox, focus parameters
-│   │   ├── standards.json        # DS 53/2013 & NCh 1333 limits
-│   │   ├── stations_geo.json     # All stations as status-tagged GeoJSON
-│   │   ├── alerts.json           # Cross-city alert feed + KPI summary
-│   │   ├── latest/<city>.json    # Per-city station snapshots
-│   │   ├── history/              # baseline_stats, recent_exceedances, optional gemstat
-│   │   ├── stations/             # DGA quality-station catalogue caches
-│   │   ├── live/                 # DGA hydrometric alerts & reservoirs + fetch_meta
-│   │   └── cache|raw|*.duckdb    # gitignored local working data
+│   │   ├── cities.json           # 6 ciudades de estudio, bbox, parámetros focales
+│   │   ├── standards.json        # Límites DS 53/2013 y NCh 1333
+│   │   ├── stations_geo.json     # Todas las estaciones como GeoJSON con estado
+│   │   ├── alerts.json           # Feed de alertas entre ciudades + resumen KPI
+│   │   ├── latest/<city>.json    # Instantáneas de estaciones por ciudad
+│   │   ├── history/              # baseline_stats, recent_exceedances, gemstat opcional
+│   │   ├── stations/             # Cachés del catálogo de estaciones de calidad DGA
+│   │   ├── live/                 # Alertas hidrométricas DGA, embalses + fetch_meta
+│   │   └── cache|raw|*.duckdb    # Datos locales de trabajo ignorados por git
 │   └── scripts/
-│       ├── common.py             # paths, HTTP/ArcGIS, parameter aliases
-│       ├── fetch_dga.py          # DGA catalogue + ALERTAS + ESTACION_EMBALSE
-│       ├── build_static_data.py  # DuckDB + live JSON -> public JSON
-│       ├── check_alerts.py       # limits, anomalies, station/city statuses
-│       └── process_gemstat.py    # optional manual GEMStat CSV import
+│       ├── common.py             # rutas, HTTP/ArcGIS, alias de parámetros
+│       ├── fetch_dga.py          # catálogo DGA + ALERTAS + ESTACION_EMBALSE
+│       ├── build_static_data.py  # DuckDB + JSON en vivo -> JSON público
+│       ├── check_alerts.py       # límites, anomalías, estados de estación/ciudad
+│       └── process_gemstat.py    # importación manual opcional de CSV GEMStat
 ├── air_monitor/
 │   ├── index.html
-│   ├── app.js
+│   ├── app.js                    # consulta SINCA en vivo en el navegador + capa OpenAQ
 │   ├── data/
-│   │   └── air.json              # Auto-committed SINCA snapshot (~330 KB)
+│   │   ├── air.json              # Instantánea SINCA confirmada (~330 KB)
+│   │   └── openaq.json           # Contraste OpenAQ (o estado not_configured)
 │   └── scripts/
-│       └── fetch_air.py          # SINCA JSON -> normalized air.json
-├── GemStat_Plan.md               # Detailed water-monitor plan & caveats
-├── SOURCES.md                    # Verified source catalogue
+│       ├── fetch_air.py          # JSON SINCA -> air.json normalizado
+│       └── fetch_openaq.py       # API v3 OpenAQ (opcional) -> openaq.json
+├── GemStat_Plan.md               # Plan detallado del monitor de agua y advertencias
+├── SOURCES.md                    # Catálogo de fuentes verificadas
 ├── README.md
 └── requirements.txt
 ```
 
 ---
 
-## 3. Workflow Split & Safety Rules
+## 3. Separación de flujos y reglas de seguridad
 
 * **`update-water.yml`**
-  * `live` job (cron `15 * * * *` or manual run with `baseline=false`):
-    installs only `requests`, runs `fetch_dga.py` → `build_static_data.py` →
-    `check_alerts.py` inside `water_monitor/`, commits only
+  * Trabajo `live` (cron `15 * * * *` o ejecución manual con `baseline=false`):
+    instala solo `requests`, ejecuta `fetch_dga.py` → `build_static_data.py` →
+    `check_alerts.py` dentro de `water_monitor/`, y confirma solo
     `water_monitor/data/{latest,live,stations,stations_geo.json,alerts.json,history/recent_exceedances.json}`.
-    When `santiago.duckdb` is absent on the runner, `build_static_data.py`
-    preserves committed validated readings/series and refreshes only the live
-    hydrometric/embalse layer.
-  * `baseline` job (cron `30 4 1 * *` or manual run with `baseline=true`):
-    installs `requirements.txt`, re-executes the Zenodo/DuckDB notebook
-    (`water_monitor/openaq_duckdb_santiago.ipynb`, outputs resolve inside
-    `water_monitor/data/`), runs `process_gemstat.py || true`, then fetch,
-    build and alerts, and commits refreshed baseline/history files.
+    Cuando `santiago.duckdb` no existe en el runner, `build_static_data.py`
+    conserva las lecturas/series validadas confirmadas y refresca solo la capa
+    en vivo hidrométrica/embalses.
+  * Trabajo `baseline` (cron `30 4 1 * *` o ejecución manual con `baseline=true`):
+    instala `requirements.txt`, reejecuta el cuaderno de Zenodo/DuckDB
+    (`water_monitor/openaq_duckdb_santiago.ipynb`, las salidas se resuelven dentro
+    de `water_monitor/data/`), ejecuta `process_gemstat.py || true`, luego
+    descarga, construcción y alertas, y confirma los archivos de línea base.
 * **`update-air.yml`**
-  * hourly cron `25 * * * *`, installs only `requests`, runs
-    `air_monitor/scripts/fetch_air.py`, commits `air_monitor/data/air.json`.
-  * On fetch failure the script exits non-zero and **leaves the previous
-    committed JSON untouched**, so Pages never publishes a broken snapshot.
-  * **Geo-block note:** SINCA returns HTTP 403 to GitHub-hosted runners
-    (non-Chilean datacenter IPs). The workflow treats that failure as a
-    warning instead of red; the air dashboard therefore fetches the SINCA JSON
-    **live in the visitor's browser** (SINCA sends
-    `Access-Control-Allow-Origin: *`) and falls back to the committed
-    `data/air.json` snapshot, which CI refreshes opportunistically whenever its
-    egress is allowed.
+  * cron cada hora `25 * * * *`, instala solo `requests`; ejecuta
+    `air_monitor/scripts/fetch_air.py` y `air_monitor/scripts/fetch_openaq.py`
+    (con `OPENAQ_API_KEY` desde secretos), y confirma
+    `air_monitor/data/air.json` y `air_monitor/data/openaq.json`.
+  * Ante fallo de descarga, `fetch_air.py` termina con código distinto de cero y
+    **deja intacto el JSON confirmado anterior**, para que Pages nunca publique una
+    instantánea rota.
+  * **Nota de geobloqueo:** SINCA devuelve HTTP 403 a los runners de GitHub (IP de
+    centro de datos fuera de Chile). El flujo trata ese fallo como advertencia en
+    vez de error rojo; por eso el tablero de aire consulta el JSON de SINCA
+    **en vivo en el navegador del visitante** (SINCA envía
+    `Access-Control-Allow-Origin: *`) y usa como respaldo la instantánea
+    confirmada `data/air.json`, que CI refresca oportunamente cuando su salida a
+    Internet lo permite.
+  * **Contraste OpenAQ:** `fetch_openaq.py` es opcional y nunca rompe el flujo:
+    sin `OPENAQ_API_KEY` publica estado `not_configured` (o conserva la
+    instantánea previa). OpenAQ es un agregador abierto independiente y **solo de
+    aire**; el tablero lo muestra como puntos morados discontinuos y en la pestaña
+    **OpenAQ**, comparando con la estación SINCA más cercana.
 
-Both workflows use `permissions: contents: write`, bot commits and
-`git diff --staged --quiet || git commit` so no-op runs produce no churn. Each
-workflow has its own concurrency group and touches only its monitor's data
-directory, so the two loops never conflict.
+Ambos flujos usan `permissions: contents: write`, commits del bot y
+`git diff --staged --quiet || git commit`, de modo que las ejecuciones sin cambios
+no generan ruido. Cada flujo tiene su propio grupo de concurrencia y toca solo la
+carpeta `data/` de su monitor, así los dos ciclos nunca chocan.
 
 ---
 
-## 4. Data Contracts
+## 4. Contratos de datos
 
-### Water (`water_monitor/data/latest/<city>.json`)
+### Agua (`water_monitor/data/latest/<city>.json`)
 
 ```jsonc
 {
@@ -137,7 +149,7 @@ directory, so the two loops never conflict.
   },
   "stations": [{
     "id": "05722002", "name": "Río Mapocho en Los Almendros",
-    "lat": -33.5, "lon": -70.7, "source": "DGA + SMA", "type": "river",
+    "lat": -33.5, "lon": -70.7, "source": "DGA + SMA", "type": "río",
     "basin": "...", "ds53_area": "MP-1", "status": "alert",
     "latest_ts": "...", "has": { "lab": true, "sensor": true, "flow": true },
     "readings": [{ "parameter": "Cobre Total", "parameter_key": "cobre total",
@@ -148,17 +160,17 @@ directory, so the two loops never conflict.
                         "points": [["2026-12-22T11:44", 7.37]] } },
     "alerts": [{ "severity": "alert", "parameter": "Cobre Total",
                  "value": 0.492, "limit": 0.2, "times_limit": 2.46,
-                 "norm": "NCh 1333 (riego)", "kind": "limit", "timestamp": "..." }]
+                 "norm": "NCh 1333 (riego)", "kind": "regulatory", "timestamp": "..." }]
   }]
 }
 ```
 
-### Air (`air_monitor/data/air.json`)
+### Aire (`air_monitor/data/air.json`)
 
 ```jsonc
 {
   "generated_utc": "2026-12-26T01:22:00Z",
-  "source": "SINCA (MMA Chile) – official real-time air quality",
+  "source": "SINCA (MMA Chile) – calidad del aire oficial en tiempo real",
   "kpis": {
     "stations_total": 121, "stations_reporting": 121, "regions": 15,
     "worst_icap": 66.0, "worst_icap_station": "Tres Marias",
@@ -166,7 +178,7 @@ directory, so the two loops never conflict.
     "above_who_pm25": 5, "active_alerts": 2, "active_watch": 12,
     "latest_ts": "2026-12-25 23:00"
   },
-  "guidelines": { "pm25": { "limit": 15.0, "unit": "µg/m³", "label": "WHO 2021 24h AQG 15 µg/m³" }, ... },
+  "guidelines": { "pm25": { "limit": 15.0, "unit": "µg/m³", "label": "Guía OMS 2021 24 h 15 µg/m³" }, ... },
   "regions": [{ "id": "region-metropolitana-de-santiago", "name": "Región Metropolitana de Santiago", "stations": 10 }],
   "cities": [{ "id": "santiago", "name": "Santiago", "region_match": "Metropolitana", "stations": 10, "status": "ok" }],
   "stations": [{
@@ -183,79 +195,111 @@ directory, so the two loops never conflict.
     },
     "alerts": [{ "severity": "watch", "parameter": "PM2.5", "value": 30.79,
                  "limit": 15.0, "times_limit": 2.05, "kind": "who_24h",
-                 "norm": "WHO 2021 24h AQG 15 µg/m³", "timestamp": "..." }]
+                 "norm": "Guía OMS 2021 24 h 15 µg/m³", "timestamp": "..." }]
   }],
-  "alerts": [ /* flattened, severity-sorted */ ]
+  "alerts": [ /* aplanadas, ordenadas por severidad */ ]
+}
+```
+
+### Contraste OpenAQ (`air_monitor/data/openaq.json`)
+
+```jsonc
+{
+  "generated_utc": "2026-12-26T04:36:00+00:00",
+  "source": "OpenAQ v3",
+  "source_url": "https://openaq.org/",
+  "status": "ok",                 // ok | empty | not_configured | error
+  "message": "Instantánea de contraste OpenAQ",
+  "stations_total": 12,
+  "stations": [{
+    "id": 1234, "name": "Estación OpenAQ", "locality": "...", "country": "CL",
+    "lat": -33.45, "lon": -70.66, "city": "Santiago",
+    "distance_km": 2.3, "latest_ts": "2026-12-26T03:00:00",
+    "sensors": [{ "sensor_id": 5678, "parameter": "pm25", "label": "PM2.5",
+                  "unit": "µg/m³", "value": 12.3, "ts": "2026-12-26T03:00:00" }]
+  }],
+  "errors": 0
 }
 ```
 
 ---
 
-## 5. Shared Conventions
+## 5. Convenciones compartidas
 
-* **Air live path:** the browser parses the SINCA feed with the same
-  normalisation algorithm as `fetch_air.py` (ICAP bands, 24 h means, WHO flags),
-  so live and committed snapshots are schema-identical.
-* **Static hosting only:** every fetch is relative (`data/...` inside each
-  monitor, `water_monitor/data/...` on the hub), so the repo works under any
-  Pages path (`https://<user>.github.io/monitors/`) and locally via
+* **Ruta en vivo del aire:** el navegador interpreta el feed de SINCA con el
+  mismo algoritmo de normalización que `fetch_air.py` (bandas ICAP, promedios de
+  24 h, marcas OMS), por lo que las instantáneas en vivo y confirmadas comparten
+  esquema.
+* **Contraste OpenAQ:** capa independiente y opcional (solo aire). Se dibuja en
+  morado discontinuo y se lista en la pestaña OpenAQ con la estación SINCA más
+  cercana; sin clave se muestra cómo activarla.
+* **Solo hospedaje estático:** cada descarga es relativa (`data/...` dentro de
+  cada monitor, `water_monitor/data/...` en la página de inicio), así el
+  repositorio funciona bajo cualquier ruta de Pages
+  (`https://<usuario>.github.io/monitors/`) y en local con
   `python -m http.server 8000`.
-* **Status vocabulary** shared by both UIs:
+* **Vocabulario de estado** compartido por ambas interfaces:
   `alert` (#dc2626) > `watch` (#d97706) > `ok` (#16a34a) > `stale` (#64748b) >
-  `nodata` (#cbd5e1).
-* **Frontend stack:** Leaflet 1.9.4 + CARTO light basemap + Chart.js 4.4.1 via
-  CDN; system font stack; CSS inline in each `index.html`; logic in `app.js`;
-  no build step, no framework.
-* **Provenance:** every snapshot carries `generated_utc` and source labels;
-  the hub footer links official sources and licences.
-* **URLs after deploy:**
-  `/` → landing hub · `/water_monitor/` → water dashboard ·
-  `/air_monitor/` → air dashboard.
+  `nodata` (#cbd5e1). Las etiquetas visibles están en español: Alerta,
+  Vigilancia, OK, Desactualizado, Sin datos / Solo catálogo.
+* **Interfaz:** todo el texto visible, documentación y mensajes de scripts están
+  en español; Leaflet 1.9.4 + mapa claro CARTO + Chart.js 4.4.1 vía CDN; pila de
+  fuentes del sistema; CSS inline en cada `index.html`; lógica en `app.js`; sin
+  paso de compilación ni framework.
+* **Procedencia:** cada instantánea lleva `generated_utc` y etiquetas de fuente;
+  el pie de la página de inicio enlaza fuentes oficiales y licencias.
+* **URLs desplegadas:**
+  `/` → inicio · `/water_monitor/` → agua · `/air_monitor/` → aire.
 
 ---
 
-## 6. Landing Hub (`index.html`)
+## 6. Página de inicio (`index.html`)
 
-Fetches three static files in parallel
+Consulta tres archivos estáticos en paralelo
 (`water_monitor/data/latest/santiago.json`, `water_monitor/data/alerts.json`,
-`air_monitor/data/air.json`) and shows one live card per monitor with three
-mini-KPIs (water: basin status / active alerts / stations; air: stations /
-worst ICAP / PM2.5 24 h mean), snapshot timestamp, and a three-step
-explanation of the pipeline. Failures degrade gracefully with a hint to serve
-over HTTP.
+`air_monitor/data/air.json`) y muestra una tarjeta en vivo por monitor con tres
+mini-KPI (agua: estado de cuenca / alertas activas / estaciones; aire:
+estaciones / peor ICAP / promedio PM2.5 24 h), hora de instantánea y una
+explicación de tres pasos del flujo. Los fallos degradan con un aviso para servir
+por HTTP.
 
 ---
 
-## 7. Roadmap / Next Steps
+## 7. Hoja de ruta / próximos pasos
 
-- [x] Restructure the water work under `water_monitor/` with `app.js` extracted.
-- [x] Build the SINCA air monitor (`fetch_air.py`, `data/air.json`,
-      `index.html`, `app.js`).
-- [x] Landing hub + split workflows (`update-water.yml`, `update-air.yml`).
-- [ ] Create the GitHub repository, enable Pages (branch `main`, root):
-      `gh repo create sergiolucero/monitors --public --source . --push` then
-      Settings → Pages → Deploy from branch `main` / (root).
-- [ ] Optional: add a simple CI check (JSON schema/size guard, `node --check`).
-- [ ] Optional: push alert notifications (webhook/Issue) from `check_alerts.py`
-      and `fetch_air.py`; add `air_monitor/data/air_history.jsonl` or rolling
-      snapshot archive if longer trends are wanted.
-- [ ] Optional: shared `assets/` styles once a third monitor appears.
+- [x] Reestructurar el trabajo de agua bajo `water_monitor/` con `app.js` extraído.
+- [x] Construir el monitor de aire SINCA (`fetch_air.py`, `data/air.json`,
+      `index.html`, `app.js`) y su consulta en vivo desde el navegador.
+- [x] Página de inicio + flujos separados (`update-water.yml`, `update-air.yml`).
+- [x] Crear el repositorio `github.com/sergiolucero/monitors`, publicar en Pages
+      (rama `main`, raíz) y verificar los flujos.
+- [x] Traducir todo el repositorio al español y agregar OpenAQ como fuente de
+      contraste opcional (`fetch_openaq.py`, `data/openaq.json`, pestaña y capa).
+- [ ] Opcional: activar `OPENAQ_API_KEY` en los secretos del repositorio para
+      poblar el contraste OpenAQ.
+- [ ] Opcional: comprobación simple de CI (guarda de esquema/tamaño JSON,
+      `node --check`).
+- [ ] Opcional: notificaciones de alertas (webhook/Issue) desde `check_alerts.py`
+      y `fetch_air.py`; agregar `air_monitor/data/air_history.jsonl` o archivo
+      rodante si se quieren tendencias más largas.
+- [ ] Opcional: estilos compartidos en `assets/` cuando aparezca un tercer monitor.
 
-### Local development
+### Desarrollo local
 
 ```bash
 pip install -r requirements.txt
 
-# Water
+# Agua
 cd water_monitor
 python scripts/fetch_dga.py
 python scripts/build_static_data.py
 python scripts/check_alerts.py
 cd ..
 
-# Air
+# Aire
 python air_monitor/scripts/fetch_air.py
+python air_monitor/scripts/fetch_openaq.py   # opcional
 
-# Serve everything
-python -m http.server 8000   # / → hub, /water_monitor/, /air_monitor/
+# Servir todo
+python -m http.server 8000   # / → inicio, /water_monitor/, /air_monitor/
 ```

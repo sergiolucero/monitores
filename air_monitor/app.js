@@ -6,8 +6,11 @@
     stale: "#64748b", nodata: "#cbd5e1"
   };
   const STATUS_LABEL = {
-    alert: "Alert", watch: "Watch", ok: "OK",
-    stale: "Stale", nodata: "No data"
+    alert: "Alerta", watch: "Vigilancia", ok: "OK",
+    stale: "Desactualizado", nodata: "Sin datos"
+  };
+  const KIND_LABEL = {
+    who_24h: "guía OMS 24 h", sinca_icap: "índice ICAP SINCA"
   };
   const PARAM_COLORS = {
     pm25: "#0284c7", pm10: "#0f766e", no2: "#7c3aed",
@@ -25,7 +28,10 @@
     allStations: [],
     visible: [],
     liveSource: "snapshot",
-    liveError: null
+    liveError: null,
+    openaqDoc: null,
+    openaqLayer: null,
+    showOpenaq: true
   };
 
   const SINCA_URL = "https://sinca.mma.gob.cl/index.php/json/listadomapa2k19/";
@@ -43,12 +49,12 @@
     so2: "SO2", co: "CO", o3: "O3"
   };
   const GUIDELINES = {
-    pm25: { limit: 15.0, unit: "µg/m³", label: "WHO 2021 24h AQG 15 µg/m³" },
-    pm10: { limit: 45.0, unit: "µg/m³", label: "WHO 2021 24h AQG 45 µg/m³" },
-    no2: { limit: 13.0, unit: "ppb", label: "WHO 2021 24h AQG 25 µg/m³ (≈13 ppb)" },
-    so2: { limit: 15.0, unit: "ppb", label: "WHO 2021 24h AQG 40 µg/m³ (≈15 ppb)" },
-    co: { limit: 3.5, unit: "ppm", label: "WHO 2021 24h AQG 4 mg/m³ (≈3.5 ppm)" },
-    o3: { limit: 51.0, unit: "ppb", label: "WHO 2021 8h AQG 100 µg/m³ (≈51 ppb)" }
+    pm25: { limit: 15.0, unit: "µg/m³", label: "Guía OMS 2021 24 h 15 µg/m³" },
+    pm10: { limit: 45.0, unit: "µg/m³", label: "Guía OMS 2021 24 h 45 µg/m³" },
+    no2: { limit: 13.0, unit: "ppb", label: "Guía OMS 2021 24 h 25 µg/m³ (≈13 ppb)" },
+    so2: { limit: 15.0, unit: "ppb", label: "Guía OMS 2021 24 h 40 µg/m³ (≈15 ppb)" },
+    co: { limit: 3.5, unit: "ppm", label: "Guía OMS 2021 24 h 4 mg/m³ (≈3.5 ppm)" },
+    o3: { limit: 51.0, unit: "ppb", label: "Guía OMS 2021 8 h 100 µg/m³ (≈51 ppb)" }
   };
   const UNIT_ALIAS = {
     "µg/m3": "µg/m³", "mg/m3": "mg/m³", "ppbv": "ppb", "ppmv": "ppm"
@@ -284,7 +290,7 @@
     });
     return {
       generated_utc: generated,
-      source: "SINCA (MMA Chile) – live direct from browser",
+      source: "SINCA (MMA Chile) – en vivo directo al navegador",
       source_url: "https://sinca.mma.gob.cl/",
       kpis: {
         stations_total: stations.length,
@@ -318,7 +324,7 @@
       const r = await fetch(SINCA_URL, { cache: "no-store", signal: ctrl.signal });
       if (!r.ok) throw new Error("SINCA HTTP " + r.status);
       const raw = await r.json();
-      if (!Array.isArray(raw) || !raw.length) throw new Error("unexpected SINCA payload");
+      if (!Array.isArray(raw) || !raw.length) throw new Error("respuesta SINCA inesperada");
       return buildFromSinca(raw);
     } finally {
       clearTimeout(timer);
@@ -336,6 +342,8 @@
         doc = await loadJSON("data/air.json");
         state.liveSource = "snapshot";
       }
+      state.openaqDoc = await loadJSON("data/openaq.json").catch(() => null);
+      state.showOpenaq = !!(state.openaqDoc && (state.openaqDoc.stations || []).length);
       state.doc = doc;
       state.allStations = doc.stations || [];
       buildSelector();
@@ -344,22 +352,22 @@
       renderAll();
     } catch (err) {
       showBanner(
-        "Could not load the air data (" + err.message + "). " +
-        "Serve the repo root with python -m http.server 8000 and open /air_monitor/."
+        "No se pudieron cargar los datos de aire (" + err.message + "). " +
+        "Sirve la raíz del repositorio con python -m http.server 8000 y abre /air_monitor/."
       );
-      $("syncInfo").textContent = "data load failed";
+      $("syncInfo").textContent = "error al cargar datos";
     }
   }
 
   function buildSelector() {
     const sel = $("regionSelect");
     const doc = state.doc;
-    let html = `<option value="all">All Chile (${state.allStations.length} stations)</option>`;
-    html += `<optgroup label="Focus cities">`;
+    let html = `<option value="all">Todo Chile (${state.allStations.length} estaciones)</option>`;
+    html += `<optgroup label="Ciudades de estudio">`;
     (doc.cities || []).forEach((c) => {
       html += `<option value="city:${esc(c.id)}">${esc(c.name)} (${c.stations})</option>`;
     });
-    html += `</optgroup><optgroup label="All regions">`;
+    html += `</optgroup><optgroup label="Todas las regiones">`;
     (doc.regions || []).forEach((r) => {
       html += `<option value="region:${esc(r.id)}">${esc(r.name)} (${r.stations})</option>`;
     });
@@ -379,6 +387,15 @@
       subdomains: "abcd", maxZoom: 19
     }).addTo(state.map);
     state.layer = L.layerGroup().addTo(state.map);
+    state.openaqLayer = L.layerGroup().addTo(state.map);
+    const tgl = $("toggleOpenaq");
+    if (tgl) {
+      tgl.checked = state.showOpenaq;
+      tgl.addEventListener("change", () => {
+        state.showOpenaq = tgl.checked;
+        drawOpenaq();
+      });
+    }
     state.map.fitBounds([[-56.0, -76.0], [-17.0, -66.0]], { padding: [12, 12] });
   }
 
@@ -412,7 +429,7 @@
 
   function filterTitle() {
     const f = state.filter;
-    if (f === "all") return "All Chile";
+    if (f === "all") return "Todo Chile";
     if (f.startsWith("city:")) {
       const c = (state.doc.cities || []).find((c) => c.id === f.slice(5));
       return c ? c.name : f;
@@ -431,23 +448,23 @@
     const params = new Set();
     vis.forEach((s) => Object.keys(s.parameters || {}).forEach((p) => params.add(p)));
     $("cityNote").innerHTML =
-      `<b>${esc(filterTitle())}</b> · ${vis.length} station${vis.length === 1 ? "" : "s"} reporting` +
+      `<b>${esc(filterTitle())}</b> · ${vis.length} estaci${vis.length === 1 ? "ón reportando" : "ones reportando"}` +
       `<div class="chips">` +
       PARAM_ORDER.filter((p) => params.has(p)).map((p) =>
         `<span class="chip">${p.toUpperCase()}</span>`).join("") +
-      `<span class="chip">${alerts} alert</span><span class="chip">${watch} watch</span></div>`;
-    $("mapTitle").textContent = `${filterTitle()} — SINCA air quality`;
+      `<span class="chip">${alerts} alertas</span><span class="chip">${watch} vigilancia</span></div>`;
+    $("mapTitle").textContent = `${filterTitle()} — Calidad del aire SINCA`;
     $("mapSub").textContent =
-      `${vis.length} stations · source: SINCA (MMA) · ` +
+      `${vis.length} estaciones · fuente: SINCA (MMA) · ` +
       (state.liveSource === "live"
-        ? "fetched live by your browser"
-        : `snapshot ${fmtTs(state.doc.generated_utc)} UTC`);
+        ? "consulta en vivo desde tu navegador"
+        : `instantánea ${fmtTs(state.doc.generated_utc)} UTC`);
     const srcLabel = state.liveSource === "live"
-      ? "Live: SINCA direct (browser)"
-      : `Committed snapshot: ${fmtTs(state.doc.generated_utc)} UTC`;
+      ? "En vivo: SINCA directo (navegador)"
+      : `Instantánea confirmada: ${fmtTs(state.doc.generated_utc)} UTC`;
     $("syncInfo").innerHTML =
       `${esc(srcLabel)}<br>` +
-      `View: ${esc(filterTitle())}`;
+      `Vista: ${esc(filterTitle())}`;
   }
 
   function updateKPIs() {
@@ -458,8 +475,8 @@
 
     $("kpiStations").textContent = vis.length;
     $("kpiStationsSub").textContent = isNational
-      ? `${k.regions || 0} regions · ${k.stations_total || 0} national network`
-      : `${k.stations_total || 0} stations nationally`;
+      ? `${k.regions || 0} regiones · ${k.stations_total || 0} en la red nacional`
+      : `${k.stations_total || 0} estaciones a nivel nacional`;
 
     let worst = null;
     vis.forEach((s) => {
@@ -468,8 +485,8 @@
     const worstIcap = isNational ? k.worst_icap : (worst ? worst.worst_icap : null);
     const worstName = isNational ? k.worst_icap_station : (worst ? worst.name : null);
     $("kpiIcap").textContent = worstIcap != null ? fmtNum(worstIcap, 0) : "—";
-    $("kpiIcapSub").textContent = worstName ? `ICAP at ${worstName}` :
-      (worstIcap != null ? "ICAP index" : "no ICAP reported");
+    $("kpiIcapSub").textContent = worstName ? `ICAP en ${worstName}` :
+      (worstIcap != null ? "índice ICAP" : "sin ICAP reportado");
 
     const pmMeans = vis.map((s) => (s.parameters && s.parameters.pm25 ? s.parameters.pm25.mean_24h : null))
       .filter((v) => v != null);
@@ -477,7 +494,7 @@
       : (pmMeans.length ? pmMeans.reduce((a, b) => a + b, 0) / pmMeans.length : null);
     $("kpiPm25").textContent = pmMean != null ? fmtNum(pmMean, 1) : "—";
     $("kpiPm25").style.color = pmMean != null && pmMean > 15 ? "var(--alert)" : "";
-    $("kpiPm25Sub").textContent = `${pmMeans.length || k.pm25_stations || 0} stations · WHO 15 µg/m³`;
+    $("kpiPm25Sub").textContent = `${pmMeans.length || k.pm25_stations || 0} estaciones · OMS 15 µg/m³`;
 
     const above = vis.filter((s) => {
       const all = [s.parameters.pm25, s.parameters.pm10, s.parameters.no2, s.parameters.so2, s.parameters.co, s.parameters.o3]
@@ -490,13 +507,13 @@
     $("kpiWho").textContent = isNational ? k.above_who_pm25 : above;
     $("kpiWho").style.color = (isNational ? k.above_who_pm25 : above) > 0 ? "var(--watch)" : "";
     $("kpiWhoSub").textContent = isNational
-      ? `PM2.5 stations above WHO 24 h`
-      : `stations above a WHO 24 h guideline`;
+      ? `estaciones de PM2.5 sobre la guía OMS 24 h`
+      : `estaciones sobre alguna guía OMS 24 h`;
 
     let latest = null;
     vis.forEach((s) => { if (s.latest_ts && (!latest || s.latest_ts > latest)) latest = s.latest_ts; });
     $("kpiLatest").textContent = fmtTs(isNational ? k.latest_ts : latest || k.latest_ts);
-    $("kpiLatestSub").textContent = `${k.active_alerts || 0} alerts · ${k.active_watch || 0} watch (national)`;
+    $("kpiLatestSub").textContent = `${k.active_alerts || 0} alertas · ${k.active_watch || 0} vigilancia (nacional)`;
   }
 
   function drawMap() {
@@ -516,15 +533,16 @@
       marker.bindTooltip(
         `<b>${esc(st.name)}</b><br>` +
         `${esc(st.comuna || "")} · ${esc(st.region || "")}<br>` +
-        (icap ? `ICAP ${fmtNum(icap, 0)}${st.worst_param ? " (" + esc(st.worst_param.toUpperCase()) + ")" : ""}` : "No ICAP") +
+        (icap ? `ICAP ${fmtNum(icap, 0)}${st.worst_param ? " (" + esc(st.worst_param.toUpperCase()) + ")" : ""}` : "Sin ICAP") +
         (pm ? `<br>PM2.5 24h: ${fmtNum(pm.mean_24h, 1)} µg/m³` : "") +
-        `<br><span style="color:#64748b">Latest ${esc(fmtTs(st.latest_ts))}</span>`,
+        `<br><span style="color:#64748b">Última ${esc(fmtTs(st.latest_ts))}</span>`,
         { direction: "top", offset: [0, -6] }
       );
       marker.on("click", () => openStation(st));
       marker.addTo(state.layer);
       state.markers.set(String(st.id), { marker, station: st });
     });
+    drawOpenaq();
     if (!vis.length) return;
     const pts = vis.filter((s) => s.lat != null && s.lon != null).map((s) => [s.lat, s.lon]);
     if (pts.length === 1) {
@@ -557,6 +575,7 @@
   function renderTab() {
     if (state.tab === "stations") renderStationsTab();
     else if (state.tab === "exceed") renderExceedTab();
+    else if (state.tab === "openaq") renderOpenaqTab();
     else renderPollutantsTab();
   }
 
@@ -575,7 +594,7 @@
       return (b.worst_icap || -1) - (a.worst_icap || -1);
     });
     if (!list.length) {
-      body.innerHTML = `<div class="empty">No stations match the filter.</div>`;
+      body.innerHTML = `<div class="empty">Ninguna estación coincide con el filtro.</div>`;
       return;
     }
     body.innerHTML = list.map((st) => {
@@ -590,7 +609,7 @@
         <div class="main">
           <div class="t1">${esc(st.name)}</div>
           <div class="t2">${esc(st.comuna || "")} · ${esc(st.region || "")}</div>
-          <div class="t3">${esc(bits.join(" · ") || "No recent values")}</div>
+          <div class="t3">${esc(bits.join(" · ") || "Sin valores recientes")}</div>
         </div>
         ${st.worst_icap != null ? `<span class="badge${status === "alert" ? " alert" : ""}">ICAP ${fmtNum(st.worst_icap, 0)}</span>` : ""}
       </div>`;
@@ -609,7 +628,7 @@
     const body = $("tabBody");
     const alerts = regionAlerts();
     if (!alerts.length) {
-      body.innerHTML = `<div class="empty">No WHO average or SINCA ICAP flags in this view.</div>`;
+      body.innerHTML = `<div class="empty">Sin marcas de promedio OMS ni ICAP SINCA en esta vista.</div>`;
       return;
     }
     body.innerHTML = alerts.map((a) => {
@@ -620,8 +639,8 @@
         <div class="main">
           <div class="t1">${esc(a.station_name)}</div>
           <div class="t2">${esc(a.parameter)} = <b>${esc(fmtNum(a.value, 2))} ${esc(a.unit || "")}</b>` +
-            (a.limit != null ? ` · WHO ${esc(fmtNum(a.limit, 1))}` : "") + `</div>
-          <div class="t3">${esc(a.norm || a.kind)} · ${esc(fmtTs(a.timestamp))}</div>
+            (a.limit != null ? ` · OMS ${esc(fmtNum(a.limit, 1))}` : "") + `</div>
+          <div class="t3">${esc(a.norm || KIND_LABEL[a.kind] || a.kind)} · ${esc(fmtTs(a.timestamp))}</div>
         </div>
         ${badge}
       </div>`;
@@ -648,15 +667,15 @@
       const unit = params[0].unit || g.unit || "";
       return `<div class="poll-card">
         <div class="ph"><i class="dot" style="background:${PARAM_COLORS[key] || "#0284c7"}"></i>
-          ${esc((params[0].label || key))} <span class="tag">${params.length} stations</span></div>
-        <div class="pv">Latest mean ${fmtNum(latest.length ? latest.reduce((a, b) => a + b, 0) / latest.length : null, 1)} ${esc(unit)}
-          · 24 h mean ${fmtNum(meanAvg, 1)} ${esc(unit)} · worst 24 h ${fmtNum(max24, 1)} ${esc(unit)}<br>
-          WHO guideline: ${g.limit != null ? esc(fmtNum(g.limit, 1)) + " " + esc(g.unit || unit) : "—"}
-          · <b style="color:${above ? "var(--alert)" : "var(--ok)"}">${above} station${above === 1 ? "" : "s"} above</b></div>
+          ${esc((params[0].label || key))} <span class="tag">${params.length} estaciones</span></div>
+        <div class="pv">Último promedio ${fmtNum(latest.length ? latest.reduce((a, b) => a + b, 0) / latest.length : null, 1)} ${esc(unit)}
+          · promedio 24 h ${fmtNum(meanAvg, 1)} ${esc(unit)} · peor 24 h ${fmtNum(max24, 1)} ${esc(unit)}<br>
+          Guía OMS: ${g.limit != null ? esc(fmtNum(g.limit, 1)) + " " + esc(g.unit || unit) : "—"}
+          · <b style="color:${above ? "var(--alert)" : "var(--ok)"}">${above} estaci${above === 1 ? "ón" : "ones"} sobre la guía</b></div>
         <div class="bar"><i style="width:${Math.round(pct)}%;background:${pct > 100 ? "var(--alert)" : PARAM_COLORS[key] || "var(--brand)"}"></i></div>
       </div>`;
     }).filter(Boolean).join("");
-    body.innerHTML = cards || `<div class="empty">No pollutant summaries for this view.</div>`;
+    body.innerHTML = cards || `<div class="empty">Sin resúmenes de contaminantes para esta vista.</div>`;
   }
 
   function focusStation(stationId) {
@@ -689,7 +708,7 @@
       ctx.beginPath(); ctx.moveTo(chartArea.left, yp); ctx.lineTo(chartArea.right, yp); ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = "#dc2626"; ctx.font = "10px sans-serif";
-      const label = opts.label || "WHO guideline";
+      const label = opts.label || "Guía OMS";
       const w = ctx.measureText(label).width;
       ctx.fillRect(chartArea.left + 4, yp - 13, w + 8, 13);
       ctx.fillStyle = "#fff";
@@ -704,8 +723,8 @@
     $("modalMeta").innerHTML =
       `${pillHtml(status)} <span class="tag">ID ${esc(String(st.id))}</span><br>` +
       `${esc(st.comuna || "")} · ${esc(st.region || "")} · ${esc(st.network || "")}<br>` +
-      `Latest reading: ${esc(fmtTs(st.latest_ts))}` +
-      (st.worst_icap != null ? ` · worst ICAP ${esc(fmtNum(st.worst_icap, 0))}` : "");
+      `Última lectura: ${esc(fmtTs(st.latest_ts))}` +
+      (st.worst_icap != null ? ` · peor ICAP ${esc(fmtNum(st.worst_icap, 0))}` : "");
 
     const params = st.parameters || {};
     const keys = PARAM_ORDER.filter((k) => params[k]);
@@ -731,29 +750,29 @@
 
     const alertsHtml = (st.alerts || []).length ? (st.alerts || []).map((a) => `
       <div class="a ${a.severity === "watch" ? "watch" : ""}">
-        <b>${esc(a.severity === "watch" ? "Watch" : "Alert")}</b> · ${esc(a.parameter)} ${esc(fmtNum(a.value, 2))} ${esc(a.unit || "")}
+        <b>${esc(a.severity === "watch" ? "Vigilancia" : "Alerta")}</b> · ${esc(a.parameter)} ${esc(fmtNum(a.value, 2))} ${esc(a.unit || "")}
         ${a.times_limit ? `<b> ×${fmtNum(a.times_limit, 1)}</b>` : ""}
-        <div style="opacity:.75">${esc(a.norm || a.kind)}</div>
-      </div>`).join("") : `<div class="empty" style="padding:6px">No guideline or ICAP flags.</div>`;
+        <div style="opacity:.75">${esc(a.norm || KIND_LABEL[a.kind] || a.kind)}</div>
+      </div>`).join("") : `<div class="empty" style="padding:6px">Sin marcas de guía ni de ICAP.</div>`;
 
     $("modalBody").innerHTML = `
       <div class="detail-grid">
         <div class="card">
-          <h3>Hourly series vs guideline
-            <select id="paramSelect" aria-label="Choose pollutant">${options}</select>
+          <h3>Serie horaria vs guía
+            <select id="paramSelect" aria-label="Elegir contaminante">${options}</select>
           </h3>
           <div class="chart-wrap"><canvas id="stationChart"></canvas></div>
           <div id="chartNote" style="font-size:11px;color:#64748b;margin-top:6px"></div>
         </div>
         <div class="card">
-          <h3>Flags</h3>
+          <h3>Marcas</h3>
           <div class="alert-box">${alertsHtml}</div>
         </div>
       </div>
       <div class="card">
-        <h3>Latest values by pollutant (${keys.length})</h3>
+        <h3>Últimos valores por contaminante (${keys.length})</h3>
         <table class="readings">
-          <thead><tr><th>Pollutant</th><th>Latest</th><th>24 h mean</th><th>SINCA index</th><th>Status</th><th>Timestamp</th></tr></thead>
+          <thead><tr><th>Contaminante</th><th>Último</th><th>Promedio 24 h</th><th>Índice SINCA</th><th>Estado</th><th>Fecha y hora</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>`;
@@ -777,8 +796,8 @@
     const numeric = data.filter((v) => !Number.isNaN(v));
     const mean = numeric.length ? numeric.reduce((a, b) => a + b, 0) / numeric.length : null;
     $("chartNote").textContent =
-      `${p.label} (${p.unit || ""}) · ${series.length} hourly points · latest ${fmtTs(p.latest_ts)}` +
-      (mean != null ? ` · mean ${fmtNum(mean, 2)}` : "") +
+      `${p.label} (${p.unit || ""}) · ${series.length} puntos horarios · último ${fmtTs(p.latest_ts)}` +
+      (mean != null ? ` · promedio ${fmtNum(mean, 2)}` : "") +
       (g.limit != null ? ` · ${g.label}` : "");
 
     state.chart = new Chart(canvas, {
@@ -804,7 +823,7 @@
           legend: { display: false },
           limitLine: g.limit != null ? {
             value: g.limit,
-            label: `WHO ${fmtNum(g.limit, g.limit < 10 ? 1 : 0)} ${g.unit || p.unit || ""}`
+            label: `OMS ${fmtNum(g.limit, g.limit < 10 ? 1 : 0)} ${g.unit || p.unit || ""}`
           } : {},
           tooltip: {
             callbacks: {
@@ -823,6 +842,105 @@
       },
       plugins: [limitPlugin]
     });
+  }
+
+  function distKm(a, b) {
+    const R = 6371;
+    const dLat = (b.lat - a.lat) * Math.PI / 180;
+    const dLon = (b.lon - a.lon) * Math.PI / 180;
+    const la1 = a.lat * Math.PI / 180, la2 = b.lat * Math.PI / 180;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+
+  function nearestSinca(oa) {
+    let best = null, bestD = null;
+    state.allStations.forEach((s) => {
+      if (s.lat == null || s.lon == null) return;
+      const d = distKm(oa, { lat: s.lat, lon: s.lon });
+      if (bestD == null || d < bestD) { best = s; bestD = d; }
+    });
+    return best ? { station: best, km: bestD } : null;
+  }
+
+  function sensorValue(st, key) {
+    const s = (st.sensors || []).find((x) => x.parameter === key);
+    return s && s.value != null ? s : null;
+  }
+
+  function drawOpenaq() {
+    if (!state.openaqLayer) return;
+    state.openaqLayer.clearLayers();
+    if (!state.showOpenaq || !state.openaqDoc) return;
+    (state.openaqDoc.stations || []).forEach((st) => {
+      if (st.lat == null || st.lon == null) return;
+      const pm = sensorValue(st, "pm25");
+      const pm10 = sensorValue(st, "pm10");
+      const marker = L.circleMarker([st.lat, st.lon], {
+        radius: 6, color: "#7c3aed", weight: 2, dashArray: "3 3",
+        fillColor: "#ede9fe", fillOpacity: 0.85
+      });
+      marker.bindTooltip(
+        `<b>${esc(st.name || "Estación OpenAQ")}</b> <span style="color:#7c3aed">OpenAQ (contraste)</span><br>` +
+        `${esc(st.locality || "")}${st.locality ? " · " : ""}${esc(st.country || "")}<br>` +
+        (pm ? `PM2.5: ${fmtNum(pm.value, 1)} ${esc(pm.unit || "µg/m³")}<br>` : "") +
+        (pm10 ? `PM10: ${fmtNum(pm10.value, 1)} ${esc(pm10.unit || "µg/m³")}<br>` : "") +
+        `<span style="color:#64748b">Último ${esc(fmtTs(st.latest_ts))}${st.city ? " · " + esc(st.city) : ""}</span>`,
+        { direction: "top", offset: [0, -6] }
+      );
+      marker.addTo(state.openaqLayer);
+    });
+  }
+
+  function renderOpenaqTab() {
+    const body = $("tabBody");
+    const doc = state.openaqDoc;
+    const note = `<div class="oa-note">` +
+      `<b>OpenAQ</b> es un agregador abierto e independiente (solo aire; PM2.5, PM10, NO₂, O₃, SO₂, CO) que sirve como ` +
+      `fuente de <b>contraste</b> frente a la red oficial SINCA. ` +
+      `<a class="oa-link" href="https://openaq.org/" target="_blank" rel="noopener">openaq.org →</a></div>`;
+    if (!doc || doc.status === "not_configured" || !(doc.stations || []).length) {
+      body.innerHTML = note +
+        `<div class="empty" style="text-align:left">` +
+        `OpenAQ todavía no está configurado en este repositorio. ` +
+        `Para activar el contraste, crea una clave gratuita en ` +
+        `<a class="oa-link" href="https://explore.openaq.org/register" target="_blank" rel="noopener">explore.openaq.org/register</a> ` +
+        `y guárdala como secreto <code>OPENAQ_API_KEY</code> en GitHub Actions. ` +
+        `El flujo <code>update-air.yml</code> ejecuta <code>fetch_openaq.py</code> y publica ` +
+        `<code>data/openaq.json</code>; las estaciones aparecerán aquí y en el mapa como puntos morados ` +
+        `discontinuos.` +
+        (doc && doc.message ? `<br><br><span style="color:#64748b">Estado: ${esc(doc.message)}</span>` : "") +
+        `</div>`;
+      return;
+    }
+    const stations = (doc.stations || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    const items = stations.map((st) => {
+      const pm = sensorValue(st, "pm25");
+      const pm10 = sensorValue(st, "pm10");
+      const vals = (st.sensors || []).map((s) =>
+        `${esc(s.label || s.parameter)} ${esc(fmtNum(s.value, 1))} ${esc(s.unit || "")}`).join(" · ");
+      const near = nearestSinca(st);
+      let cmp = "";
+      if (near) {
+        const spm = near.station.parameters && near.station.parameters.pm25;
+        cmp = `SINCA más cercana: ${esc(near.station.name)} (${fmtNum(near.km, 1)} km)` +
+          (spm ? ` · PM2.5 24 h ${fmtNum(spm.mean_24h, 1)} µg/m³` : "") +
+          (pm ? ` · OpenAQ ${fmtNum(pm.value, 1)} ${esc(pm.unit || "µg/m³")}` : "");
+      }
+      return `<div class="item" data-oa="${esc(st.id)}">
+        <i class="dot openaq"></i>
+        <div class="main">
+          <div class="t1">${esc(st.name || "Estación OpenAQ")}</div>
+          <div class="t2">${esc(vals || "Sin mediciones recientes")}</div>
+          <div class="t3">${esc(st.locality || "")}${st.locality ? " · " : ""}${esc(fmtTs(st.latest_ts))}${st.city ? " · " + esc(st.city) : ""}</div>
+          ${cmp ? `<div class="t3">${cmp}</div>` : ""}
+        </div>
+      </div>`;
+    }).join("");
+    body.innerHTML = note +
+      `<div class="empty" style="padding:4px 8px 8px;text-align:left">` +
+      `${stations.length} estaciones OpenAQ dentro de 25 km de las ciudades de estudio · ` +
+      `instantánea ${esc(fmtTs(doc.generated_utc))} UTC</div>` + items;
   }
 
   init();

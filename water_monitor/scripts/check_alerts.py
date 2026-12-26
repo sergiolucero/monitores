@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Threshold & anomaly engine for the GEMStat Chile Live Water Monitor.
+"""Motor de umbrales y anomalías para el Monitor de Agua GEMStat Chile.
 
-Evaluates the latest reading of every station against:
-  1. Chilean regulatory limits (DS 53/2013 by area, NCh 1333 irrigation)
-  2. Historical baselines (per-station or basin-wide DGA 2020-2025 percentiles;
-     flag > mean + 2σ or outside p05..p95)
-  3. DGA Red Hidrométrica official alert flags
+Evalúa la última lectura de cada estación contra:
+  1. Límites normativos chilenos (DS 53/2013 por zona, NCh 1333 riego)
+  2. Líneas base históricas (percentiles DGA 2020-2025 por estación o cuenca;
+     marca > media + 2σ o fuera de p05..p95)
+  3. Alertas oficiales de la Red Hidrométrica DGA
 
-Rewrites data/latest/<city>.json (adds station status/alert list + city KPIs),
-data/alerts.json and data/stations_geo.json.
+Reescribe data/latest/<city>.json (agrega estado/alertas de estación + KPI de
+ciudad), data/alerts.json y data/stations_geo.json.
 """
 from __future__ import annotations
 
@@ -106,8 +106,8 @@ def evaluate_reading(rd: dict, st: dict, idx, baseline: dict | None):
             "censored": censored,
             "message": (
                 f"{rd.get('parameter')} = {value} {unit or ''}"
-                f" ({'reporting limit' if censored else 'measured'}) vs "
-                f"{lim['norm']} {'max' if value > (hi or 0) else 'min'} "
+                f" ({'límite de reporte' if censored else 'medido'}) vs "
+                f"{lim['norm']} {'máx' if value > (hi or 0) else 'mín'} "
                 f"{hi if hi is not None and value > hi else lo} {lim.get('unit') or ''}"
             ),
         }
@@ -132,13 +132,13 @@ def evaluate_reading(rd: dict, st: dict, idx, baseline: dict | None):
             "value": value,
             "limit": rd.get("alert_code"),
             "limit_type": "alert_threshold",
-            "norm": "DGA Red Hidrométrica alert layer",
+            "norm": "capa de alertas DGA Red Hidrométrica",
             "times_limit": None,
             "timestamp": rd.get("timestamp"),
             "source": rd.get("source"),
-            "message": (f"DGA hydrometric alert active at {st['name']} "
+            "message": (f"Alerta hidrométrica DGA activa en {st['name']} "
                         f"({rd.get('parameter')} = {value} {unit or ''}, "
-                        f"alert index {rd.get('alert_index')})"),
+                        f"índice de alerta {rd.get('alert_index')})"),
         }
 
     # --- 2. historical anomaly ----------------------------------------------
@@ -163,11 +163,11 @@ def evaluate_reading(rd: dict, st: dict, idx, baseline: dict | None):
                 "lat": st.get("lat"), "lon": st.get("lon"),
                 "parameter": rd.get("parameter"), "parameter_key": key,
                 "unit": unit, "value": value, "limit": round(hi, 4),
-                "limit_type": "baseline_high", "norm": "DGA 2020-2025 baseline",
+                "limit_type": "baseline_high", "norm": "línea base DGA 2020-2025",
                 "times_limit": round(value / hi, 2) if hi else None,
                 "timestamp": rd.get("timestamp"), "source": rd.get("source"),
                 "message": (f"{rd.get('parameter')} = {value} {unit or ''} "
-                            f"above historical band (mean+2σ / p95 = {round(hi, 4)})"),
+                            f"sobre la banda histórica (media+2σ / p95 = {round(hi, 4)})"),
             }
         if lo is not None and value < lo:
             return "watch", {
@@ -178,11 +178,11 @@ def evaluate_reading(rd: dict, st: dict, idx, baseline: dict | None):
                 "lat": st.get("lat"), "lon": st.get("lon"),
                 "parameter": rd.get("parameter"), "parameter_key": key,
                 "unit": unit, "value": value, "limit": round(lo, 4),
-                "limit_type": "baseline_low", "norm": "DGA 2020-2025 baseline",
+                "limit_type": "baseline_low", "norm": "línea base DGA 2020-2025",
                 "times_limit": round(lo / value, 2) if value else None,
                 "timestamp": rd.get("timestamp"), "source": rd.get("source"),
                 "message": (f"{rd.get('parameter')} = {value} {unit or ''} "
-                            f"below historical band (mean-2σ / p05 = {round(lo, 4)})"),
+                            f"bajo la banda histórica (media-2σ / p05 = {round(lo, 4)})"),
             }
     return "ok", None
 
@@ -191,8 +191,9 @@ def evaluate_city(doc: dict, idx, baseline: dict) -> tuple[dict, list[dict]]:
     city = doc["city"]
     stations = doc.get("stations", [])
 
-    # Reference timestamp: newest non-historical lab/sensor reading (live
-    # hydrometric timestamps are "now" and would hide a stale lab record).
+    # Hora de referencia: lectura de laboratorio/sensor no histórica más nueva
+    # (las marcas de tiempo hidrométricas son "ahora" y ocultarían un registro
+    # de laboratorio desactualizado).
     ref_ts = None
     hydro_ts = None
     for st in stations:
@@ -351,7 +352,7 @@ def main() -> int:
         path = LATEST_DIR / f"{city['id']}.json"
         doc = read_json(path)
         if not doc:
-            print(f"[alerts] skip {city['id']}: no latest data")
+            print(f"[alerts] se omite {city['id']}: sin datos latest")
             continue
         doc, alerts = evaluate_city(doc, idx, baseline)
         write_json(path, doc)
@@ -359,7 +360,7 @@ def main() -> int:
         summary["cities"][city["id"]] = doc["kpis"]
         summary["alerts"].extend(alerts[:40])
         k = doc["kpis"]
-        print(f"[alerts] {city['id']}: status={k['basin_status']} "
+        print(f"[alerts] {city['id']}: estado={k['basin_status']} "
               f"active={k['active_alerts']} watch={k['active_watch']} "
               f"stations={k['stations_total']} live={k['stations_live']}")
 
@@ -377,7 +378,7 @@ def main() -> int:
         if existing:
             all_docs.append(existing)
     write_json(DATA / "stations_geo.json", build_geojson(all_docs))
-    print("[alerts] wrote data/alerts.json and refreshed data/stations_geo.json")
+    print("[alerts] se escribió data/alerts.json y se refrescó data/stations_geo.json")
     return 0
 
 

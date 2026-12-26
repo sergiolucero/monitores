@@ -1,4 +1,4 @@
-"""Shared helpers for the GEMStat Chile Live Water Monitor data pipeline."""
+"""Utilidades compartidas para el flujo de datos del Monitor de Agua GEMStat Chile."""
 from __future__ import annotations
 
 import json
@@ -22,7 +22,7 @@ USER_AGENT = (
     "+https://github.com/)"
 )
 
-# Verified keyless endpoints (see SOURCES.md, checked 2026-12-25)
+# Endpoints sin clave verificados (ver SOURCES.md, comprobados el 2026-12-25)
 DGA_QUALITY_LAYER = (
     "https://services3.arcgis.com/aSoEm9TBK2shtWjP/arcgis/rest/services/"
     "Estaciones_de_Calidad_de_Aguas/FeatureServer/0/query"
@@ -57,13 +57,13 @@ def http_get(url: str, params: dict | None = None, timeout: int = 90,
             last_err = exc
             if attempt < retries:
                 time.sleep(2 * (attempt + 1))
-    raise RuntimeError(f"GET {url} failed: {last_err}")
+    raise RuntimeError(f"GET {url} falló: {last_err}")
 
 
 def arcgis_query_all(url: str, where: str = "1=1", out_fields: str = "*",
                      geometry: bool = False, page: int = 1000,
                      timeout: int = 90, max_records: int = 20000) -> list[dict]:
-    """Page through an ArcGIS REST query endpoint and return features."""
+    """Recorre paginado un endpoint de consulta ArcGIS REST y devuelve las entidades."""
     features: list[dict] = []
     seen: set[str] = set()
     offset = 0
@@ -80,7 +80,7 @@ def arcgis_query_all(url: str, where: str = "1=1", out_fields: str = "*",
             params.update({"outSR": "4326", "geometryPrecision": 6})
         payload = http_get(url, params=params, timeout=timeout).json()
         if "error" in payload:
-            raise RuntimeError(f"ArcGIS error: {payload['error']}")
+            raise RuntimeError(f"Error de ArcGIS: {payload['error']}")
         batch = payload.get("features", [])
         new_batch = []
         for feat in batch:
@@ -91,8 +91,8 @@ def arcgis_query_all(url: str, where: str = "1=1", out_fields: str = "*",
             seen.add(key)
             new_batch.append(feat)
         features.extend(new_batch)
-        # Some MOP/DGA servers ignore resultOffset and return page 1 again;
-        # stop as soon as a page adds nothing new or is not truncated.
+        # Algunos servidores MOP/DGA ignoran resultOffset y devuelven de nuevo la página 1;
+        # detenerse apenas una página no aporte nada nuevo o no venga truncada.
         if (not payload.get("exceededTransferLimit") or len(batch) < page
                 or not new_batch):
             break
@@ -101,7 +101,7 @@ def arcgis_query_all(url: str, where: str = "1=1", out_fields: str = "*",
 
 
 def short_field(name: str) -> str:
-    """ArcGIS prefixed field name -> short alias (text after last dot)."""
+    """Nombre de campo con prefijo ArcGIS -> alias corto (texto tras el último punto)."""
     return name.rsplit(".", 1)[-1]
 
 
@@ -127,15 +127,15 @@ def strip_accents(text: str) -> str:
 
 
 def norm_name(text: str) -> str:
-    """Lower-case, accent-free, single-spaced key used to match parameters."""
+    """Clave en minúsculas, sin acentos y con un espacio, usada para emparejar parámetros."""
     key = strip_accents(text or "").lower().strip()
     for ch in ("(", ")", ".", ",", "  "):
         key = key.replace(ch, " " if ch not in ("(", ")") else "")
     return " ".join(key.split())
 
 
-# Map laboratory/sensor parameter spellings onto the regulatory names used in
-# normas_limites / DS 53 / NCh 1333 (all values are norm_name() keys).
+# Asigna las variantes de laboratorio/sensor a los nombres normativos usados en
+# normas_limites / DS 53 / NCh 1333 (todos los valores son claves de norm_name()).
 PARAM_ALIASES = {
     "ph terreno": "ph",
     "ph laboratorio": "ph",
@@ -165,8 +165,8 @@ def canonical_param(name: str) -> str:
 def load_cities() -> dict:
     cities = read_json(DATA / "cities.json")
     if not cities:
-        raise SystemExit("data/cities.json is missing — run scripts/fetch_dga.py "
-                         "or restore the committed registry first.")
+        raise SystemExit("falta data/cities.json — ejecuta scripts/fetch_dga.py "
+                         "o restaura primero el registro confirmado en el repositorio.")
     return cities
 
 

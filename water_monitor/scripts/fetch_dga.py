@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch the verified keyless DGA layers used by the live tier.
+"""Obtiene las capas DGA verificadas sin clave usadas por el nivel en vivo.
 
 Sources (see SOURCES.md, all verified 2026-12-25):
   * DGA Estaciones de Calidad de Aguas (ArcGIS FeatureServer) — station catalogue
@@ -56,13 +56,13 @@ def _iso_from_epoch_ms(ms):
 
 
 def _base_code(code: str) -> str:
-    """DGA COD_BNA appears both as '05722002' and '05722002-3' — match on base."""
+    """El COD_BNA de DGA aparece como '05722002' y '05722002-3' — emparejar por la base."""
     return (code or "").split("-")[0].strip()
 
 
 def fetch_quality_stations(city: dict) -> list[dict]:
     region_code = city["region_code"]
-    print(f"[dga] quality stations region {region_code} ({city['id']}) ...",
+    print(f"[dga] estaciones de calidad región {region_code} ({city['id']}) ...",
           flush=True)
     features = arcgis_query_all(
         DGA_QUALITY_LAYER,
@@ -91,7 +91,7 @@ def fetch_quality_stations(city: dict) -> list[dict]:
             "source": "DGA",
             "city": city["id"],
         })
-    print(f"[dga]   -> {len(rows)} stations", flush=True)
+    print(f"[dga]   -> {len(rows)} estaciones", flush=True)
     return rows
 
 
@@ -136,7 +136,7 @@ def fetch_hydrometric() -> dict:
             "alert_index": a.get("mod_indale"),
             "timestamp": _iso_from_epoch_ms(a.get("mod_fechra")),
         })
-    print(f"[dga]   -> {len(stations)} hydrometric stations", flush=True)
+    print(f"[dga]   -> {len(stations)} estaciones hidrométricas", flush=True)
     return {
         "source": "DGA Red Hidrométrica / ALERTAS (MOP ArcGIS)",
         "endpoint": DGA_ALERTAS_LAYER.rsplit("/query", 1)[0],
@@ -172,7 +172,7 @@ def fetch_reservoirs() -> dict:
             "percent": _to_float(a.get("porcentaje")),
             "timestamp": _iso_from_epoch_ms(a.get("fecmed")),
         })
-    print(f"[dga]   -> {len(items)} reservoirs", flush=True)
+    print(f"[dga]   -> {len(items)} embalses", flush=True)
     return {
         "source": "DGA ESTACION_EMBALSE (MOP ArcGIS)",
         "endpoint": DGA_EMBALSE_LAYER.rsplit("/query", 1)[0],
@@ -212,7 +212,7 @@ def main() -> int:
                 meta["steps"][f"quality_{city['id']}"] = "ok"
             except Exception as exc:  # noqa: BLE001
                 failures += 1
-                print(f"[dga] ERROR quality {city['id']}: {exc}", file=sys.stderr)
+                print(f"[dga] ERROR calidad {city['id']}: {exc}", file=sys.stderr)
                 meta["steps"][f"quality_{city['id']}"] = f"error: {exc}"
 
     if not args.skip_hydrometric:
@@ -229,7 +229,7 @@ def main() -> int:
                 meta["steps"][name] = f"error: {exc}"
 
     write_json(LIVE_DIR / "fetch_meta.json", meta, compact=False)
-    print(f"[dga] done ({failures} failure(s))")
+    print(f"[dga] listo ({failures} fallo(s))")
     return 1 if failures else 0
 
 

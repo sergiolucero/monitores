@@ -1,4 +1,4 @@
-"""Builds openaq_duckdb_santiago.ipynb (run: python tools/build_notebook.py)."""
+"""Genera openaq_duckdb_santiago.ipynb (ejecutar: python tools/build_notebook.py)."""
 from pathlib import Path
 
 import nbformat as nbf
@@ -9,29 +9,28 @@ md = lambda s: C.append(nbf.v4.new_markdown_cell(s.strip("\n")))
 code = lambda s: C.append(nbf.v4.new_code_cell(s.strip("\n")))
 
 md(r"""
-# Santiago, right now — OpenAQ (air) × Mapocho (water) in DuckDB
+# Santiago, ahora mismo — OpenAQ (aire) × Mapocho (agua) en DuckDB
 
-One notebook, two DuckDB-backed pipelines over open data for Santiago de Chile:
+Un cuaderno, dos flujos respaldados por DuckDB sobre datos abiertos de Santiago de Chile:
 
-| Layer | Source | Key needed | Freshness |
+| Capa | Fuente | ¿Requiere clave? | Frescura |
 |---|---|---|---|
-| **Air** | OpenAQ v3 API (or the keyless OpenAQ S3 archive) | free key (`explore.openaq.org/register`) | hourly |
-| **Air (official, keyless)** | SINCA — MMA Chile real-time stations, 10 in Región Metropolitana | none | hourly, ~1 day lag |
-| **Water** | Curated Mapocho Nov–Dec 2026 record (Zenodo `10.5281/zenodo.25573961`, CC-BY-4.0): 30,459 lab determinations at 17 points, 30-min pH/conductivity/turbidity sensors, discharge, rainfall, DS 53 / NCh 1333 limits | none | to 20 Dec 2026 |
-| **Water (station catalogue)** | DGA *Estaciones de Calidad de Aguas* (ArcGIS REST) | none | living catalogue |
+| **Aire** | API v3 de OpenAQ (o archivo S3 sin clave de OpenAQ) | clave gratuita (`explore.openaq.org/register`) | horaria |
+| **Aire (oficial, sin clave)** | SINCA — estaciones en tiempo real MMA Chile, 10 en la Región Metropolitana | ninguna | horaria, ~1 día de rezago |
+| **Agua** | Registro curado Mapocho nov–dic 2026 (Zenodo `10.5281/zenodo.25573961`, CC-BY-4.0): 30.459 determinaciones de laboratorio en 17 puntos, sensores de pH/conductividad/turbidez cada 30 min, caudal, lluvia, límites DS 53 / NCh 1333 | ninguna | hasta el 20 dic 2026 |
+| **Agua (catálogo de estaciones)** | DGA *Estaciones de Calidad de Aguas* (ArcGIS REST) | ninguna | catálogo vivo |
 
-Why this pairing: the Mapocho record exists because between 25 Nov and 20 Dec 2026
-the Los Bronces copper operation discharged acid, metal-rich solution into Estero
-San Francisco, a headwater tributary of the river that runs through Santiago, and
-six drinking-water plants suspended operation. The regulator obliged near-daily
-sampling of 17 points, which produced the densest water-quality record the basin
-has ever had. Meanwhile the air over the same city is measured every hour, openly,
-for free. This notebook puts both in one DuckDB file so you can compare them
-without leaving SQL.
+Por qué esta combinación: el registro Mapocho existe porque entre el 25 nov y el 20 dic 2026
+la operación de cobre Los Bronces descargó solución ácida rica en metales en el Estero
+San Francisco, afluente de cabecera del río que cruza Santiago, y seis plantas de agua
+potable suspendieron operación. El regulador obligó a muestrear casi a diario 17 puntos,
+produciendo el registro de calidad de agua más denso que ha tenido la cuenca. Mientras tanto
+el aire sobre la misma ciudad se mide cada hora, abiertamente y gratis. Este cuaderno junta
+ambos en un archivo DuckDB para compararlos sin salir de SQL.
 
-**Run it:** open the notebook and *Run All*. Without an OpenAQ key the OpenAQ cells
-skip with instructions and everything else still runs on live data. See
-`SOURCES.md` for the full source catalogue and access notes.
+**Para ejecutarlo:** abre el cuaderno y *Run All*. Sin clave de OpenAQ las celdas de OpenAQ
+se omiten con instrucciones y todo lo demás corre con datos en vivo. Ver `SOURCES.md` para
+el catálogo completo de fuentes y notas de acceso.
 """)
 
 md("## 0. Setup")
@@ -131,19 +130,19 @@ def show(df: pd.DataFrame, n: int = 25):
 ''')
 
 md(r"""
-## 1. OpenAQ v3 — air quality around Santiago
+## 1. OpenAQ v3 — calidad del aire alrededor de Santiago
 
-OpenAQ has **no water parameters** (it serves pm1/pm2.5/pm10/bc/no/no2/nox/o3/so2/co).
-Two ways in, both implemented below:
+OpenAQ **no tiene parámetros de agua** (sirve pm1/pm2.5/pm10/bc/no/no2/nox/o3/so2/co).
+Dos formas de acceso, ambas implementadas abajo:
 
-* **With a free key** — `/locations` discovers every monitor within 25 km, then
-  `/sensors/{id}/measurements` pulls the last 14 days. Get a key at
-  `https://explore.openaq.org/register` and put `OPENAQ_API_KEY=...` in `.env`
-  (or export it) next to this notebook.
-* **Without a key** — the public S3 archive
-  (`openaq-data-archive.s3.amazonaws.com/records/csv.gz/locationid=…`) needs only
-  location IDs, which you can copy from an `explore.openaq.org/locations/<id>` URL
-  into `OPENAQ_LOCATION_IDS=1234,5678`.
+* **Con clave gratuita** — `/locations` descubre cada monitor en 25 km y luego
+  `/sensors/{id}/measurements` descarga los últimos 14 días. Obtén una clave en
+  `https://explore.openaq.org/register` y pon `OPENAQ_API_KEY=...` en `.env`
+  (o expórtala) junto a este cuaderno.
+* **Sin clave** — el archivo público S3
+  (`openaq-data-archive.s3.amazonaws.com/records/csv.gz/locationid=…`) solo necesita
+  IDs de ubicación, que puedes copiar de una URL `explore.openaq.org/locations/<id>`
+  hacia `OPENAQ_LOCATION_IDS=1234,5678`.
 """)
 
 code(r'''
@@ -324,13 +323,13 @@ else:
 ''')
 
 md(r"""
-## 2. SINCA (MMA) — official Chilean air quality, no key
+## 2. SINCA (MMA) — calidad del aire oficial de Chile, sin clave
 
-`https://sinca.mma.gob.cl/index.php/json/listadomaPA2k19/` (lowercase `mapa`) returns
-one JSON for all 121 Chilean stations; 10 are in the Región Metropolitana and
-carry hourly PM2.5 / PM10 / NO2 / SO2 / CO / O3. Because SINCA is keyless and
-official, it is the fallback that makes this notebook produce live numbers even
-with no OpenAQ key.
+`https://sinca.mma.gob.cl/index.php/json/listadomapa2k19/` (con `mapa` en minúsculas) devuelve
+un JSON con las 121 estaciones chilenas; 10 están en la Región Metropolitana y
+traen PM2.5 / PM10 / NO2 / SO2 / CO / O3 horarios. Como SINCA no requiere clave y es
+oficial, es el respaldo que permite a este cuaderno producir números en vivo incluso
+sin clave de OpenAQ.
 """)
 
 code(r'''
@@ -389,25 +388,25 @@ display(q("""SELECT station, comuna, string_agg(DISTINCT parameter, ', ' ORDER B
 ''')
 
 md(r"""
-## 3. Water — the Mapocho Nov–Dec 2026 record (Zenodo, CC-BY-4.0)
+## 3. Agua — registro Mapocho nov–dic 2026 (Zenodo, CC-BY-4.0)
 
-10.2 MB zip, downloaded once and cached in `data/cache/`. Tables loaded into
+ZIP de 10,2 MB, descargado una vez y cacheado en `data/cache/`. Tablas cargadas en
 DuckDB:
 
-| DuckDB table | File | Rows |
+| Tabla DuckDB | Archivo | Filas |
 |---|---|---|
-| `wq_sma_2026` | `laboratorio_sma_2026.csv` — SMA enforcement sampling, 17 points, 9 Jan–20 Dec 2026 | ~30.5k |
-| `wq_dga_2020_2025` | `laboratorio_dga_2020-2025.csv` — national network, 12 stations | ~5k |
-| `wq_sensores_30min` | `sensores_30min_2024-2026.csv` — pH / EC / turbidity, 2 stations | ~44.5k |
-| `wq_sensores_diario` | `sensores_diario_2020-2026.csv` | ~2.3k |
-| `wq_caudal_lluvia` | `caudal_lluvia_diario_2020-2026.csv` — discharge (m³/s) + rain | ~21.5k |
-| `wq_limites` | `normas_limites.csv` — DS 53/2013 and NCh 1333 limits | 53 |
-| `wq_superaciones` | `superaciones.csv` — pre-computed exceedances | ~4.5k |
-| `wq_estaciones` | `estaciones.csv` — 23 stations, coordinates, sensors | 23 |
+| `wq_sma_2026` | `laboratorio_sma_2026.csv` — muestreo de fiscalización SMA, 17 puntos, 9 ene–20 dic 2026 | ~30,5k |
+| `wq_dga_2020_2025` | `laboratorio_dga_2020-2025.csv` — red nacional, 12 estaciones | ~5k |
+| `wq_sensores_30min` | `sensores_30min_2024-2026.csv` — pH / CE / turbidez, 2 estaciones | ~44,5k |
+| `wq_sensores_diario` | `sensores_diario_2020-2026.csv` | ~2,3k |
+| `wq_caudal_lluvia` | `caudal_lluvia_diario_2020-2026.csv` — caudal (m³/s) + lluvia | ~21,5k |
+| `wq_limites` | `normas_limites.csv` — límites DS 53/2013 y NCh 1333 | 53 |
+| `wq_superaciones` | `superaciones.csv` — superaciones precalculadas | ~4,5k |
+| `wq_estaciones` | `estaciones.csv` — 23 estaciones, coordenadas, sensores | 23 |
 
-Two traps from the README: `bajo_ld = 1` means `valor` is the lab **reporting
-limit**, not a measurement; and `codigo` / `cod_parametro` carry leading zeros
-(loaded as VARCHAR).
+Dos trampas del README: `bajo_ld = 1` significa que `valor` es el **límite de reporte**
+del laboratorio, no una medición; y `codigo` / `cod_parametro` tienen ceros a la izquierda
+(cargados como VARCHAR).
 """)
 
 code(r'''
@@ -457,12 +456,12 @@ display(q("""SELECT nombre, fuente, lat, lon, tiene_laboratorio,
 ''')
 
 md(r"""
-## 4. DGA station catalogue for the Región Metropolitana (ArcGIS, keyless)
+## 4. Catálogo de estaciones DGA para la Región Metropolitana (ArcGIS, sin clave)
 
-`Estaciones_de_Calidad_de_Aguas` is DGA's public station layer (`COD_REG='13'` →
-143 stations). It is metadata (no concentrations), but it tells you which stations
-exist in the Maipo/Mapocho basin, what they measure, and where they sit — the join
-key to DGA's BNA downloads for anything the Zenodo record does not cover.
+`Estaciones_de_Calidad_de_Aguas` es la capa pública de estaciones de la DGA (`COD_REG='13'` →
+143 estaciones). Son metadatos (sin concentraciones), pero indican qué estaciones
+existen en la cuenca Maipo/Mapocho, qué miden y dónde están — la llave de unión con las
+descargas BNA de la DGA para lo que el registro Zenodo no cubre.
 """)
 
 code(r'''
@@ -500,12 +499,12 @@ display(q("""SELECT estacion, comuna, subcuenca, round(lat,4) AS lat, round(lon,
 ''')
 
 md(r"""
-## 5. Air, right now — hourly → 24 h means vs WHO 2021 guidelines
+## 5. Aire, ahora mismo — horario → promedios de 24 h vs guías OMS 2021
 
-WHO 2021 short-term AQG: **PM2.5 15 µg/m³** and **PM10 45 µg/m³** (24-hour means).
-The comparison here is hourly data rolled to the latest 24 h per station, so treat
-it as indicative, not compliance (Chilean DS 12/2021 uses its own limits and ICAP
-bands, already computed in SINCA's `detail` field).
+Guías OMS 2021 de corto plazo: **PM2.5 15 µg/m³** y **PM10 45 µg/m³** (promedios de 24 horas).
+La comparación aquí usa datos horarios convertidos al último tramo de 24 h por estación,
+así que tómala como indicativa, no de cumplimiento (el DS 12/2021 chileno usa sus propios
+límites y bandas ICAP, ya calculados en el campo `detail` de SINCA).
 """)
 
 code(r'''
@@ -539,9 +538,9 @@ show(q("""SELECT parameter, station, comuna, latest_ts, latest_value, official_l
 ''')
 
 md(r"""
-## 6. OpenAQ, same city — station × pollutant, latest vs previous days
+## 6. OpenAQ, misma ciudad — estación × contaminante, último vs días previos
 
-Only runs when an OpenAQ key (or `OPENAQ_LOCATION_IDS`) supplied data in §1.
+Solo corre cuando una clave de OpenAQ (o `OPENAQ_LOCATION_IDS`) aportó datos en §1.
 """)
 
 code(r'''
@@ -571,13 +570,13 @@ else:
 ''')
 
 md(r"""
-## 7. Water, right now — event vs pre-event baseline on the Mapocho
+## 7. Agua, ahora mismo — evento vs línea base previa en el Mapocho
 
-Event window: **2026-11-25 → 2026-12-20**. Pre-event baseline: **2026-09-01 → 2026-11-24**.
-Medians are used because the data are censored (`bajo_ld = 1` → value is the
-reporting limit) and heavy-tailed. Ratios are only computed where the baseline
-median is above zero; where the baseline sits on a reporting limit, the ratio is a
-**lower bound**.
+Ventana del evento: **2026-11-25 → 2026-12-20**. Línea base previa: **2026-09-01 → 2026-11-24**.
+Se usan medianas porque los datos están censurados (`bajo_ld = 1` → el valor es el
+límite de reporte) y tienen colas pesadas. Las razones solo se calculan donde la mediana
+de la línea base es mayor que cero; donde la línea base cae en un límite de reporte, la
+razón es una **cota inferior**.
 """)
 
 code(r'''
@@ -678,11 +677,11 @@ print(q(f"""SELECT fuente, norma, count(*) AS exceedances_since_event
 ''')
 
 md(r"""
-## 8. The sensor record — 30-minute pH and turbidity, and discharge
+## 8. El registro de sensores — pH y turbidez cada 30 minutos, y caudal
 
-Two DGA stations carry 30-minute sensors: `Río Mapocho en Los Almendros`
-(05722002, downstream of the junction, MP-1 vigilance area) and
-`Río San Francisco antes junta Estero Yerba Loca`. DS 53/2013 requires pH 6.5–8.5.
+Dos estaciones DGA tienen sensores cada 30 minutos: `Río Mapocho en Los Almendros`
+(05722002, aguas abajo de la junta, zona de vigilancia MP-1) y
+`Río San Francisco antes junta Estero Yerba Loca`. El DS 53/2013 exige pH 6,5–8,5.
 """)
 
 code(r'''
@@ -756,12 +755,12 @@ print("event - so there is no flow record to normalise the metal loads against."
 ''')
 
 md(r"""
-## 9. Cross-domain snapshot — write it, and keep it
+## 9. Instantánea cruzada — escríbela y consérvala
 
-One tidy file per layer in `data/out/`, plus a two-line answer to "what is going on
-in Santiago right now?". Re-run this notebook whenever you want a fresh snapshot;
-DuckDB keeps everything in `data/santiago.duckdb` so you can query it from any other
-tool afterwards.
+Un archivo ordenado por capa en `data/out/`, más una respuesta de dos líneas a "¿qué está
+pasando en Santiago ahora mismo?". Reejecuta este cuaderno cuando quieras una instantánea
+fresca; DuckDB guarda todo en `data/santiago.duckdb` para consultarlo desde cualquier otra
+herramienta después.
 """)
 
 code(r'''
@@ -803,36 +802,38 @@ print("\nwritten to", OUT)
 ''')
 
 md(r"""
-## 10. Caveats and how to refresh
+## 10. Advertencias y cómo refrescar
 
-**Read these before quoting numbers.**
+**Léelas antes de citar números.**
 
-1. `bajo_ld = 1` → `valor` is the laboratory reporting limit, not a measurement.
-   Medians that fall on a limit are upper bounds on censoring; ratios built on them
-   are lower bounds.
-2. The Mapocho lab record is enforcement sampling by an operator under SMA order,
-   curated by the Zenodo authors — not a stratified monitoring design. `marca = atipico`
-   rows are kept and flagged; `estado` (in the DGA file) marks `corregido`/`eliminado`/`anomalo`.
-   Check `bitacora_sma.csv` / `bitacora_dga.csv` before trusting any single value.
-3. SINCA hourly values are rolled here into a naive 24 h mean per station; it is *not*
-   the official ICAP index. Use the `official_label` field (or
-   `sinca.mma.gob.cl`) for the regulatory classification.
-4. OpenAQ is air only. For water chemistry "right now" the authoritative sources are
-   SMA/SSA enforcement filings and DGA's BNA (both harder to automate than OpenAQ);
-   `SOURCES.md` lists every route, what is reachable from a script, and what is not.
-5. Anything dated after 20 Dec 2026 for water, or after the `latest_ts` printed above
-   for air, is not in this notebook.
+1. `bajo_ld = 1` → `valor` es el límite de reporte del laboratorio, no una medición.
+   Las medianas que caen en un límite son cotas superiores de censura; las razones
+   construidas con ellas son cotas inferiores.
+2. El registro de laboratorio Mapocho es muestreo de fiscalización de un operador bajo
+   orden SMA, curado por los autores de Zenodo — no un diseño de monitoreo estratificado.
+   Las filas `marca = atipico` se conservan y marcan; `estado` (en el archivo DGA) marca
+   `corregido`/`eliminado`/`anomalo`. Revisa `bitacora_sma.csv` / `bitacora_dga.csv` antes
+   de confiar en cualquier valor individual.
+3. Los valores horarios de SINCA se convierten aquí en un promedio simple de 24 h por
+   estación; *no* es el índice ICAP oficial. Usa el campo `official_label` (o
+   `sinca.mma.gob.cl`) para la clasificación normativa.
+4. OpenAQ es solo aire. Para química de agua "ahora mismo" las fuentes autoritativas son
+   los reportes de fiscalización SMA/SSA y el BNA de la DGA (ambos más difíciles de
+   automatizar que OpenAQ); `SOURCES.md` enumera cada ruta, qué es accesible desde un
+   script y qué no.
+5. Cualquier dato posterior al 20 dic 2026 para agua, o posterior al `latest_ts` impreso
+   arriba para aire, no está en este cuaderno.
 
-**Refresh:** re-run all cells. Cached downloads live in `data/cache/`; Delete that
-folder to force a fresh pull of the Zenodo record. To query the results from
-elsewhere: `duckdb data/santiago.duckdb` then
+**Refrescar:** reejecuta todas las celdas. Las descargas cacheadas viven en `data/cache/`;
+borra esa carpeta para forzar una descarga nueva del registro Zenodo. Para consultar los
+resultados desde otro lugar: `duckdb data/santiago.duckdb` y luego
 `SHOW TABLES;` → `openaq_all`, `sinca_air`, `wq_sma_2026`, `wq_sensores_30min`,
 `dga_estaciones_rm`, `wq_event_summary`, …
 
-**Other open sources to add next** (details in `SOURCES.md`): DGA BNA exports for
-pre-2020 history, SISS SIPAC for potable-water compliance by commune, RETC for
-facility-reported loads, GRQA v1.4 for a harmonised multi-decade river archive,
-and USGS WQP if you want a scriptable US benchmark.
+**Otras fuentes abiertas para agregar después** (detalles en `SOURCES.md`): exportaciones
+BNA de DGA para historia previa a 2020, SISS SIPAC para cumplimiento de agua potable por
+comuna, RETC para cargas reportadas por instalaciones, GRQA v1.4 para un archivo fluvial
+armonizado de varias décadas, y USGS WQP si quieres una referencia scriptable de EE.UU.
 """)
 
 nb["cells"] = C

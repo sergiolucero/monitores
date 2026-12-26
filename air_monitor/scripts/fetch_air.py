@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Fetch SINCA (MMA Chile) official real-time air quality -> air_monitor/data/air.json.
+"""Obtiene la calidad del aire oficial en tiempo real de SINCA (MMA Chile) -> air_monitor/data/air.json.
 
-SINCA is keyless: https://sinca.mma.gob.cl/index.php/json/listadomapa2k19/
-returns all ~121 stations nationwide with hourly series per pollutant.
+SINCA no requiere clave: https://sinca.mma.gob.cl/index.php/json/listadomapa2k19/
+devuelve las ~121 estaciones del país con series horarias por contaminante.
 """
 from __future__ import annotations
 
@@ -54,12 +54,12 @@ PARAM_LABEL = {
 # WHO 2021 24-hour guideline expressed in the native SINCA unit
 # (µg/m³ for PM; ppb for NO2/O3/SO2; ppm for CO).
 GUIDELINES = {
-    "pm25": {"limit": 15.0, "unit": "µg/m³", "label": "WHO 2021 24h AQG 15 µg/m³"},
-    "pm10": {"limit": 45.0, "unit": "µg/m³", "label": "WHO 2021 24h AQG 45 µg/m³"},
-    "no2": {"limit": 13.0, "unit": "ppb", "label": "WHO 2021 24h AQG 25 µg/m³ (≈13 ppb)"},
-    "so2": {"limit": 15.0, "unit": "ppb", "label": "WHO 2021 24h AQG 40 µg/m³ (≈15 ppb)"},
-    "co": {"limit": 3.5, "unit": "ppm", "label": "WHO 2021 24h AQG 4 mg/m³ (≈3.5 ppm)"},
-    "o3": {"limit": 51.0, "unit": "ppb", "label": "WHO 2021 8h AQG 100 µg/m³ (≈51 ppb)"},
+    "pm25": {"limit": 15.0, "unit": "µg/m³", "label": "Guía OMS 2021 24 h 15 µg/m³"},
+    "pm10": {"limit": 45.0, "unit": "µg/m³", "label": "Guía OMS 2021 24 h 45 µg/m³"},
+    "no2": {"limit": 13.0, "unit": "ppb", "label": "Guía OMS 2021 24 h 25 µg/m³ (≈13 ppb)"},
+    "so2": {"limit": 15.0, "unit": "ppb", "label": "Guía OMS 2021 24 h 40 µg/m³ (≈15 ppb)"},
+    "co": {"limit": 3.5, "unit": "ppm", "label": "Guía OMS 2021 24 h 4 mg/m³ (≈3.5 ppm)"},
+    "o3": {"limit": 51.0, "unit": "ppb", "label": "Guía OMS 2021 8 h 100 µg/m³ (≈51 ppb)"},
 }
 
 UNIT_ALIAS = {
@@ -319,7 +319,7 @@ def build(data: list) -> dict:
 
     return {
         "generated_utc": now_utc(),
-        "source": "SINCA (MMA Chile) – official real-time air quality",
+        "source": "SINCA (MMA Chile) – calidad del aire oficial en tiempo real",
         "source_url": "https://sinca.mma.gob.cl/",
         "kpis": {
             "stations_total": len(stations),
@@ -376,13 +376,13 @@ def main() -> int:
         OUT_PATH.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")),
                             encoding="utf-8")
         k = doc["kpis"]
-        print(f"[air] {k['stations_reporting']} stations, {k['regions']} regions, "
-              f"worst ICAP {k['worst_icap']} ({k['worst_icap_station']}), "
-              f"{k['active_alerts']} alerts / {k['active_watch']} watch, "
-              f"latest {k['latest_ts']} -> {OUT_PATH.relative_to(Path.cwd()) if OUT_PATH.is_relative_to(Path.cwd()) else OUT_PATH}")
+        print(f"[air] {k['stations_reporting']} estaciones, {k['regions']} regiones, "
+              f"peor ICAP {k['worst_icap']} ({k['worst_icap_station']}), "
+              f"{k['active_alerts']} alertas / {k['active_watch']} vigilancia, "
+              f"último {k['latest_ts']} -> {OUT_PATH.relative_to(Path.cwd()) if OUT_PATH.is_relative_to(Path.cwd()) else OUT_PATH}")
         return 0
     except Exception as exc:  # keep the last good committed JSON on failure
-        print(f"[air] fetch failed: {exc}", file=sys.stderr)
+        print(f"[air] fallo de descarga: {exc}", file=sys.stderr)
         return 1
 
 

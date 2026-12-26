@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Process a GEMStat CSV export into data/history/gemstat_baseline.json.
+"""Procesa una exportación CSV de GEMStat hacia data/history/gemstat_baseline.json.
 
 GEMStat (gemstat.org/data) requires a free login for the Data Portal and its
 custom data request; there is no anonymous API (see SOURCES.md). This script
@@ -69,7 +69,7 @@ def main() -> int:
 
     src = Path(args.input)
     if not src.exists():
-        print(f"[gemstat] {src} not found — skipping. GEMStat's portal requires "
+        print(f"[gemstat] {src} no encontrado — se omite. El portal de GEMStat requiere "
               "a login; download the Chile (CHL) export and re-run.")
         return 0
 
@@ -83,7 +83,7 @@ def main() -> int:
         reader = csv.DictReader(fh, dialect=dialect)
         cols = pick_columns(reader.fieldnames or [])
         if "parameter" not in cols or "value" not in cols:
-            print(f"[gemstat] could not detect parameter/value columns in "
+            print(f"[gemstat] no se pudieron detectar las columnas de parámetro/valor en "
                   f"{reader.fieldnames}", file=sys.stderr)
             return 1
         for row in reader:
@@ -137,7 +137,7 @@ def main() -> int:
     }
     out = Path(args.output)
     write_json(out, doc)
-    print(f"[gemstat] {len(parameters)} parameters from {len(stations)} stations "
+    print(f"[gemstat] {len(parameters)} parámetros de {len(stations)} estaciones "
           f"-> {out}")
     return 0
 
