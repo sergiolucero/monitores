@@ -1,6 +1,12 @@
 {
-  "fetched_utc": "2026-12-26T04:23:30+00:00",
+  "fetched_utc": "2026-12-26T04:27:41+00:00",
   "steps": {
+    "quality_santiago": "ok",
+    "quality_antofagasta": "ok",
+    "quality_valparaiso": "ok",
+    "quality_la_serena": "ok",
+    "quality_concepcion": "ok",
+    "quality_puerto_montt": "ok",
     "hydrometric": "ok",
     "reservoirs": "ok"
   }
