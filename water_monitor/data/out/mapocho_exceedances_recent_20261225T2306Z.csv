@@ -1,0 +1,21 @@
+fuente,norma,parametro,punto,fecha,hora,valor,limite,veces_limite
+SMA,NCh 1333 riego,Cobre Total,"San Francisco, punto SF-VTO",2026-12-20,08:03:00,642.0,0.2,3210.0
+SMA,NCh 1333 riego,Cobre Total,Estero San Francisco en Ventana 1 (Entrada Tunel),2026-12-19,09:43:00,631.0,0.2,3155.0
+SMA,NCh 1333 riego,Cobre Total,Estero San Francisco En Vertedero 2950,2026-12-20,09:02:00,567.0,0.2,2835.0
+SMA,NCh 1333 riego,Cobre Total,Estero San Francisco En Vertedero 2950,2026-12-19,08:53:00,506.0,0.2,2530.0
+SMA,NCh 1333 riego,Cobre Total,Estero San Francisco en Ventana 1 (Entrada Tunel),2026-12-20,09:53:00,497.0,0.2,2485.0
+SMA,NCh 1333 riego,Cobre Total,"San Francisco, punto SF-PMS",2026-12-19,10:13:00,489.0,0.2,2445.0
+SMA,NCh 1333 riego,Cobre Total,"San Francisco, punto SF-VTO",2026-12-19,08:25:00,487.0,0.2,2435.0
+SMA,NCh 1333 riego,Cobre Total,Estero San Francisco en Ventana 4 (Salida Tunel),2026-12-20,09:03:00,468.0,0.2,2340.0
+SMA,NCh 1333 riego,Cobre Total,Estero San Francisco en Ventana 4 (Salida Tunel),2026-12-19,09:23:00,465.0,0.2,2325.0
+SMA,NCh 1333 riego,Cobre Total,"San Francisco, punto SF-PMS",2026-12-20,10:21:00,456.0,0.2,2280.0
+SMA,NCh 1333 riego,Cobre Total,San Francisco antes de Yerba Loca (SF-AYL),2026-12-19,10:13:00,408.0,0.2,2040.0
+SMA,NCh 1333 riego,Cobre Total,San Francisco antes de Yerba Loca (SF-AYL),2026-12-20,09:42:00,369.0,0.2,1845.0
+SMA,NCh 1333 riego,Manganeso Total,"San Francisco, punto SF-VTO",2026-12-20,08:03:00,343.0,0.2,1715.0
+SMA,NCh 1333 riego,Manganeso Total,Estero San Francisco en Ventana 1 (Entrada Tunel),2026-12-19,09:43:00,331.0,0.2,1655.0
+SMA,NCh 1333 riego,Manganeso Total,Estero San Francisco En Vertedero 2950,2026-12-20,09:02:00,297.0,0.2,1485.0
+SMA,NCh 1333 riego,Manganeso Total,Estero San Francisco En Vertedero 2950,2026-12-19,08:53:00,269.0,0.2,1345.0
+SMA,NCh 1333 riego,Manganeso Total,"San Francisco, punto SF-VTO",2026-12-19,08:25:00,266.0,0.2,1330.0
+SMA,NCh 1333 riego,Manganeso Total,Estero San Francisco en Ventana 1 (Entrada Tunel),2026-12-20,09:53:00,262.0,0.2,1310.0
+SMA,NCh 1333 riego,Manganeso Total,"San Francisco, punto SF-PMS",2026-12-19,10:13:00,252.0,0.2,1260.0
+SMA,NCh 1333 riego,Manganeso Total,Estero San Francisco en Ventana 4 (Salida Tunel),2026-12-20,09:03:00,248.0,0.2,1240.0

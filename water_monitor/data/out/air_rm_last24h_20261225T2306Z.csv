@@ -1,0 +1,21 @@
+station,comuna,parameter,latest_ts,latest_value,mean_24h,n_hours,who_flag,official_label
+Puente Alto,Puente Alto,PM10,2026-12-25 17:00:00,29.0,38.8,24,,29 µg⁄m 3 N 22 ICAP 2026-12-25 17:00 hrs.
+Cerrillos II,Cerrillos,PM10,2026-12-25 17:00:00,22.0,38.0,24,,22 µg⁄m 3 N 17 ICAP 2026-12-25 17:00 hrs.
+Quilicura,Quilicura,PM10,2026-12-25 17:00:00,25.0,35.2,24,,25 µg⁄m 3 N 19 ICAP 2026-12-25 17:00 hrs.
+El Bosque (Acreditada),El Bosque,PM10,2026-12-25 17:00:00,23.0,32.8,24,,23 µg⁄m 3 N 18 ICAP 2026-12-25 17:00 hrs.
+Cerro Navia,Cerro Navia,PM10,2026-12-25 17:00:00,21.0,32.6,24,,21 µg⁄m 3 N 16 ICAP 2026-12-25 17:00 hrs.
+Parque O'Higgins,Santiago,PM10,2026-12-25 17:00:00,20.0,32.3,24,,20 µg⁄m 3 N 15 ICAP 2026-12-25 17:00 hrs.
+Las Condes (Acreditada),Las Condes,PM10,2026-12-25 17:00:00,22.0,30.6,24,,22 µg⁄m 3 N 17 ICAP 2026-12-25 17:00 hrs.
+Pudahuel (Acreditada),Pudahuel,PM10,2026-12-25 17:00:00,20.0,27.4,24,,20 µg⁄m 3 N 15 ICAP 2026-12-25 17:00 hrs.
+La Florida (Acreditada),La Florida,PM10,2026-12-25 17:00:00,16.0,22.5,24,,16 µg⁄m 3 N 12 ICAP 2026-12-25 17:00 hrs.
+Talagante,Talagante,PM10,2026-12-25 17:00:00,15.0,21.8,24,,15 µg⁄m 3 N 12 ICAP 2026-12-25 17:00 hrs.
+Cerro Navia,Cerro Navia,PM2.5,2026-12-25 17:00:00,7.0,10.4,24,,7 µg⁄m 3 14 ICAP 2026-12-25 17:00 hrs.
+Las Condes (Acreditada),Las Condes,PM2.5,2026-12-25 17:00:00,7.0,10.1,24,,7 µg⁄m 3 14 ICAP 2026-12-25 17:00 hrs.
+Puente Alto,Puente Alto,PM2.5,2026-12-25 17:00:00,7.0,9.9,24,,7 µg⁄m 3 14 ICAP 2026-12-25 17:00 hrs.
+Cerrillos II,Cerrillos,PM2.5,2026-12-25 17:00:00,4.0,9.8,24,,4 µg⁄m 3 8 ICAP 2026-12-25 17:00 hrs.
+El Bosque (Acreditada),El Bosque,PM2.5,2026-12-25 17:00:00,5.0,8.9,24,,5 µg⁄m 3 10 ICAP 2026-12-25 17:00 hrs.
+La Florida (Acreditada),La Florida,PM2.5,2026-12-25 17:00:00,6.0,8.6,24,,6 µg⁄m 3 12 ICAP 2026-12-25 17:00 hrs.
+Pudahuel (Acreditada),Pudahuel,PM2.5,2026-12-25 17:00:00,6.0,8.5,24,,6 µg⁄m 3 12 ICAP 2026-12-25 17:00 hrs.
+Parque O'Higgins,Santiago,PM2.5,2026-12-25 17:00:00,4.0,8.0,24,,4 µg⁄m 3 8 ICAP 2026-12-25 17:00 hrs.
+Quilicura,Quilicura,PM2.5,2026-12-25 17:00:00,5.0,7.5,24,,5 µg⁄m 3 10 ICAP 2026-12-25 17:00 hrs.
+Talagante,Talagante,PM2.5,2026-12-25 17:00:00,2.0,3.3,24,,2 µg⁄m 3 4 ICAP 2026-12-25 17:00 hrs.

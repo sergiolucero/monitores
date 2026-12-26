@@ -1,0 +1,7 @@
+duckdb>=1.1
+pandas>=2.0
+requests>=2.31
+matplotlib>=3.7
+nbformat>=5.9       # only for tools/build_notebook.py
+nbconvert>=7.0      # only for re-executing the notebook
+jupyterlab>=4.0

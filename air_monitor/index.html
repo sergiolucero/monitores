@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OpenWAQ Air · SINCA Chile Live Air Quality</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f3f7fa;
+    --panel: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --brand: #0284c7;
+    --brand-dark: #075985;
+    --alert: #dc2626;
+    --watch: #d97706;
+    --ok: #16a34a;
+    --stale: #64748b;
+    --nodata: #cbd5e1;
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 8px 24px rgba(15, 23, 42, .06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg); color: var(--ink);
+    display: flex; flex-direction: column; min-height: 100vh;
+  }
+  header.topbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+    padding: 12px 20px; color: #fff; box-shadow: var(--shadow); z-index: 1000;
+    background: linear-gradient(90deg, #0c4a6e, #0284c7);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+  .brand .mark {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #e0f2fe, #7dd3fc 40%, #0369a1);
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.35), 0 0 0 3px rgba(255,255,255,.16);
+  }
+  .brand h1 { font-size: 17px; margin: 0; font-weight: 700; letter-spacing: .2px; }
+  .brand p { margin: 0; font-size: 11.5px; opacity: .84; }
+  .brand a { color: #e0f2fe; font-size: 11px; text-decoration: none; opacity: .9; }
+  .brand a:hover { text-decoration: underline; }
+  .topbar label { font-size: 11.5px; text-transform: uppercase; letter-spacing: .6px; opacity: .85; }
+  .topbar select {
+    background: rgba(255,255,255,.12); color: #fff;
+    border: 1px solid rgba(255,255,255,.35); border-radius: 8px;
+    padding: 7px 10px; font-size: 13.5px; font-weight: 600; outline: none;
+  }
+  .topbar select option, .topbar select optgroup { color: #0f172a; }
+  .sync { font-size: 11.5px; opacity: .85; text-align: right; line-height: 1.35; }
+
+  .kpis {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px; padding: 12px 20px 4px;
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 10px 14px;
+    box-shadow: var(--shadow); min-width: 0;
+  }
+  .kpi .k-label {
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: .7px;
+    color: var(--muted); font-weight: 700; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kpi .k-value {
+    font-size: 22px; font-weight: 800; margin-top: 3px; line-height: 1.15;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .kpi .k-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 999px; font-size: 12.5px;
+    font-weight: 700; color: #fff; text-transform: uppercase; letter-spacing: .4px;
+  }
+  .pill.alert { background: var(--alert); }
+  .pill.watch { background: var(--watch); }
+  .pill.ok { background: var(--ok); }
+  .pill.stale { background: var(--stale); }
+  .pill.nodata { background: var(--nodata); color: #334155; }
+
+  .layout {
+    flex: 1; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(330px, 1fr);
+    gap: 12px; padding: 10px 20px 18px; min-height: 520px;
+  }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  #map { flex: 1; min-height: 380px; background: #e7eef5; }
+  .map-wrap { display: flex; flex-direction: column; min-height: 0; }
+  .map-head {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 10px 14px; border-bottom: 1px solid var(--line); background: #fbfdff;
+  }
+  .map-head .title { font-weight: 700; font-size: 13.5px; }
+  .map-head .sub { color: var(--muted); font-size: 12px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; font-size: 11.5px; color: #334155; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+  .dot.alert { background: var(--alert); }
+  .dot.watch { background: var(--watch); }
+  .dot.ok { background: var(--ok); }
+  .dot.stale { background: var(--stale); }
+  .dot.nodata { background: var(--nodata); }
+
+  .side { display: flex; flex-direction: column; min-height: 0; }
+  .city-note {
+    padding: 10px 14px; border-bottom: 1px solid var(--line);
+    font-size: 12px; color: #334155; background: #f8fbff;
+  }
+  .city-note b { color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .chip {
+    font-size: 10.5px; background: #e0f2fe; color: #075985;
+    border-radius: 999px; padding: 2px 8px; font-weight: 600;
+  }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .tab {
+    flex: 1; padding: 9px 6px; text-align: center; font-size: 12.5px;
+    font-weight: 700; color: var(--muted); cursor: pointer;
+    border-bottom: 2px solid transparent; background: none; border-top: 0;
+    border-left: 0; border-right: 0; font-family: inherit;
+  }
+  .tab.active { color: var(--brand); border-bottom-color: var(--brand); }
+  .tab-body { flex: 1; overflow-y: auto; padding: 8px; min-height: 0; }
+  .filter-row { display: flex; gap: 6px; padding: 8px 8px 4px; }
+  .filter-row input, .filter-row select {
+    flex: 1; min-width: 0; padding: 6px 8px; font-size: 12px;
+    border: 1px solid var(--line); border-radius: 7px; font-family: inherit;
+    background: #fff; color: var(--ink);
+  }
+  .item {
+    display: flex; align-items: flex-start; gap: 9px; padding: 8px 9px;
+    border-radius: 9px; cursor: pointer; border: 1px solid transparent;
+  }
+  .item:hover { background: #f0f9ff; border-color: #bae6fd; }
+  .item .dot { margin-top: 4px; }
+  .item .main { min-width: 0; flex: 1; }
+  .item .t1 { font-size: 12.5px; font-weight: 700; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .t2 { font-size: 11.5px; color: #475569; margin-top: 1px; line-height: 1.35; }
+  .item .t3 { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .item .badge {
+    font-size: 10.5px; font-weight: 800; color: #075985; background: #e0f2fe;
+    border-radius: 6px; padding: 1px 6px; flex: none;
+  }
+  .item .badge.alert { color: var(--alert); background: #fee2e2; }
+  .empty { padding: 18px; color: var(--muted); font-size: 12.5px; text-align: center; }
+
+  .modal {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, .45);
+    display: none; align-items: center; justify-content: center; padding: 18px; z-index: 2000;
+  }
+  .modal.open { display: flex; }
+  .modal-card {
+    background: #fff; border-radius: 14px; max-width: 980px; width: 100%;
+    max-height: 92vh; overflow-y: auto; box-shadow: 0 24px 60px rgba(0,0,0,.3);
+  }
+  .modal-head {
+    display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px 10px;
+    border-bottom: 1px solid var(--line); position: sticky; top: 0; background: #fff; z-index: 2;
+  }
+  .modal-head h2 { margin: 0 0 3px; font-size: 17px; }
+  .modal-head .meta { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .modal-head button {
+    margin-left: auto; background: #f1f5f9; border: 1px solid var(--line);
+    border-radius: 8px; width: 32px; height: 32px; font-size: 18px;
+    cursor: pointer; color: #334155; flex: none;
+  }
+  .modal-body { padding: 14px 18px 18px; display: grid; gap: 14px; }
+  .detail-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; }
+  .card {
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+    background: #fbfdff; min-width: 0;
+  }
+  .card h3 {
+    margin: 0 0 8px; font-size: 12px; text-transform: uppercase;
+    letter-spacing: .6px; color: var(--muted);
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .card h3 select {
+    margin-left: auto; font-family: inherit; font-size: 12px; padding: 4px 6px;
+    border: 1px solid var(--line); border-radius: 6px; background: #fff; max-width: 220px;
+  }
+  .chart-wrap { position: relative; height: 270px; }
+  table.readings { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.readings th {
+    text-align: left; color: var(--muted); font-size: 10.5px;
+    text-transform: uppercase; letter-spacing: .5px; padding: 5px 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  table.readings td { padding: 5px 6px; border-bottom: 1px solid #eef2f7; }
+  table.readings tr:last-child td { border-bottom: 0; }
+  .tag {
+    display: inline-block; font-size: 10px; font-weight: 700;
+    padding: 1px 6px; border-radius: 999px; background: #e2e8f0; color: #334155;
+  }
+  .tag.alert { background: #fee2e2; color: #991b1b; }
+  .tag.watch { background: #fef3c7; color: #92400e; }
+  .tag.ok { background: #dcfce7; color: #166534; }
+  .alert-box { font-size: 12px; line-height: 1.45; }
+  .alert-box .a {
+    padding: 6px 8px; border-radius: 8px; margin-bottom: 5px;
+    background: #fff1f2; border: 1px solid #fecdd3; color: #7f1d1d;
+  }
+  .alert-box .a.watch { background: #fffbeb; border-color: #fde68a; color: #78350f; }
+  .poll-card {
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+    margin-bottom: 8px; background: #fbfdff;
+  }
+  .poll-card .ph { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; }
+  .poll-card .pv { font-size: 11.5px; color: #475569; margin-top: 4px; line-height: 1.45; }
+  .bar { height: 5px; border-radius: 999px; background: #e2e8f0; margin-top: 6px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--brand); border-radius: 999px; }
+  .footnote { font-size: 11px; color: var(--muted); padding: 0 20px 14px; line-height: 1.45; }
+  .banner {
+    margin: 10px 20px 0; padding: 10px 14px; border-radius: 10px;
+    background: #fff7ed; border: 1px solid #fdba74; color: #7c2d12;
+    font-size: 12.5px; display: none;
+  }
+  @media (max-width: 1050px) {
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .layout { grid-template-columns: 1fr; }
+    #map { min-height: 340px; }
+    .detail-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    .kpis { grid-template-columns: 1fr 1fr; padding: 10px 12px 2px; }
+    .layout, .footnote { padding-left: 12px; padding-right: 12px; }
+    header.topbar { padding: 10px 12px; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="mark" aria-hidden="true"></div>
+    <div>
+      <h1>OpenWAQ Air · SINCA Chile</h1>
+      <p>Official MMA real-time air quality · hourly PM2.5 / PM10 / NO₂ / SO₂ / CO / O₃</p>
+      <a href="../">← Landing hub</a> · <a href="../water_monitor/">Water monitor</a>
+    </div>
+  </div>
+  <div>
+    <label for="regionSelect">Region / City</label><br />
+    <select id="regionSelect" aria-label="Select region or city"></select>
+  </div>
+  <div class="sync" id="syncInfo">loading…</div>
+</header>
+
+<div class="banner" id="banner"></div>
+
+<section class="kpis" aria-label="Key indicators">
+  <div class="kpi">
+    <div class="k-label">Stations reporting</div>
+    <div class="k-value" id="kpiStations">—</div>
+    <div class="k-sub" id="kpiStationsSub">&nbsp;</div>
+  </div>
+  <div class="kpi">
+    <div class="k-label">Worst ICAP</div>
+    <div class="k-value" id="kpiIcap">—</div>
+    <div class="k-sub" id="kpiIcapSub">&nbsp;</div>
+  </div>
+  <div class="kpi">
+    <div class="k-label">PM2.5 mean 24 h</div>
+    <div class="k-value" id="kpiPm25">—</div>
+    <div class="k-sub" id="kpiPm25Sub">&nbsp;</div>
+  </div>
+  <div class="kpi">
+    <div class="k-label">Above WHO guideline</div>
+    <div class="k-value" id="kpiWho">—</div>
+    <div class="k-sub" id="kpiWhoSub">&nbsp;</div>
+  </div>
+  <div class="kpi">
+    <div class="k-label">Latest reading</div>
+    <div class="k-value" id="kpiLatest" style="font-size:17px">—</div>
+    <div class="k-sub" id="kpiLatestSub">&nbsp;</div>
+  </div>
+</section>
+
+<main class="layout">
+  <section class="panel map-wrap">
+    <div class="map-head">
+      <div>
+        <div class="title" id="mapTitle">Chile — SINCA network</div>
+        <div class="sub" id="mapSub">&nbsp;</div>
+      </div>
+      <div class="legend" aria-label="Status legend">
+        <span><i class="dot alert"></i>Alert</span>
+        <span><i class="dot watch"></i>Watch</span>
+        <span><i class="dot ok"></i>OK</span>
+        <span><i class="dot nodata"></i>No data</span>
+      </div>
+    </div>
+    <div id="map"></div>
+  </section>
+
+  <aside class="panel side">
+    <div class="city-note" id="cityNote"></div>
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="stations" role="tab">Stations</button>
+      <button class="tab" data-tab="exceed" role="tab">Exceedances</button>
+      <button class="tab" data-tab="pollutants" role="tab">Pollutants</button>
+    </div>
+    <div class="filter-row" id="stationFilters">
+      <input id="stationSearch" type="search" placeholder="Search station…" aria-label="Search station" />
+      <select id="statusFilter" aria-label="Filter by status">
+        <option value="">All statuses</option>
+        <option value="alert">Alert</option>
+        <option value="watch">Watch</option>
+        <option value="ok">OK</option>
+        <option value="nodata">No data</option>
+      </select>
+    </div>
+    <div class="tab-body" id="tabBody"></div>
+  </aside>
+</main>
+
+<p class="footnote">
+  Source: <a href="https://sinca.mma.gob.cl/" target="_blank" rel="noopener">SINCA</a> (Ministerio del Medio Ambiente, Chile),
+  keyless national JSON feed refreshed hourly by GitHub Actions.
+  Bands &amp; official labels follow SINCA's ICAP index and tooltip text; the WHO 2021 24-hour guideline comparison
+  (PM2.5 15, PM10 45 µg/m³; NO₂ 25, SO₂ 40, O₃ 100 µg/m³; CO 4 mg/m³) is rolled by this dashboard from hourly data and is
+  indicative, not a compliance determination.
+</p>
+
+<div class="modal" id="stationModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <h2 id="modalTitle">Station</h2>
+        <div class="meta" id="modalMeta"></div>
+      </div>
+      <button id="modalClose" aria-label="Close station details">×</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

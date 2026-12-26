@@ -1,0 +1,14 @@
+parametro,unidad,limite_max,n_results,median_event,max_event,peak_x_limit,n_above_limit
+Cobre Total,mg/L,0.2,234,7.17,642.0,3210.0,224
+Manganeso Total,mg/L,0.2,234,11.395,343.0,1715.0,227
+Aluminio Total,mg/L,5.0,148,49.79,451.0,90.2,141
+Cobalto Total,mg/L,0.05,144,0.5035,4.21,84.2,112
+Hierro Total,mg/L,5.0,233,10.06,282.0,56.4,152
+Cadmio Total,mg/L,0.01,161,0.0089,0.468,46.8,76
+Zinc Total,mg/L,2.0,148,4.925,43.42,21.7,99
+Sulfato,mg/L,250.0,148,680.0,4839.0,19.4,107
+Selenio Total,mg/L,0.02,128,0.001,0.276,13.8,33
+Níquel Total,mg/L,0.2,146,0.2785,2.31,11.5,81
+Molibdeno Disuelto,mg/L,0.01,64,0.0013,0.04,4.0,5
+Arsénico Total,mg/L,0.1,233,0.013,0.291,2.9,7
+Cromo Total,mg/L,0.1,145,0.016,0.15,1.5,3

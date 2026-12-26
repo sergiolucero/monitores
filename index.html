@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OpenWAQ Chile · Live Water &amp; Air Monitors</title>
+<style>
+  :root {
+    --bg: #f4f7fa; --panel: #fff; --ink: #0f172a; --muted: #64748b;
+    --line: #e2e8f0; --water: #0b6bcb; --water-dark: #062b52;
+    --air: #0284c7; --air-dark: #0c4a6e;
+    --alert: #dc2626; --watch: #d97706; --ok: #16a34a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
+    display: flex; flex-direction: column;
+  }
+  header {
+    padding: 34px 24px 46px; color: #fff;
+    background: linear-gradient(120deg, #062b52 0%, #0b6bcb 48%, #0284c7 100%);
+  }
+  header .wrap { max-width: 1040px; margin: 0 auto; }
+  .eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: 1.4px; opacity: .8; font-weight: 700; }
+  header h1 { margin: 6px 0 8px; font-size: 32px; letter-spacing: -.4px; }
+  header p { margin: 0; max-width: 680px; font-size: 14px; line-height: 1.55; opacity: .9; }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .badge {
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25);
+    border-radius: 999px; padding: 4px 11px; font-size: 11.5px; font-weight: 600;
+  }
+  main { flex: 1; width: 100%; max-width: 1040px; margin: -26px auto 0; padding: 0 24px 30px; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .card {
+    display: flex; flex-direction: column; background: var(--panel);
+    border-radius: 16px; border: 1px solid var(--line); overflow: hidden;
+    box-shadow: 0 2px 4px rgba(15,23,42,.05), 0 18px 40px rgba(15,23,42,.10);
+    text-decoration: none; color: inherit; transition: transform .16s ease, box-shadow .16s ease;
+  }
+  .card:hover { transform: translateY(-3px); box-shadow: 0 6px 10px rgba(15,23,42,.06), 0 24px 48px rgba(15,23,42,.15); }
+  .card-top { padding: 20px 20px 16px; color: #fff; display: flex; gap: 14px; align-items: center; }
+  .water .card-top { background: linear-gradient(100deg, #062b52, #0b6bcb); }
+  .air .card-top { background: linear-gradient(100deg, #075985, #0ea5e9); }
+  .card-icon {
+    width: 42px; height: 42px; border-radius: 12px; flex: none;
+    background: rgba(255,255,255,.18); display: grid; place-items: center;
+    font-size: 21px; border: 1px solid rgba(255,255,255,.3);
+  }
+  .card-top h2 { margin: 0; font-size: 18px; }
+  .card-top p { margin: 2px 0 0; font-size: 12px; opacity: .85; line-height: 1.35; }
+  .card-body { padding: 16px 20px 18px; flex: 1; display: flex; flex-direction: column; gap: 12px; }
+  .stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .stat {
+    background: #f8fafc; border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 10px; min-width: 0;
+  }
+  .stat .l { font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat .v { font-size: 17px; font-weight: 800; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat .v.alert { color: var(--alert); }
+  .stat .v.ok { color: var(--ok); }
+  .stat .v.watch { color: var(--watch); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+  .dot.ok { background: var(--ok); } .dot.alert { background: var(--alert); } .dot.watch { background: var(--watch); }
+  .card-body .desc { font-size: 12.5px; color: #475569; line-height: 1.5; margin: 0; }
+  .go {
+    margin-top: auto; display: inline-flex; align-items: center; gap: 6px;
+    font-size: 13px; font-weight: 700; color: var(--water);
+  }
+  .air .go { color: var(--air); }
+  .meta { font-size: 11px; color: var(--muted); }
+  .section-title { margin: 28px 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .9px; color: var(--muted); }
+  .how {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+  }
+  .how .step { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .how .step b { display: block; font-size: 13px; margin-bottom: 4px; }
+  .how .step span { font-size: 12px; color: #475569; line-height: 1.45; display: block; }
+  footer { padding: 18px 24px 26px; text-align: center; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+  footer a { color: #0369a1; }
+  .err {
+    margin: 12px 0 0; padding: 10px 14px; border-radius: 10px;
+    background: #fff7ed; border: 1px solid #fdba74; color: #7c2d12;
+    font-size: 12.5px; display: none;
+  }
+  @media (max-width: 760px) {
+    .cards, .how { grid-template-columns: 1fr; }
+    header h1 { font-size: 25px; }
+    header { padding: 26px 18px 40px; }
+    main { padding: 0 16px 24px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="eyebrow">OpenWAQ Chile · github.com/sergiolucero/monitors</div>
+    <h1>Live Water &amp; Air Monitors</h1>
+    <p>
+      Two zero-backend, GitHub-Pages dashboards over official Chilean open data.
+      Hourly GitHub Actions refresh live layers; monthly runs rebuild validated
+      baselines. Default views: Santiago de Chile — Maipo–Mapocho basin and the
+      national SINCA air network.
+    </p>
+    <div class="badges">
+      <span class="badge">No API keys required</span>
+      <span class="badge">Static JSON + Leaflet + Chart.js</span>
+      <span class="badge">DGA · SINCA · SMA · Zenodo CC-BY-4.0</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="cards">
+    <a class="card water" href="water_monitor/">
+      <div class="card-top">
+        <div class="card-icon">💧</div>
+        <div>
+          <h2>Water Monitor</h2>
+          <p>GEMStat / DGA two-tier water quality · Santiago default + 5 regions</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="stat-row" id="waterStats">
+          <div class="stat"><div class="l">Basin status</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Active alerts</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Stations</div><div class="v">…</div></div>
+        </div>
+        <p class="desc">
+          Live DGA hydrometric alerts, reservoirs and 30-minute pH/EC/turbidity
+          sensors paired with the 2026 SMA enforcement lab record and DGA
+          2020–2025 baseline. Thresholds: DS 53/2013 &amp; NCh 1333.
+        </p>
+        <div class="meta" id="waterMeta">loading…</div>
+        <span class="go">Open water monitor →</span>
+      </div>
+    </a>
+
+    <a class="card air" href="air_monitor/">
+      <div class="card-top">
+        <div class="card-icon">🌤️</div>
+        <div>
+          <h2>Air Monitor</h2>
+          <p>SINCA (MMA) official real-time network · 121 stations nationwide</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="stat-row" id="airStats">
+          <div class="stat"><div class="l">Stations</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Worst ICAP</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">PM2.5 24 h</div><div class="v">…</div></div>
+        </div>
+        <p class="desc">
+          Hourly PM2.5, PM10, NO₂, SO₂, CO and O₃ across 15 regions with
+          official SINCA ICAP labels and rolled 24-hour WHO 2021 guideline
+          comparisons. Filter by region or the six shared study cities.
+        </p>
+        <div class="meta" id="airMeta">loading…</div>
+        <span class="go">Open air monitor →</span>
+      </div>
+    </a>
+  </div>
+  <div class="err" id="err"></div>
+
+  <h2 class="section-title">How the loop works</h2>
+  <div class="how">
+    <div class="step">
+      <b>1 · Hourly live fetch</b>
+      <span><code>update-water.yml</code> pulls DGA hydrometric alerts, reservoirs and station catalogues; <code>update-air.yml</code> pulls the national SINCA JSON feed.</span>
+    </div>
+    <div class="step">
+      <b>2 · Static JSON &amp; alerts</b>
+      <span>Scripts normalise readings, compute threshold/baseline flags and commit small JSON snapshots into each monitor's <code>data/</code> folder.</span>
+    </div>
+    <div class="step">
+      <b>3 · Pages frontends</b>
+      <span>Single-page Leaflet + Chart.js apps read only static files. A monthly workflow refreshes the validated baseline from the Zenodo record.</span>
+    </div>
+  </div>
+</main>
+
+<footer>
+  Water data: DGA (MOP), SMA 2026 enforcement record curated by Galbán-Malagón et al. (Zenodo
+  <a href="https://doi.org/10.5281/zenodo.25573961" target="_blank" rel="noopener">10.5281/zenodo.25573961</a>, CC-BY-4.0).
+  Air data: <a href="https://sinca.mma.gob.cl/" target="_blank" rel="noopener">SINCA</a> (MMA Chile).
+  Indicators are informative; consult the official services for compliance decisions.
+</footer>
+
+<script>
+(function () {
+  "use strict";
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmtTs = (ts) => ts ? String(ts).replace("T", " ").slice(0, 16) : "—";
+  const load = async (p) => {
+    const r = await fetch(p, { cache: "no-store" });
+    if (!r.ok) throw new Error(p + " → HTTP " + r.status);
+    return r.json();
+  };
+  const stat = (label, value, cls, dot) =>
+    `<div class="stat"><div class="l">${esc(label)}</div>` +
+    `<div class="v ${cls || ""}">${dot ? `<i class="dot ${dot}"></i>` : ""}${esc(value)}</div></div>`;
+
+  (async () => {
+    const results = await Promise.allSettled([
+      load("water_monitor/data/latest/santiago.json"),
+      load("water_monitor/data/alerts.json"),
+      load("air_monitor/data/air.json")
+    ]);
+    const [w, wa, a] = results;
+    if (w.status === "fulfilled") {
+      const d = w.value, k = d.kpis || {};
+      const status = k.basin_status || "nodata";
+      document.getElementById("waterStats").innerHTML =
+        stat("Santiago status", status.toUpperCase(), status, status) +
+        stat("Active alerts", k.active_alerts ?? 0, (k.active_alerts ?? 0) > 0 ? "alert" : "ok") +
+        stat("Stations", k.stations_total ?? (d.stations || []).length);
+      document.getElementById("waterMeta").textContent =
+        `Snapshot ${fmtTs(d.generated_utc)} UTC · ${k.stations_live ?? 0} live · ${k.stations_lab ?? 0} validated lab`;
+    } else {
+      document.getElementById("waterMeta").textContent = "water snapshot unavailable";
+    }
+    if (a.status === "fulfilled") {
+      const d = a.value, k = d.kpis || {};
+      document.getElementById("airStats").innerHTML =
+        stat("Stations", k.stations_reporting ?? 0) +
+        stat("Worst ICAP", k.worst_icap != null ? Math.round(k.worst_icap) : "—",
+             (k.worst_icap || 0) >= 150 ? "alert" : (k.worst_icap || 0) >= 100 ? "watch" : "ok") +
+        stat("PM2.5 24 h", (k.pm25_mean_24h != null ? k.pm25_mean_24h : "—") + " µg/m³",
+             (k.pm25_mean_24h || 0) > 15 ? "alert" : "ok");
+      document.getElementById("airMeta").textContent =
+        `Snapshot ${fmtTs(d.generated_utc)} UTC · ${k.active_alerts ?? 0} alerts · ${k.active_watch ?? 0} watch · ${k.regions ?? 0} regions`;
+    } else {
+      document.getElementById("airMeta").textContent = "air snapshot unavailable";
+    }
+    const failed = results.filter((r) => r.status === "rejected");
+    if (failed.length) {
+      const e = document.getElementById("err");
+      e.style.display = "block";
+      e.textContent =
+        "Some snapshots could not be loaded (serve the repo root with " +
+        "python -m http.server 8000 rather than file://). Details: " +
+        failed.map((f) => f.reason.message).join("; ");
+    }
+  })();
+})();
+</script>
+</body>
+</html>

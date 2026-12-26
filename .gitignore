@@ -1,0 +1,8 @@
+.env
+__pycache__/
+.ipynb_checkpoints/
+water_monitor/data/cache/
+water_monitor/data/raw/
+water_monitor/data/santiago.duckdb
+water_monitor/data/santiago.duckdb.wal
+air_monitor/data/raw/

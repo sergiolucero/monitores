@@ -1,0 +1,113 @@
+name: Update Water Monitor
+
+on:
+  schedule:
+    - cron: '15 * * * *'   # hourly live refresh
+    - cron: '30 4 1 * *'   # monthly validated-baseline refresh
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: 'Run the monthly validated baseline job instead of the hourly live job'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: water-monitor
+  cancel-in-progress: false
+
+jobs:
+  live:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && !inputs.baseline) ||
+      (github.event_name == 'schedule' && github.event.schedule == '15 * * * *')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install lightweight dependencies
+        run: pip install requests
+
+      - name: Fetch DGA station catalogue, hydrometric alerts & reservoirs
+        working-directory: water_monitor
+        run: python scripts/fetch_dga.py
+
+      - name: Rebuild static JSON (preserves committed validated layers)
+        working-directory: water_monitor
+        run: python scripts/build_static_data.py
+
+      - name: Run threshold & anomaly engine
+        working-directory: water_monitor
+        run: python scripts/check_alerts.py
+
+      - name: Commit updated water data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add water_monitor/data/latest/ water_monitor/data/live/ \
+                  water_monitor/data/stations/ water_monitor/data/stations_geo.json \
+                  water_monitor/data/alerts.json \
+                  water_monitor/data/history/recent_exceedances.json
+          git diff --staged --quiet || \
+            git commit -m "chore(water): hourly live data update"
+          git push
+
+  baseline:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.baseline) ||
+      (github.event_name == 'schedule' && github.event.schedule == '30 4 1 * *')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install pinned dependencies
+        run: pip install -r requirements.txt
+
+      - name: Refresh curated Mapocho record (Zenodo) and DuckDB
+        env:
+          OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
+        run: |
+          jupyter nbconvert --to notebook --execute --inplace \
+            water_monitor/openaq_duckdb_santiago.ipynb
+
+      - name: Process optional GEMStat CSV export
+        working-directory: water_monitor
+        run: python scripts/process_gemstat.py || true
+
+      - name: Fetch DGA catalogue & live layers
+        working-directory: water_monitor
+        run: python scripts/fetch_dga.py
+
+      - name: Rebuild baseline, stations and latest JSON
+        working-directory: water_monitor
+        run: python scripts/build_static_data.py
+
+      - name: Re-run threshold & anomaly engine
+        working-directory: water_monitor
+        run: python scripts/check_alerts.py
+
+      - name: Commit updated baseline and data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add water_monitor/data/latest/ water_monitor/data/history/ \
+                  water_monitor/data/standards.json water_monitor/data/live/ \
+                  water_monitor/data/stations/ water_monitor/data/stations_geo.json \
+                  water_monitor/data/alerts.json water_monitor/data/cities.json
+          git diff --staged --quiet || \
+            git commit -m "chore(water): monthly validated baseline sync"
+          git push

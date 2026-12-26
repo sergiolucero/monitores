@@ -1,0 +1,40 @@
+name: Update Air Monitor
+
+on:
+  schedule:
+    - cron: '25 * * * *'   # hourly at :25 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: air-monitor
+  cancel-in-progress: true
+
+jobs:
+  fetch-air:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install lightweight dependencies
+        run: pip install requests
+
+      - name: Fetch SINCA official air quality JSON
+        run: python air_monitor/scripts/fetch_air.py
+
+      - name: Commit updated air data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add air_monitor/data/air.json
+          git diff --staged --quiet || \
+            git commit -m "chore(air): hourly SINCA data update"
+          git push

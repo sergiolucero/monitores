@@ -1,0 +1,11 @@
+,value
+generated_utc,2026-12-25T23:06:13+00:00
+air_sinca_pm25_mean_of_24h_ugm3,8.5
+air_sinca_stations_above_who_pm25,0
+air_openaq_sensors,0
+water_event_window,2026-11-25..2026-12-20
+water_lab_results_since_event,9364
+water_exceedances_since_event,1662
+water_ph_min_since_event,4.23
+water_cu_peak_mgL_since_event,642.0
+water_dga_rm_stations,143

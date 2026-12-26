@@ -1,0 +1,72 @@
+parametro,unidad,n_pre,median_pre,n_event,median_event,max_event,ratio_event_pre,pct_censored_event
+Cobalto Total,mg/L,164,0.02,144,0.5035,4.21,25.18,0.0
+Cobalto Disuelto,mg/L,85,0.01,67,0.22,3.55,22.0,0.0
+Níquel Total,mg/L,164,0.024,146,0.2785,2.31,11.6,0.0
+Aluminio Total,mg/L,164,6.165,148,49.79,451.0,8.08,0.0
+Cobre Disuelto,mg/L,85,0.78,79,5.55,107.0,7.12,1.3
+Magnesio Total,mg/L,164,16.305,146,94.61,814.0,5.8,0.0
+Zinc Total,mg/L,164,0.932,148,4.925,43.42,5.28,0.7
+Fluoruro,mg/L,164,0.225,148,1.16,15.35,5.16,0.0
+Manganeso Total,mg/L,164,2.365,234,11.395,343.0,4.82,0.0
+Sulfato,mg/L,164,145.875,148,680.0,4839.0,4.66,0.0
+Acidez,mg/L,142,12.5,138,57.5,1600.0,4.6,0.0
+Aluminio Disuelto,mg/L,85,0.71,66,3.135,76.82,4.42,4.5
+Níquel Disuelto,mg/L,85,0.03,67,0.124,1.89,4.13,1.5
+Manganeso Disuelto,mg/L,85,2.45,210,8.695,319.0,3.55,0.5
+Cobre Total,mg/L,164,2.24,234,7.17,642.0,3.2,0.4
+Bario Total,mg/L,85,0.04,73,0.126,0.822,3.15,1.4
+Plomo Total,mg/L,164,0.01,146,0.031,0.736,3.1,4.8
+Hierro Total,mg/L,164,3.57,233,10.06,282.0,2.82,3.4
+Vanadio Total,mg/L,85,0.01,73,0.027,0.162,2.7,4.1
+Magnesio Disuelto,mg/L,85,31.47,68,79.94,740.0,2.54,0.0
+Sólidos Disueltos Totales (laboratorio),mg/L,165,422.0,147,1064.0,6610.0,2.52,0.0
+Selenio Total,mg/L,164,0.0004,128,0.001,0.276,2.5,59.4
+Zinc Disuelto,mg/L,85,0.99,68,2.455,38.01,2.48,2.9
+Litio Total,mg/L,164,0.0185,142,0.0395,0.179,2.14,20.4
+Cianuro Total,mg/L,83,0.01,51,0.02,0.02,2.0,100.0
+Conductividad Eléctrica (laboratorio),uS/cm,165,708.0,144,1375.0,5770.0,1.94,0.0
+Sólidos Disueltos Totales (terreno),mg/L,167,368.0,319,677.0,5590.0,1.84,0.0
+Conductividad Eléctrica (terreno),uS/cm,168,621.5,318,1022.0,7990.0,1.64,0.0
+Arsénico Total,mg/L,164,0.008,233,0.013,0.291,1.63,12.0
+Cromo Total,mg/L,164,0.01,145,0.016,0.15,1.6,13.8
+Cadmio Disuelto,mg/L,85,0.01,67,0.016,0.227,1.6,4.5
+Calcio Total,mg/L,164,59.51,147,91.42,489.0,1.54,0.0
+Potencial Redox,mV,168,257.0,282,322.0,482.1,1.25,0.0
+Carbonato,mg/L,152,4.0,104,5.0,5.0,1.25,100.0
+Bario Disuelto,mg/L,85,0.02,66,0.025,0.07,1.25,1.5
+Temperatura,°C,169,8.0,318,9.9,19.5,1.24,0.0
+Alcalinidad Total,mg/L CaCO3,164,8.5,143,10.0,444.0,1.18,19.6
+Calcio Disuelto,mg/L,85,81.09,67,94.14,459.0,1.16,0.0
+Molibdeno Total,mg/L,164,0.01,233,0.011,0.556,1.1,13.3
+Oxígeno Disuelto,mg/L,168,8.545,320,9.385,10.8,1.1,0.0
+Hidróxidos,mg/L,76,1.0,104,1.0,1.0,1.0,100.0
+Nitrito,mg/L,76,0.066,104,0.066,0.066,1.0,100.0
+pH (terreno),unidad pH,168,6.1455,323,5.797,7.484,0.94,0.0
+Bicarbonato,mg/L,152,13.1,143,12.25,542.0,0.94,24.5
+Cadmio Total,mg/L,85,0.01,161,0.0089,0.468,0.89,5.0
+pH (laboratorio),unidad pH,165,6.576,234,5.658,7.86,0.86,0.0
+Potasio Total,mg/L,164,3.075,147,2.08,10.32,0.68,0.0
+Litio Disuelto,mg/L,85,0.03,65,0.02,0.168,0.67,40.0
+Nitrato,mg/L,76,6.975,147,3.97,10.31,0.57,0.7
+Potasio Disuelto,mg/L,85,3.52,68,1.835,4.79,0.52,0.0
+Hierro Disuelto,mg/L,85,0.165,67,0.078,0.63,0.47,23.9
+Sodio Total,mg/L,164,40.23,147,17.59,427.0,0.44,0.0
+Cloruro,mg/L,164,75.84,148,27.985,108.0,0.37,0.0
+Error del Balance Iónico,%,163,5.74,146,2.03,23.7,0.35,0.0
+Boro Total,mg/L,85,0.27,74,0.095,1.42,0.35,10.8
+Boro Disuelto,mg/L,85,0.19,66,0.0565,1.1,0.3,19.7
+Sodio Disuelto,mg/L,85,61.54,68,17.045,395.0,0.28,0.0
+Mercurio Disuelto,mg/L,85,0.0004,55,0.0001,0.0001,0.25,100.0
+Mercurio Total,mg/L,164,0.0004,106,0.0001,0.0038,0.25,97.2
+Sodio Porcentual,%,85,28.0,73,6.84,23.34,0.24,0.0
+Plomo Disuelto,mg/L,85,0.01,66,0.0017,0.015,0.17,36.4
+Berilio Disuelto,mg/L,85,0.01,56,0.0016,0.02,0.16,98.2
+Berilio Total,mg/L,85,0.01,65,0.0016,0.063,0.16,69.2
+Molibdeno Disuelto,mg/L,85,0.01,64,0.0013,0.04,0.13,43.8
+Antimonio Total,mg/L,85,0.01,72,0.0011,0.031,0.11,26.4
+Arsénico Disuelto,mg/L,85,0.003,62,0.0002,0.0054,0.06,67.7
+Plata Total,mg/L,164,0.01,129,0.0001,0.487,0.01,61.2
+Cromo Disuelto,mg/L,85,0.01,59,0.0001,0.003,0.01,79.7
+Plata Disuelta,mg/L,85,0.01,57,0.0001,0.316,0.01,75.4
+Vanadio Disuelto,mg/L,85,0.01,56,0.0001,0.006,0.01,85.7
+Antimonio Disuelto,mg/L,85,0.01,58,0.0,0.029,0.0,60.3

@@ -1,0 +1,90 @@
+{
+  "default": "santiago",
+  "tiers": {
+    "live_dga": "DGA hydrometric / water-quality sensor telemetry",
+    "live_dga_hidrometrica": "DGA Red Hidrométrica alert layer (flow / level)",
+    "gemstat_validated": "GEMStat / DGA validated laboratory record"
+  },
+  "cities": [
+    {
+      "id": "santiago",
+      "name": "Santiago",
+      "region": "Región Metropolitana",
+      "region_code": "13",
+      "basins": ["Río Maipo", "Río Mapocho"],
+      "center": [-33.45, -70.55],
+      "zoom": 10,
+      "bbox": [-34.3, -71.8, -32.8, -69.6],
+      "headline": "Maipo–Mapocho Basin · snowmelt, urban runoff, mining metals",
+      "focus": [
+        "Oxígeno disuelto",
+        "pH",
+        "Conductividad específica",
+        "Cobre total",
+        "Manganeso total",
+        "Arsénico total",
+        "Turbiedad"
+      ]
+    },
+    {
+      "id": "antofagasta",
+      "name": "Antofagasta",
+      "region": "Región de Antofagasta",
+      "region_code": "02",
+      "basins": ["Río Loa", "Salar de Atacama"],
+      "center": [-23.65, -69.2],
+      "zoom": 7,
+      "bbox": [-25.5, -70.6, -21.0, -67.8],
+      "headline": "Loa Basin & Salar de Atacama · salinity, arsenic, boron, aquifer drawdown",
+      "focus": ["Conductividad específica", "Arsénico total", "Boro", "Cloruro", "Sulfato"]
+    },
+    {
+      "id": "valparaiso",
+      "name": "Valparaíso / Viña del Mar",
+      "region": "Región de Valparaíso",
+      "region_code": "05",
+      "basins": ["Río Aconcagua", "Estero Marga-Marga"],
+      "center": [-33.05, -71.3],
+      "zoom": 9,
+      "bbox": [-34.0, -72.2, -32.0, -70.0],
+      "headline": "Aconcagua Basin · megadrought deficit, agricultural nitrates, coastal estuaries",
+      "focus": ["Conductividad específica", "Nitrato (N-NO3)", "Oxígeno disuelto", "pH"]
+    },
+    {
+      "id": "la_serena",
+      "name": "La Serena / Coquimbo",
+      "region": "Región de Coquimbo",
+      "region_code": "04",
+      "basins": ["Río Elqui", "Río Limarí"],
+      "center": [-30.6, -70.8],
+      "zoom": 8,
+      "bbox": [-32.5, -72.2, -29.0, -69.6],
+      "headline": "Elqui–Limarí reservoirs · irrigation salinity, drought indicators",
+      "focus": ["Conductividad específica", "Boro", "Sulfato", "Cloruro", "pH"]
+    },
+    {
+      "id": "concepcion",
+      "name": "Concepción",
+      "region": "Región del Biobío",
+      "region_code": "08",
+      "basins": ["Río Biobío", "Río Itata"],
+      "center": [-37.2, -72.5],
+      "zoom": 8,
+      "bbox": [-38.6, -73.8, -35.8, -70.8],
+      "headline": "Biobío–Itata · industrial discharge, water temperature, dissolved oxygen",
+      "focus": ["Oxígeno disuelto", "Temperatura del agua", "pH", "Conductividad específica"]
+    },
+    {
+      "id": "puerto_montt",
+      "name": "Puerto Montt / Osorno",
+      "region": "Región de Los Lagos",
+      "region_code": "10",
+      "basins": ["Río Bueno", "Lago Llanquihue"],
+      "center": [-41.3, -73.0],
+      "zoom": 8,
+      "bbox": [-43.5, -75.0, -40.0, -71.5],
+      "headline": "Bueno–Llanquihue · eutrophication, lake transparency, biological indicators",
+      "focus": ["Fósforo Total", "Nitrógeno Total Kjeldhal", "Oxígeno disuelto", "Turbiedad"]
+    }
+  ]
+}
