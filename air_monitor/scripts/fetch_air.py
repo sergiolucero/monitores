@@ -10,6 +10,7 @@ import html
 import json
 import re
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -20,7 +21,18 @@ DATA = ROOT / "data"
 OUT_PATH = DATA / "air.json"
 
 SINCA_URL = "https://sinca.mma.gob.cl/index.php/json/listadomapa2k19/"
-USER_AGENT = "openwaq-air-monitor/1.0 (static GitHub Pages dashboard)"
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+)
+HTTP_HEADERS = {
+    "User-Agent": USER_AGENT,
+    "Accept": "application/json, text/javascript, */*; q=0.01",
+    "Accept-Language": "es-CL,es;q=0.9,en;q=0.8",
+    "Referer": "https://sinca.mma.gob.cl/",
+    "X-Requested-With": "XMLHttpRequest",
+    "Connection": "keep-alive",
+}
 
 PARAM_NAMES = {
     "0001": "SO2",
@@ -110,9 +122,17 @@ def parse_row(raw_html: str) -> tuple[float | None, str | None, float | None]:
 
 
 def fetch_sinca() -> list:
-    r = requests.get(SINCA_URL, headers={"User-Agent": USER_AGENT}, timeout=120)
-    r.raise_for_status()
-    return r.json()
+    last_exc = None
+    for attempt in range(3):
+        try:
+            r = requests.get(SINCA_URL, headers=HTTP_HEADERS, timeout=120)
+            r.raise_for_status()
+            return r.json()
+        except Exception as exc:
+            last_exc = exc
+            if attempt < 2:
+                time.sleep(5 * (attempt + 1))
+    raise last_exc
 
 
 def normalize_region(s: str | None) -> str:
