@@ -106,6 +106,13 @@ monitors/
     `air_monitor/scripts/fetch_air.py`, commits `air_monitor/data/air.json`.
   * On fetch failure the script exits non-zero and **leaves the previous
     committed JSON untouched**, so Pages never publishes a broken snapshot.
+  * **Geo-block note:** SINCA returns HTTP 403 to GitHub-hosted runners
+    (non-Chilean datacenter IPs). The workflow treats that failure as a
+    warning instead of red; the air dashboard therefore fetches the SINCA JSON
+    **live in the visitor's browser** (SINCA sends
+    `Access-Control-Allow-Origin: *`) and falls back to the committed
+    `data/air.json` snapshot, which CI refreshes opportunistically whenever its
+    egress is allowed.
 
 Both workflows use `permissions: contents: write`, bot commits and
 `git diff --staged --quiet || git commit` so no-op runs produce no churn. Each
@@ -186,6 +193,9 @@ directory, so the two loops never conflict.
 
 ## 5. Shared Conventions
 
+* **Air live path:** the browser parses the SINCA feed with the same
+  normalisation algorithm as `fetch_air.py` (ICAP bands, 24 h means, WHO flags),
+  so live and committed snapshots are schema-identical.
 * **Static hosting only:** every fetch is relative (`data/...` inside each
   monitor, `water_monitor/data/...` on the hub), so the repo works under any
   Pages path (`https://<user>.github.io/monitors/`) and locally via

@@ -28,7 +28,13 @@ jobs:
         run: pip install requests
 
       - name: Fetch SINCA official air quality JSON
-        run: python air_monitor/scripts/fetch_air.py
+        run: |
+          # SINCA blocks GitHub-hosted runner IPs (403). The dashboard fetches
+          # SINCA live in the visitor's browser with the committed air.json as
+          # fallback, so a blocked CI fetch is non-fatal; if the runner can
+          # reach SINCA, the fresh snapshot is committed below.
+          python air_monitor/scripts/fetch_air.py || \
+            echo "::warning::SINCA unreachable from CI (expected geo-block); serving browser-live fetch + committed snapshot"
 
       - name: Commit updated air data
         run: |

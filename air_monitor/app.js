@@ -9,7 +9,6 @@
     alert: "Alert", watch: "Watch", ok: "OK",
     stale: "Stale", nodata: "No data"
   };
-  const PARAM_ORDER = ["pm25", "pm10", "no2", "so2", "co", "o3"];
   const PARAM_COLORS = {
     pm25: "#0284c7", pm10: "#0f766e", no2: "#7c3aed",
     so2: "#be123c", co: "#b45309", o3: "#0369a1"
@@ -24,8 +23,44 @@
     markers: new Map(),
     chart: null,
     allStations: [],
-    visible: []
+    visible: [],
+    liveSource: "snapshot",
+    liveError: null
   };
+
+  const SINCA_URL = "https://sinca.mma.gob.cl/index.php/json/listadomapa2k19/";
+  const PARAM_NAMES = {
+    "0001": "SO2", "0003": "NO2", "0004": "CO", "0008": "O3",
+    "PM25": "PM2.5", "PM10": "PM10"
+  };
+  const PARAM_KEYS = {
+    "PM2.5": "pm25", "PM10": "pm10", "NO2": "no2",
+    "SO2": "so2", "CO": "co", "O3": "o3"
+  };
+  const PARAM_ORDER = ["pm25", "pm10", "no2", "so2", "co", "o3"];
+  const PARAM_LABEL = {
+    pm25: "PM2.5", pm10: "PM10", no2: "NO2",
+    so2: "SO2", co: "CO", o3: "O3"
+  };
+  const GUIDELINES = {
+    pm25: { limit: 15.0, unit: "µg/m³", label: "WHO 2021 24h AQG 15 µg/m³" },
+    pm10: { limit: 45.0, unit: "µg/m³", label: "WHO 2021 24h AQG 45 µg/m³" },
+    no2: { limit: 13.0, unit: "ppb", label: "WHO 2021 24h AQG 25 µg/m³ (≈13 ppb)" },
+    so2: { limit: 15.0, unit: "ppb", label: "WHO 2021 24h AQG 40 µg/m³ (≈15 ppb)" },
+    co: { limit: 3.5, unit: "ppm", label: "WHO 2021 24h AQG 4 mg/m³ (≈3.5 ppm)" },
+    o3: { limit: 51.0, unit: "ppb", label: "WHO 2021 8h AQG 100 µg/m³ (≈51 ppb)" }
+  };
+  const UNIT_ALIAS = {
+    "µg/m3": "µg/m³", "mg/m3": "mg/m³", "ppbv": "ppb", "ppmv": "ppm"
+  };
+  const FOCUS_CITIES = [
+    ["santiago", "Santiago", "Metropolitana"],
+    ["antofagasta", "Antofagasta", "Antofagasta"],
+    ["valparaiso", "Valparaíso", "Valparaíso"],
+    ["la_serena", "La Serena / Coquimbo", "Coquimbo"],
+    ["concepcion", "Concepción", "Biobío"],
+    ["puerto_montt", "Puerto Montt", "Los Lagos"]
+  ];
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
@@ -54,17 +89,262 @@
     b.style.display = msg ? "block" : "none";
   }
 
+  function stripAccents(s) {
+    return String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+  }
+  function slug(s) {
+    return stripAccents(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  }
+  function icapBand(icap) {
+    if (icap == null) return null;
+    if (icap >= 300) return "Preemergencia";
+    if (icap >= 200) return "Emergencia";
+    if (icap >= 150) return "Alerta";
+    if (icap >= 100) return "Regular";
+    return "Bueno";
+  }
+  function icapStatus(icap) {
+    if (icap == null) return "ok";
+    if (icap >= 150) return "alert";
+    if (icap >= 100) return "watch";
+    return "ok";
+  }
+  function decodeHtml(s) {
+    const tmp = document.createElement("textarea");
+    tmp.innerHTML = s;
+    return tmp.value;
+  }
+  function parseRow(rawHtml) {
+    const flat = String(rawHtml || "")
+      .replace(/&micro;/g, "µ").replace(/&#8260;/g, "/")
+      .replace(/<sup>3<\/sup>/gi, "3").replace(/<\/strong>/gi, " ")
+      .replace(/&nbsp;/g, " ");
+    const text = decodeHtml(flat.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+    const m = text.match(/([\d.,]+)\s*(µg\/m3|mg\/m3|ppmv|ppbv)/);
+    const conc = m ? parseFloat(m[1].replace(",", ".")) : null;
+    const unit = m ? UNIT_ALIAS[m[2]] || m[2] : null;
+    const mi = text.match(/(\d+(?:[.,]\d+)?)\s*ICAG?S?O?\d?/);
+    const icap = mi ? parseFloat(mi[1].replace(",", ".")) : null;
+    return { conc, unit, icap };
+  }
+  function unitFor(key) {
+    if (key === "pm25" || key === "pm10") return "µg/m³";
+    if (key === "co") return "ppm";
+    return "ppb";
+  }
+  function worstStatus(stations) {
+    if (!stations.length) return "nodata";
+    if (stations.some((s) => s.status === "alert")) return "alert";
+    if (stations.some((s) => s.status === "watch")) return "watch";
+    return "ok";
+  }
+  function buildFromSinca(rawStations) {
+    const stations = [];
+    const regionCounts = {};
+    const allTs = [];
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const now = new Date();
+    const generated = now.getUTCFullYear() + "-" + pad2(now.getUTCMonth() + 1) + "-" + pad2(now.getUTCDate()) +
+      "T" + pad2(now.getUTCHours()) + ":" + pad2(now.getUTCMinutes()) + ":" + pad2(now.getUTCSeconds()) + "Z";
+
+    rawStations.forEach((st) => {
+      const region = String(st.region || "").replace(/\s+/g, " ").trim();
+      const lat = st.latitud, lon = st.longitud;
+      if (lat == null || lon == null) return;
+      const params = {};
+      (st.realtime || []).forEach((rt) => {
+        const code = rt.code;
+        const pname = PARAM_NAMES[code] || code;
+        const key = PARAM_KEYS[pname];
+        if (!key) return;
+        const rows = [];
+        ((rt.info || {}).rows || []).forEach((row) => {
+          const c = row.c || [];
+          if (c.length < 2) return;
+          const ts = c[0] ? c[0].v : null;
+          const rawHtml = c.length > 3 && c[3] ? c[3].v : "";
+          const parsed = parseRow(rawHtml);
+          let conc = parsed.conc;
+          if (conc == null && typeof c[1].v === "number") conc = c[1].v;
+          let icap = parsed.icap;
+          if (icap == null && typeof c[1].v === "number" && (key === "pm25" || key === "pm10" || key === "so2")) {
+            icap = c[1].v;
+          }
+          if (ts == null || conc == null) return;
+          rows.push({
+            ts: String(ts).slice(0, 16),
+            v: Math.round(Number(conc) * 1000) / 1000,
+            icap: icap,
+            color: c.length > 2 && c[2] ? c[2].v : null,
+            unit: parsed.unit
+          });
+        });
+        if (!rows.length) return;
+        rows.sort((a, b) => a.ts.localeCompare(b.ts));
+        const latest = rows[rows.length - 1];
+        const recent = rows.slice(-24);
+        const vals = recent.map((r) => r.v).filter((v) => v != null);
+        const mean24 = vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100 : null;
+        params[key] = {
+          key: key,
+          label: PARAM_LABEL[key],
+          unit: latest.unit || unitFor(key),
+          latest_value: latest.v,
+          latest_ts: latest.ts,
+          icap: latest.icap,
+          icap_band: icapBand(latest.icap),
+          level_color: latest.color,
+          mean_24h: mean24,
+          n_hours: recent.length,
+          min_24h: vals.length ? Math.min(...vals) : null,
+          max_24h: vals.length ? Math.max(...vals) : null,
+          series: rows.slice(-48).map((r) => [r.ts, r.v])
+        };
+        allTs.push(latest.ts);
+      });
+      if (!Object.keys(params).length) return;
+
+      let status = "ok";
+      let worstIcap = null;
+      let worstParam = null;
+      const alerts = [];
+      const sid = String(st.key);
+      const sname = String(st.nombre || "").replace(/\s+/g, " ").trim();
+      PARAM_ORDER.forEach((key) => {
+        const p = params[key];
+        if (!p) return;
+        if (p.icap != null && (worstIcap == null || p.icap > worstIcap)) {
+          worstIcap = p.icap;
+          worstParam = key;
+        }
+        const g = GUIDELINES[key];
+        if (p.mean_24h != null && p.mean_24h > g.limit) {
+          let sev = ((key === "pm25" || key === "pm10") && p.mean_24h > g.limit * 1.5) ? "alert" : "watch";
+          if (p.icap != null && p.icap >= 150) sev = "alert";
+          alerts.push({
+            station_id: sid, station_name: sname, parameter: p.label, key: key,
+            value: p.mean_24h, limit: g.limit, unit: p.unit,
+            times_limit: Math.round((p.mean_24h / g.limit) * 100) / 100,
+            severity: sev, kind: "who_24h", norm: g.label,
+            timestamp: p.latest_ts, icap: p.icap
+          });
+        }
+        if (p.icap != null && p.icap >= 100) {
+          if (!alerts.some((a) => a.key === key)) {
+            alerts.push({
+              station_id: sid, station_name: sname, parameter: p.label, key: key,
+              value: p.latest_value, limit: null, unit: p.unit, times_limit: null,
+              severity: p.icap >= 150 ? "alert" : "watch", kind: "sinca_icap",
+              norm: "SINCA ICAP " + Math.round(p.icap) + " (" + p.icap_band + ")",
+              timestamp: p.latest_ts, icap: p.icap
+            });
+          }
+        }
+        if (p.icap != null) {
+          const stt = icapStatus(p.icap);
+          if (stt === "alert") status = "alert";
+          else if (stt === "watch" && status === "ok") status = "watch";
+        }
+      });
+      if (alerts.some((a) => a.severity === "alert")) status = "alert";
+      else if (alerts.some((a) => a.severity === "watch") && status === "ok") status = "watch";
+
+      const ordered = {};
+      PARAM_ORDER.forEach((k) => { if (params[k]) ordered[k] = params[k]; });
+      stations.push({
+        id: sid, name: sname, comuna: st.comuna, region: region, network: st.red,
+        lat: Number(lat), lon: Number(lon), status: status,
+        worst_icap: worstIcap, worst_param: worstParam,
+        latest_ts: Object.values(ordered).reduce((mx, p) => p.latest_ts > mx ? p.latest_ts : mx, ""),
+        parameters: ordered, alerts: alerts
+      });
+      regionCounts[region] = (regionCounts[region] || 0) + 1;
+    });
+
+    const pm25Means = stations.map((s) => s.parameters.pm25 ? s.parameters.pm25.mean_24h : null)
+      .filter((v) => v != null);
+    const aboveWho = stations.filter((s) => s.parameters.pm25 &&
+      s.parameters.pm25.mean_24h != null && s.parameters.pm25.mean_24h > 15).length;
+    let worstStation = null;
+    stations.forEach((s) => {
+      if (s.worst_icap != null && (!worstStation || s.worst_icap > worstStation.worst_icap)) worstStation = s;
+    });
+    const allAlerts = [];
+    stations.forEach((s) => s.alerts.forEach((a) => allAlerts.push(a)));
+    const regions = Object.keys(regionCounts).sort().map((name) => ({
+      id: slug(name), name: name, stations: regionCounts[name]
+    }));
+    const cities = FOCUS_CITIES.map(([cid, name, needle]) => {
+      const match = stations.filter((s) => String(s.region || "").toLowerCase().includes(needle.toLowerCase()));
+      return {
+        id: cid, name: name, region_match: needle, stations: match.length,
+        alerts: match.reduce((n, s) => n + s.alerts.filter((a) => a.severity === "alert").length, 0),
+        status: worstStatus(match)
+      };
+    });
+    return {
+      generated_utc: generated,
+      source: "SINCA (MMA Chile) – live direct from browser",
+      source_url: "https://sinca.mma.gob.cl/",
+      kpis: {
+        stations_total: stations.length,
+        stations_reporting: stations.length,
+        regions: regions.length,
+        worst_icap: worstStation ? worstStation.worst_icap : null,
+        worst_icap_station: worstStation ? worstStation.name : null,
+        pm25_mean_24h: pm25Means.length ? Math.round((pm25Means.reduce((a, b) => a + b, 0) / pm25Means.length) * 10) / 10 : null,
+        pm25_stations: pm25Means.length,
+        above_who_pm25: aboveWho,
+        active_alerts: allAlerts.filter((a) => a.severity === "alert").length,
+        active_watch: allAlerts.filter((a) => a.severity === "watch").length,
+        latest_ts: allTs.length ? allTs.sort()[allTs.length - 1] : null
+      },
+      guidelines: GUIDELINES,
+      regions: regions,
+      cities: cities,
+      stations: stations,
+      alerts: allAlerts.sort((a, b) => {
+        const rank = (a.severity === "alert" ? 2 : 1) - (b.severity === "alert" ? 2 : 1);
+        if (rank !== 0) return -rank;
+        return (b.times_limit || 0) - (a.times_limit || 0);
+      })
+    };
+  }
+
+  async function fetchLiveSinca() {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 25000);
+    try {
+      const r = await fetch(SINCA_URL, { cache: "no-store", signal: ctrl.signal });
+      if (!r.ok) throw new Error("SINCA HTTP " + r.status);
+      const raw = await r.json();
+      if (!Array.isArray(raw) || !raw.length) throw new Error("unexpected SINCA payload");
+      return buildFromSinca(raw);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function init() {
     try {
-      state.doc = await loadJSON("data/air.json");
-      state.allStations = state.doc.stations || [];
+      let doc = null;
+      try {
+        doc = await fetchLiveSinca();
+        state.liveSource = "live";
+      } catch (liveErr) {
+        state.liveError = liveErr.message || String(liveErr);
+        doc = await loadJSON("data/air.json");
+        state.liveSource = "snapshot";
+      }
+      state.doc = doc;
+      state.allStations = doc.stations || [];
       buildSelector();
       initMap();
       bindUI();
       renderAll();
     } catch (err) {
       showBanner(
-        "Could not load data/air.json (" + err.message + "). " +
+        "Could not load the air data (" + err.message + "). " +
         "Serve the repo root with python -m http.server 8000 and open /air_monitor/."
       );
       $("syncInfo").textContent = "data load failed";
@@ -158,9 +438,15 @@
       `<span class="chip">${alerts} alert</span><span class="chip">${watch} watch</span></div>`;
     $("mapTitle").textContent = `${filterTitle()} — SINCA air quality`;
     $("mapSub").textContent =
-      `${vis.length} stations · source: SINCA (MMA) · snapshot ${fmtTs(state.doc.generated_utc)} UTC`;
+      `${vis.length} stations · source: SINCA (MMA) · ` +
+      (state.liveSource === "live"
+        ? "fetched live by your browser"
+        : `snapshot ${fmtTs(state.doc.generated_utc)} UTC`);
+    const srcLabel = state.liveSource === "live"
+      ? "Live: SINCA direct (browser)"
+      : `Committed snapshot: ${fmtTs(state.doc.generated_utc)} UTC`;
     $("syncInfo").innerHTML =
-      `Snapshot: ${esc(fmtTs(state.doc.generated_utc))} UTC<br>` +
+      `${esc(srcLabel)}<br>` +
       `View: ${esc(filterTitle())}`;
   }
 

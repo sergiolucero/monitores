@@ -327,8 +327,10 @@
 </main>
 
 <p class="footnote">
-  Source: <a href="https://sinca.mma.gob.cl/" target="_blank" rel="noopener">SINCA</a> (Ministerio del Medio Ambiente, Chile),
-  keyless national JSON feed refreshed hourly by GitHub Actions.
+  Source: <a href="https://sinca.mma.gob.cl/" target="_blank" rel="noopener">SINCA</a> (Ministerio del Medio Ambiente, Chile).
+  The dashboard fetches the SINCA national JSON directly in your browser (live), falling back to the committed
+  snapshot in <code>data/air.json</code> if that request is blocked; <code>update-air.yml</code> refreshes the
+  snapshot whenever GitHub's runners can reach SINCA.
   Bands &amp; official labels follow SINCA's ICAP index and tooltip text; the WHO 2021 24-hour guideline comparison
   (PM2.5 15, PM10 45 µg/m³; NO₂ 25, SO₂ 40, O₃ 100 µg/m³; CO 4 mg/m³) is rolled by this dashboard from hourly data and is
   indicative, not a compliance determination.

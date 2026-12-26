@@ -61,6 +61,10 @@ workflow commits only its monitor's `data/` files.
 ## Air monitor
 
 * Keyless SINCA JSON: `https://sinca.mma.gob.cl/index.php/json/listadomapa2k19/`
+* The browser fetches SINCA directly (CORS-enabled, so the map is live on every
+  visit); `data/air.json` is the committed fallback. GitHub-hosted runners get
+  HTTP 403 from SINCA (geo-block), so `update-air.yml` treats that as a warning
+  and only commits when the fetch succeeds.
 * Official ICAP bands from SINCA colour/label data + rolled 24 h WHO 2021
   guideline comparisons (PM2.5 15, PM10 45 µg/m³; NO₂ 25, SO₂ 40, O₃ 100 µg/m³;
   CO 4 mg/m³, shown in native SINCA units).
