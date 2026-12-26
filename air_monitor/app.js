@@ -79,6 +79,17 @@
     return n.toFixed(digits);
   }
   function fmtTs(ts) { return ts ? String(ts).replace("T", " ").slice(0, 16) : "—"; }
+  function fmtChile(ts) {
+    if (!ts) return "—";
+    const d = new Date(ts);
+    if (Number.isNaN(d.getTime())) return String(ts);
+    const parts = {};
+    new Intl.DateTimeFormat("es-CL", {
+      timeZone: "America/Santiago", day: "2-digit", month: "2-digit",
+      year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+    }).formatToParts(d).forEach((p) => { parts[p.type] = p.value; });
+    return `${parts.day}-${parts.month}-${parts.year} ${parts.hour}:${parts.minute}`;
+  }
   function statusClass(s) { return STATUS_COLORS[s] ? s : "nodata"; }
   function pillHtml(status, text) {
     return `<span class="pill ${statusClass(status)}">${esc(text || STATUS_LABEL[status] || status)}</span>`;
@@ -461,10 +472,10 @@
       `${vis.length} estaciones · fuente: SINCA (MMA) · ` +
       (state.liveSource === "live"
         ? "consulta en vivo desde tu navegador"
-        : `instantánea ${fmtTs(state.doc.generated_utc)} UTC`);
+        : `última actualización ${fmtChile(state.doc.generated_utc)} (hora de Chile)`);
     const srcLabel = state.liveSource === "live"
-      ? "En vivo: SINCA directo (navegador)"
-      : `Instantánea confirmada: ${fmtTs(state.doc.generated_utc)} UTC`;
+      ? `En vivo: SINCA directo (navegador) · última actualización ${fmtChile(state.doc.generated_utc)} (hora de Chile)`
+      : `Instantánea confirmada · última actualización ${fmtChile(state.doc.generated_utc)} (hora de Chile)`;
     $("syncInfo").innerHTML =
       `${esc(srcLabel)}<br>` +
       `Vista: ${esc(filterTitle())}`;

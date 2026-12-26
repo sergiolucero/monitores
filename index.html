@@ -27,6 +27,12 @@
   header h1 { margin: 6px 0 8px; font-size: 32px; letter-spacing: -.4px; }
   header p { margin: 0; max-width: 680px; font-size: 14px; line-height: 1.55; opacity: .9; }
   .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .updated {
+    margin-top: 14px; display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35);
+    border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 700;
+  }
+  .updated .clock { font-size: 15px; }
   .badge {
     background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25);
     border-radius: 999px; padding: 4px 11px; font-size: 11.5px; font-weight: 600;
@@ -108,6 +114,7 @@
       <span class="badge">JSON estático + Leaflet + Chart.js</span>
       <span class="badge">DGA · SINCA · SMA · OpenAQ · Zenodo CC-BY-4.0</span>
     </div>
+    <div class="updated" id="lastUpdate">🕒 Última actualización de datos: cargando…</div>
   </div>
 </header>
 
@@ -193,7 +200,17 @@
   "use strict";
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const fmtTs = (ts) => ts ? String(ts).replace("T", " ").slice(0, 16) : "—";
+  function fmtChile(ts) {
+    if (!ts) return "—";
+    const d = new Date(ts);
+    if (Number.isNaN(d.getTime())) return String(ts);
+    const parts = {};
+    new Intl.DateTimeFormat("es-CL", {
+      timeZone: "America/Santiago", day: "2-digit", month: "2-digit",
+      year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+    }).formatToParts(d).forEach((p) => { parts[p.type] = p.value; });
+    return `${parts.day}-${parts.month}-${parts.year} ${parts.hour}:${parts.minute}`;
+  }
   const STATUS_ES = { alert: "ALERTA", watch: "VIGILANCIA", ok: "OK", stale: "DESACTUALIZADO", nodata: "SIN DATOS" };
   const load = async (p) => {
     const r = await fetch(p, { cache: "no-store" });
@@ -208,9 +225,10 @@
     const results = await Promise.allSettled([
       load("water_monitor/data/latest/santiago.json"),
       load("water_monitor/data/alerts.json"),
-      load("air_monitor/data/air.json")
+      load("air_monitor/data/air.json"),
+      load("air_monitor/data/openaq.json").catch(() => null)
     ]);
-    const [w, wa, a] = results;
+    const [w, wa, a, oa] = results;
     if (w.status === "fulfilled") {
       const d = w.value, k = d.kpis || {};
       const status = k.basin_status || "nodata";
@@ -219,7 +237,7 @@
         stat("Alertas activas", k.active_alerts ?? 0, (k.active_alerts ?? 0) > 0 ? "alert" : "ok") +
         stat("Estaciones", k.stations_total ?? (d.stations || []).length);
       document.getElementById("waterMeta").textContent =
-        `Instantánea ${fmtTs(d.generated_utc)} UTC · ${k.stations_live ?? 0} en vivo · ${k.stations_lab ?? 0} laboratorio validado`;
+        `Última actualización: ${fmtChile(d.generated_utc)} (hora de Chile) · ${k.stations_live ?? 0} en vivo · ${k.stations_lab ?? 0} laboratorio validado`;
     } else {
       document.getElementById("waterMeta").textContent = "instantánea de agua no disponible";
     }
@@ -232,10 +250,20 @@
         stat("PM2.5 24 h", (k.pm25_mean_24h != null ? k.pm25_mean_24h : "—") + " µg/m³",
              (k.pm25_mean_24h || 0) > 15 ? "alert" : "ok");
       document.getElementById("airMeta").textContent =
-        `Instantánea ${fmtTs(d.generated_utc)} UTC · ${k.active_alerts ?? 0} alertas · ${k.active_watch ?? 0} vigilancia · ${k.regions ?? 0} regiones`;
+        `Última actualización: ${fmtChile(d.generated_utc)} (hora de Chile) · ${k.active_alerts ?? 0} alertas · ${k.active_watch ?? 0} vigilancia · ${k.regions ?? 0} regiones`;
     } else {
       document.getElementById("airMeta").textContent = "instantánea de aire no disponible";
     }
+    const stamps = [w, a, oa]
+      .filter((r) => r.status === "fulfilled" && r.value && r.value.generated_utc)
+      .map((r) => r.value.generated_utc)
+      .filter((t) => !Number.isNaN(new Date(t).getTime()))
+      .sort();
+    const newest = stamps.length ? stamps[stamps.length - 1] : null;
+    document.getElementById("lastUpdate").innerHTML =
+      `<span class="clock">🕒</span> Última actualización de datos: ` +
+      `<b>${esc(newest ? fmtChile(newest) : "no disponible")}</b>` +
+      (newest ? ` <span style="font-weight:500;opacity:.9">(hora de Chile)</span>` : "");
     const failed = results.filter((r) => r.status === "rejected");
     if (failed.length) {
       const e = document.getElementById("err");
