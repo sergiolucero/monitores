@@ -85,11 +85,11 @@
       minimumFractionDigits: digits, maximumFractionDigits: digits
     });
     const isMin = a.limit_type === "min" || a.limit_type === "baseline_low";
-    return `${p >= 0 ? "+" : "-"}${n}% ${isMin ? "bajo el mínimo" : "sobre el límite CR"}`;
+    return `${p >= 0 ? "+" : "-"}${n}% ${isMin ? "bajo el mínimo" : "sobre el límite"}`;
   }
   function pctExcessSuffix(a) {
     const t = pctExcessText(a);
-    return t ? ` · <span class="pct-excess">${esc(t)}</span>` : "";
+    return t ? ` · <span class="pct-excess">${esc(t)}</span><br>` : "";
   }
   function fmtTs(ts) {
     if (!ts) return "—";
@@ -435,12 +435,14 @@
     body.innerHTML = alerts.map((a) => {
       const sev = a.severity === "watch" ? "watch" : "alert";
       const badge = a.times_limit ? `<span class="badge">×${fmtNum(a.times_limit, 1)}</span>` : "";
+      const pct = pctExcessSuffix(a);
+      const detail = esc(a.norm || KIND_LABEL[a.kind] || a.kind) +
+        (a.limit != null ? " límite " + esc(fmtNum(a.limit, 3)) : "");
       return `<div class="item" data-station="${esc(a.station_id)}">
         <i class="dot ${sev}"></i>
         <div class="main">
           <div class="t1">${esc(a.station_name)}</div>
-          <div class="t2">${esc(a.parameter)} = <b>${esc(fmtNum(a.value, 3))} ${esc(a.unit || "")}</b>
-            · ${esc(a.norm || KIND_LABEL[a.kind] || a.kind)}${a.limit != null ? " límite " + esc(fmtNum(a.limit, 3)) : ""}${pctExcessSuffix(a)}</div>
+          <div class="t2">${esc(a.parameter)} = <b>${esc(fmtNum(a.value, 3))} ${esc(a.unit || "")}</b>${pct}${pct ? "" : " · "}${detail}</div>
           <div class="t3">${esc(KIND_LABEL[a.kind] || a.kind)} · ${esc(fmtTs(a.timestamp))}${a.stale ? " · fuera de vigencia" : ""}</div>
         </div>
         ${badge}
@@ -499,12 +501,13 @@
     body.innerHTML = `<div class="empty" style="padding:6px 8px 10px;text-align:left">
         Superaciones registradas SMA / DGA ${esc(win.window_start)} → ${esc(win.window_end)}
       </div>` + items.slice(0, 120).map((it) => {
+      const pct = pctExcessSuffix(it);
+      const detail = `${esc(it.norm || "")} límite ${esc(fmtNum(it.limit, 3))}`;
       return `<div class="item" data-station="${esc(it.station)}">
         <i class="dot alert"></i>
         <div class="main">
           <div class="t1">${esc(it.station)}</div>
-          <div class="t2">${esc(it.parameter)} = <b>${esc(fmtNum(it.value, 3))} ${esc(it.unit || "")}</b>
-            · ${esc(it.norm || "")} límite ${esc(fmtNum(it.limit, 3))}${pctExcessSuffix(it)}</div>
+          <div class="t2">${esc(it.parameter)} = <b>${esc(fmtNum(it.value, 3))} ${esc(it.unit || "")}</b>${pct}${pct ? "" : " · "}${detail}</div>
           <div class="t3">${esc(it.ts)}${it.flag ? " · " + esc(it.flag) : ""}</div>
         </div>
         <span class="badge">×${fmtNum(it.times_limit, 1)}</span>

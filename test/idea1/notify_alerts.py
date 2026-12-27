@@ -142,7 +142,7 @@ def format_digest(new_alerts: list[dict], all_alerts: list[dict], include_watch:
         if a.get("pct_over_limit") is not None:
             pct = float(a["pct_over_limit"])
             pct_txt = f"{pct:.0f}" if abs(pct) >= 1000 else f"{pct:.1f}" if abs(pct) >= 10 else f"{pct:.2f}"
-            detail += f" (+{pct_txt}% sobre el límite CR)"
+            detail += f" (+{pct_txt}% sobre el límite)"
         lines.append(detail)
         if a.get("norm"):
             lines.append(f"  Norma: {a['norm']}")

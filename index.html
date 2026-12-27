@@ -316,11 +316,11 @@
       minimumFractionDigits: digits, maximumFractionDigits: digits
     });
     const isMin = a.limit_type === "min" || a.limit_type === "baseline_low";
-    return `${p >= 0 ? "+" : "-"}${n}% ${isMin ? "bajo el mínimo" : "sobre el límite CR"}`;
+    return `${p >= 0 ? "+" : "-"}${n}% ${isMin ? "bajo el mínimo" : "sobre el límite"}`;
   }
   function pctExcessSuffix(a) {
     const t = pctExcessText(a);
-    return t ? ` · <span class="pct-excess">${esc(t)}</span>` : "";
+    return t ? ` · <span class="pct-excess">${esc(t)}</span><br>` : "";
   }
   function fmtAnyTs(ts) {
     if (!ts) return "—";
@@ -335,15 +335,18 @@
       ? `<span class="ai-mult">×${esc(fmtNum(a.times_limit))}</span>` : "";
     const val = a.value != null
       ? ` = <b>${esc(fmtNum(a.value))} ${esc(a.unit || "")}</b>` : "";
-    const lim = a.limit != null ? ` · límite ${esc(fmtNum(a.limit))}` : "";
-    const norm = a.norm ? ` · ${esc(a.norm)}` : "";
+    const tail = [
+      a.norm ? esc(a.norm) : "",
+      a.limit != null ? `límite ${esc(fmtNum(a.limit))}` : ""
+    ].filter(Boolean).join(" · ");
+    const lim = tail ? `${pctExcessText(a) ? "" : " · "}${tail}` : "";
     const pct = pctExcessSuffix(a);
     return `<div class="alert-item ${sev}">
       <div class="ai-top">
         <span class="sev">${SEV_LABEL[sev]}</span>
         <span class="ai-station">${esc(a.station_name || "—")}</span>${mult}
       </div>
-      <div class="ai-main">${esc(a.parameter || "")}${val}${pct}${norm}${lim}</div>
+      <div class="ai-main">${esc(a.parameter || "")}${val}${pct}${lim}</div>
       <div class="ai-ts">${esc(fmtAnyTs(a.timestamp))}</div>
     </div>`;
   }

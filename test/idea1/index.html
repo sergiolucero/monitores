@@ -178,7 +178,7 @@
       let detail = `  ${a.parameter} = ${fmtNum(a.value, 3)} ${a.unit}`.trim();
       if (a.limit != null) detail += ` (límite ${a.limit})`;
       if (a.times) detail += ` ×${fmtNum(a.times, 1)}`;
-      if (a.pct != null && Number.isFinite(Number(a.pct))) detail += ` (+${fmtNum(a.pct, 2)}% sobre el límite CR)`;
+      if (a.pct != null && Number.isFinite(Number(a.pct))) detail += ` (+${fmtNum(a.pct, 2)}% sobre el límite)`;
       lines.push(detail);
       if (a.norm) lines.push(`  Norma: ${a.norm}`);
       if (a.timestamp) lines.push(`  Fecha: ${a.timestamp}`);

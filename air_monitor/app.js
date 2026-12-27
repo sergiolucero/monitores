@@ -97,11 +97,11 @@
       minimumFractionDigits: digits, maximumFractionDigits: digits
     });
     const isMin = a.limit_type === "min" || a.limit_type === "baseline_low";
-    return `${p >= 0 ? "+" : "-"}${n}% ${isMin ? "bajo el mínimo" : "sobre el límite CR"}`;
+    return `${p >= 0 ? "+" : "-"}${n}% ${isMin ? "bajo el mínimo" : "sobre el límite"}`;
   }
   function pctExcessSuffix(a) {
     const t = pctExcessText(a);
-    return t ? ` · <span class="pct-excess">${esc(t)}</span>` : "";
+    return t ? ` · <span class="pct-excess">${esc(t)}</span><br>` : "";
   }
   function fmtTs(ts) { return ts ? String(ts).replace("T", " ").slice(0, 16) : "—"; }
   function fmtChile(ts) {
@@ -675,12 +675,13 @@
     body.innerHTML = alerts.map((a) => {
       const sev = a.severity === "watch" ? "watch" : "alert";
       const badge = a.times_limit ? `<span class="badge${sev === "alert" ? " alert" : ""}">×${fmtNum(a.times_limit, 1)}</span>` : "";
+      const pct = pctExcessSuffix(a);
+      const lim = a.limit != null ? `${pct ? "" : " · "}OMS ${esc(fmtNum(a.limit, 1))}` : "";
       return `<div class="item" data-station="${esc(a.station_id)}">
         <i class="dot ${sev}"></i>
         <div class="main">
           <div class="t1">${esc(a.station_name)}</div>
-          <div class="t2">${esc(a.parameter)} = <b>${esc(fmtNum(a.value, 2))} ${esc(a.unit || "")}</b>` +
-            (a.limit != null ? ` · OMS ${esc(fmtNum(a.limit, 1))}` : "") + `${pctExcessSuffix(a)}</div>
+          <div class="t2">${esc(a.parameter)} = <b>${esc(fmtNum(a.value, 2))} ${esc(a.unit || "")}</b>${pct}${lim}</div>
           <div class="t3">${esc(a.norm || KIND_LABEL[a.kind] || a.kind)} · ${esc(fmtTs(a.timestamp))}</div>
         </div>
         ${badge}
