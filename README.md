@@ -90,6 +90,37 @@ archivos `data/` de su monitor.
 * Filtra por todo Chile, las seis ciudades de estudio o cualquiera de las 15
   regiones; el detalle de estación muestra series horarias con líneas de guía.
 
+## Despliegue en una VM Linux de Azure
+
+`tools/deploy_azure.sh` publica el sitio estático (HTML, JS, JSON y GeoJSON; sin
+`.git`, scripts, notebooks, DuckDB ni cachés) en una VM Ubuntu/Debian con nginx,
+usando SSH por clave. Sube cada despliegue a `releases/<timestamp>`, activa el
+symlink `current` y conserva las últimas 5 releases para rollback.
+
+```bash
+# 1) Abrir HTTP/HTTPS en el Network Security Group de la VM
+az vm open-port -g <RESOURCE_GROUP> -n <VM_NAME> --port 80  --priority 1001
+az vm open-port -g <RESOURCE_GROUP> -n <VM_NAME> --port 443 --priority 1002
+
+# 2) Desplegar (requiere acceso SSH por clave; azureuser con sudo sin contraseña)
+AZURE_HOST=20.1.2.3 AZURE_KEY=~/.ssh/azure ./tools/deploy_azure.sh
+
+# Con dominio y certificado Let's Encrypt (DNS apuntando a la VM)
+./tools/deploy_azure.sh --host 20.1.2.3 --key ~/.ssh/azure \
+  --domain agua.midominio.cl --email tu@midominio.cl
+
+# Ver qué se subiría sin conectarse
+./tools/deploy_azure.sh --host 20.1.2.3 --dry-run
+
+# Otras opciones: --user, --port, --site-root, --keep N, --no-install,
+# --skip-nginx, --skip-verify (ver --help)
+```
+
+El script instala `nginx` (y `certbot` si se pide TLS) si faltan, escribe la
+configuración `/etc/nginx/sites-available/openwaq` con compresión gzip, cabeceras
+`Cache-Control: no-cache` para HTML/JS/JSON/GeoJSON y un endpoint `/healthz`, y
+verifica el sitio localmente y por la URL pública.
+
 ## Cuaderno (línea base de datos)
 
 ```bash
