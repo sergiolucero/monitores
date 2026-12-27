@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Idea 4 · Reproducción episodio Los Bronces · OpenWAQ Chile</title>
+<link rel="stylesheet" href="../test.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  #eventMap { height: 360px; border-radius: 10px; border: 1px solid var(--line); background: #e7eef5; }
+  .timeline-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .timeline-row input[type="range"] { flex: 1 1 240px; accent-color: var(--test); }
+  .current-date { font-size: 18px; font-weight: 800; color: #5b21b6; min-width: 128px; }
+  .milestone { padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: #fbfdff; margin-bottom: 6px; font-size: 11.5px; cursor: pointer; line-height: 1.4; }
+  .milestone.active { border-color: var(--test); background: var(--test-bg); }
+  .milestone b { font-size: 11.5px; }
+  .milestone small { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="credit-bar" role="banner">Monitor Agua+Aire creado por <a href="https://quant.cl" target="_blank" rel="noopener">Sergio Lucero (Quant.cl)</a></div>
+<header class="test">
+  <div class="wrap">
+    <div class="eyebrow">Prototipo en revisión · test/idea4/</div>
+    <h1>Idea 4 · Reproducción animada del episodio Los Bronces</h1>
+    <p>Línea de tiempo interactiva del episodio de noviembre–diciembre 2026 en el Estero San Francisco y Mapocho alto: mapa, gráfico y tabla sincronizados con hitos de fiscalización SMA.</p>
+    <div class="nav-links">
+      <a href="../../">← Inicio</a>
+      <a href="../">Todas las ideas</a>
+      <a href="../../water_monitor/">Monitor de agua</a>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="panel">
+    <span class="pill review">Pendiente de aprobación</span>
+    <span class="pill info">SMA 2026 · wq_sma_2026</span>
+    <span class="pill mute">25 nov – 20 dic 2026</span>
+    <h2 style="margin-top:10px">Reproducción del episodio</h2>
+    <p class="sub">Cada punto es una determinación de laboratorio de la fiscalización SMA. Usa el selector de parámetro, reproduce la línea de tiempo o mueve el control para ver estaciones, mapa y gráfico en cada fecha.</p>
+    <div class="controls">
+      <label>Parámetro<select id="param"></select></label>
+      <label>Velocidad<select id="speed">
+        <option value="1200">Lenta (1,2 s/día)</option>
+        <option value="700" selected>Normal (0,7 s/día)</option>
+        <option value="300">Rápida (0,3 s/día)</option>
+      </select></label>
+      <button type="button" class="btn primary" id="playBtn">▶ Reproducir</button>
+      <button type="button" class="btn" id="resetBtn">↺ Reiniciar</button>
+    </div>
+    <div class="timeline-row">
+      <span class="current-date" id="currentDate">—</span>
+      <input type="range" id="dateSlider" min="0" max="0" value="0" aria-label="Fecha del episodio" />
+      <span class="note" id="dateRange"></span>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid two">
+      <div class="card">
+        <h3>Mapa de puntos SMA con coordenadas</h3>
+        <div id="eventMap"></div>
+        <div class="note" id="mapNote" style="margin-top:8px"></div>
+      </div>
+      <div class="card">
+        <h3 id="chartTitle">Evolución del parámetro en la ventana del evento</h3>
+        <div class="chart-wrap"><canvas id="eventChart"></canvas></div>
+        <div class="note" id="chartNote"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="grid two">
+      <div>
+        <h2>Estaciones · último valor hasta la fecha seleccionada</h2>
+        <div class="table-wrap" style="max-height:360px;overflow-y:auto">
+          <table class="data" id="stationTable">
+            <thead><tr><th>Estación</th><th>Valor</th><th>Fecha</th><th>vs límite</th><th>Estado</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <h2>Hitos del episodio</h2>
+        <div id="milestones" style="max-height:360px;overflow-y:auto"></div>
+        <div class="note" style="margin-top:8px">Haz clic en un hito para saltar a esa fecha. Los hitos de informe se derivan del campo <code>informe</code> de <code>wq_sma_2026</code>.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Resumen pre-evento vs evento (tabla wq_event_summary)</h2>
+    <div class="table-wrap">
+      <table class="data" id="summaryTable">
+        <thead><tr><th>Parámetro</th><th>Unidad</th><th>n pre</th><th>Mediana pre</th><th>n evento</th><th>Mediana evento</th><th>Máx. evento</th><th>% censurado</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Documentación del prototipo</h2>
+    <div class="grid two">
+      <div class="card">
+        <h3>Qué implementa</h3>
+        <ul class="doc-list">
+          <li><b>Datos:</b> <code>test/idea4/data/event.json</code>, generado por <code>build_event_data.py</code> desde <code>wq_sma_2026</code>, <code>wq_event_summary</code> y la cadena de <code>hydrology.json</code>.</li>
+          <li><b>Interfaz:</b> mapa Leaflet (5 puntos SMA con coordenadas), gráfico Chart.js con mediana y máximo de estaciones por fecha, línea de fecha seleccionada y tabla por estación.</li>
+          <li><b>Línea de tiempo:</b> 26 días entre el 25 nov y el 20 dic 2026; reproduce, pausa y permite saltar por hitos.</li>
+          <li><b>Trazabilidad:</b> mantiene fuente, ventana pre-evento (1 sep–24 nov) y valores censurados del registro original.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Limitaciones y decisión</h3>
+        <ul class="doc-list">
+          <li>Solo 5 de 17 estaciones SMA tienen lat/lon en la fuente; las demás aparecen en gráfico y tabla, no en el mapa.</li>
+          <li>Los hitos de informe son códigos de informe SMA, no una cronología oficial de resoluciones.</li>
+          <li>Para aprobar: definir si se incorpora como pestaña “Episodio” en el monitor de agua y si se agregan polígonos/capas de la cuenca.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>
+  <a href="../">Todas las ideas</a> · <a href="../../">Inicio</a> · <a href="../../endpoints/">Endpoints</a> ·
+  Monitor Agua+Aire creado por Sergio Lucero (Quant.cl)
+</footer>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (v, d = 3) => (v == null || !Number.isFinite(Number(v))) ? "—" : Number(v).toFixed(d);
+  const LIMITS = {
+    "cobre total": { max: 0.2, norm: "NCh 1333 riego" },
+    "cobre disuelto": { max: 0.2, norm: "NCh 1333 riego" },
+    "manganeso total": { max: 0.2, norm: "NCh 1333 riego" },
+    "manganeso disuelto": { max: 0.2, norm: "NCh 1333 riego" },
+    "zinc total": { max: 2.0, norm: "NCh 1333 riego" },
+    "zinc disuelto": { max: 0.03, norm: "DS 53/2013" },
+    "arsenico total": { max: 0.1, norm: "NCh 1333 riego" },
+    "hierro total": { max: 5.0, norm: "NCh 1333 riego" },
+    "sulfato": { max: 380.0, norm: "DS 53/2013 MP-2" }
+  };
+  let ev = null, dates = [], idx = 0, timer = null, map = null, markers = {}, chart = null;
+  let currentParam = null;
+
+  function dateRange(start, end) {
+    const out = [];
+    let d = new Date(start + "T00:00:00Z");
+    const e = new Date(end + "T00:00:00Z");
+    while (d <= e) { out.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 1); }
+    return out;
+  }
+
+  function paramByKey(key) {
+    return (ev.parameters || []).find((p) => p.key === key);
+  }
+
+  function seriesForParam(key) {
+    return (ev.series || []).filter((s) => s.param_key === key);
+  }
+
+  function latestAt(key, dateStr) {
+    const out = [];
+    const stationMap = new Map((ev.stations || []).map((s) => [s.id, s]));
+    seriesForParam(key).forEach((s) => {
+      let last = null;
+      for (const p of s.points) {
+        if (String(p[0]).slice(0, 10) <= dateStr) last = p;
+        else break;
+      }
+      if (last) {
+        out.push({
+          station_id: s.station_id, station: (stationMap.get(s.station_id) || {}).name || s.station_id,
+          lat: (stationMap.get(s.station_id) || {}).lat,
+          lon: (stationMap.get(s.station_id) || {}).lon,
+          value: Number(last[1]), ts: last[0], censored: !!last[2]
+        });
+      }
+    });
+    return out.sort((a, b) => b.value - a.value);
+  }
+
+  function aggregate(key) {
+    const byDay = new Map();
+    seriesForParam(key).forEach((s) => {
+      s.points.forEach((p) => {
+        const d = String(p[0]).slice(0, 10);
+        if (!byDay.has(d)) byDay.set(d, []);
+        byDay.get(d).push(Number(p[1]));
+      });
+    });
+    const days = Array.from(byDay.keys()).sort();
+    return days.map((d) => {
+      const vals = byDay.get(d).slice().sort((a, b) => a - b);
+      const mid = Math.floor(vals.length / 2);
+      const med = vals.length % 2 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
+      return { date: d, median: med, max: Math.max(...vals), n: vals.length };
+    });
+  }
+
+  function initMap() {
+    map = L.map("eventMap", { zoomControl: true, scrollWheelZoom: false, minZoom: 4 });
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 16,
+      attribution: "Tiles &copy; Esri"
+    }).addTo(map);
+    const pts = (ev.stations || []).filter((s) => s.lat != null && s.lon != null);
+    if (pts.length) {
+      const b = L.latLngBounds(pts.map((s) => [s.lat, s.lon]));
+      map.fitBounds(b, { padding: [24, 24] });
+    }
+  }
+
+  function renderMap(list, param) {
+    const pts = list.filter((r) => r.lat != null && r.lon != null);
+    const limit = LIMITS[param.key];
+    const maxVal = Math.max(...pts.map((r) => r.value), limit ? limit.max : 0, 0.001);
+    Object.values(markers).forEach((m) => map.removeLayer(m));
+    markers = {};
+    pts.forEach((r) => {
+      const over = limit ? r.value > limit.max : false;
+      const color = over ? "#dc2626" : "#0b6bcb";
+      const radius = 6 + Math.min(8, (r.value / maxVal) * 8);
+      const m = L.circleMarker([r.lat, r.lon], {
+        radius, color: "#fff", weight: 1.5, fillColor: color,
+        fillOpacity: r.censored ? 0.55 : 0.9
+      }).addTo(map);
+      m.bindTooltip(
+        `<b>${esc(r.station)}</b><br>${esc(param.label)}: ${fmt(r.value, 3)} ${esc(param.unit || "")}` +
+        (r.censored ? " <i>(límite de reporte)</i>" : "") +
+        `<br>${esc(String(r.ts).replace("T", " ").slice(0, 16))}`, { direction: "top" }
+      );
+      markers[r.station_id] = m;
+    });
+    $("mapNote").textContent = `${pts.length} de ${(ev.stations || []).length} estaciones SMA tienen coordenadas: ` +
+      `rojo = sobre límite (${limit ? limit.norm + " " + limit.max + " " + (param.unit || "") : "sin límite definido"}); ` +
+      `tamaño del círculo = valor. Puntos con 55 % de opacidad = valor censurado (límite de reporte).`;
+  }
+
+  function renderChart(param) {
+    const agg = aggregate(param.key);
+    const labels = agg.map((x) => x.date.slice(5));
+    const curIndex = dates.indexOf($("currentDate").textContent);
+    if (chart) chart.destroy();
+    const linePlugin = {
+      id: "selectedDateLine",
+      afterDatasetsDraw(c, args, opts) {
+        const ix = c.options.plugins.selectedDateLine ? c.options.plugins.selectedDateLine.index : -1;
+        if (ix < 0) return;
+        const x = c.scales.x.getPixelForValue(ix);
+        const { ctx, chartArea } = c;
+        ctx.save();
+        ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(x, chartArea.top); ctx.lineTo(x, chartArea.bottom); ctx.stroke();
+        ctx.restore();
+      }
+    };
+    const limit = LIMITS[param.key];
+    chart = new Chart($("eventChart"), {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          { label: "Mediana estaciones", data: agg.map((x) => Number(x.median.toFixed(4))), borderColor: "#0b6bcb", backgroundColor: "rgba(11,107,203,.10)", borderWidth: 2, pointRadius: 1.5, tension: 0.2, fill: true },
+          { label: "Máximo estaciones", data: agg.map((x) => Number(x.max.toFixed(4))), borderColor: "#dc2626", backgroundColor: "transparent", borderWidth: 1.6, borderDash: [5, 3], pointRadius: 0, tension: 0.2 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { labels: { font: { size: 10 } } },
+          selectedDateLine: { index: curIndex },
+          tooltip: { callbacks: { afterBody: (items) => {
+            const a = agg[items[0].dataIndex];
+            return a ? `Estaciones: ${a.n}` : "";
+          } } }
+        },
+        scales: {
+          x: { ticks: { maxTicksLimit: 8, font: { size: 10 } }, grid: { display: false } },
+          y: { beginAtZero: true, title: { display: true, text: param.unit || "", font: { size: 10 } }, ticks: { font: { size: 10 } } }
+        }
+      },
+      plugins: [linePlugin]
+    });
+    $("chartTitle").textContent = `${param.label} · mediana y máximo de estaciones por fecha`;
+    $("chartNote").textContent = `Línea punteada morada = fecha seleccionada (${$("currentDate").textContent}). ` +
+      `${agg.length} fechas con muestreo · ${seriesForParam(param.key).length} series estación-parámetro.`;
+  }
+
+  function renderDate() {
+    const dateStr = dates[idx];
+    $("currentDate").textContent = dateStr;
+    $("dateSlider").value = idx;
+    const param = currentParam;
+    const list = latestAt(param.key, dateStr);
+    const vals = list.map((r) => r.value);
+    const limit = LIMITS[param.key];
+    const over = limit ? list.filter((r) => r.value > limit.max).length : 0;
+    const max = vals.length ? Math.max(...vals) : null;
+    const med = vals.length ? calcMedian(vals) : null;
+    $("kpis").innerHTML =
+      `<div class="kpi"><span class="k">Fecha</span><b style="font-size:15px">${esc(dateStr)}</b><small>día ${idx + 1} de ${dates.length}</small></div>` +
+      `<div class="kpi"><span class="k">Estaciones con dato</span><b>${list.length}</b><small>de ${seriesForParam(param.key).length} series</small></div>` +
+      `<div class="kpi"><span class="k">Mediana / máx.</span><b>${fmt(med, 3)} / ${fmt(max, 3)}</b><small>${esc(param.unit || "")}</small></div>` +
+      `<div class="kpi"><span class="k">Sobre límite</span><b style="color:var(--alert)">${over}</b><small>${limit ? esc(limit.norm + " " + limit.max + " " + (param.unit || "")) : "sin límite"}</small></div>`;
+    renderMap(list, param);
+    renderChart(param);
+    $("stationTable").querySelector("tbody").innerHTML = list.map((r) => {
+      const ratio = limit ? r.value / limit.max : null;
+      const cls = ratio == null ? "mute" : ratio >= 1 ? "alert" : ratio >= 0.5 ? "watch" : "ok";
+      return `<tr>
+        <td>${esc(r.station)}</td>
+        <td><b>${fmt(r.value, 3)}</b> ${esc(param.unit || "")}${r.censored ? ' <span class="pill mute">LD</span>' : ""}</td>
+        <td>${esc(String(r.ts).replace("T", " ").slice(0, 16))}</td>
+        <td>${ratio == null ? "—" : "×" + fmt(ratio, 1)}</td>
+        <td><span class="pill ${cls}">${ratio == null ? "—" : ratio >= 1 ? "Sobre límite" : "Bajo límite"}</span></td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--muted)">Sin datos para esta fecha.</td></tr>`;
+    document.querySelectorAll("#milestones .milestone").forEach((el) =>
+      el.classList.toggle("active", el.dataset.date === dateStr));
+  }
+
+  function calcMedian(arr) {
+    const s = arr.slice().sort((a, b) => a - b);
+    const m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+
+  function setParam(key) {
+    currentParam = paramByKey(key) || ev.parameters[0];
+    renderDate();
+  }
+
+  function stop() {
+    if (timer) { clearInterval(timer); timer = null; }
+    $("playBtn").textContent = "▶ Reproducir";
+  }
+
+  function play() {
+    if (timer) { stop(); return; }
+    if (idx >= dates.length - 1) idx = 0;
+    $("playBtn").textContent = "⏸ Pausar";
+    timer = setInterval(() => {
+      if (idx >= dates.length - 1) { stop(); return; }
+      idx += 1;
+      renderDate();
+    }, Number($("speed").value) || 700);
+  }
+
+  function init() {
+    dates = dateRange(ev.event_window.start, ev.event_window.end);
+    $("dateSlider").max = dates.length - 1;
+    $("dateRange").textContent = `${ev.event_window.start} → ${ev.event_window.end}`;
+    $("param").innerHTML = (ev.parameters || []).map((p) =>
+      `<option value="${esc(p.key)}">${esc(p.label)} (${p.n_points} puntos)</option>`).join("");
+    const def = (ev.parameters || []).find((p) => p.key === "cobre total") || ev.parameters[0];
+    if (def) $("param").value = def.key;
+    $("milestones").innerHTML = (ev.milestones || []).map((m) =>
+      `<div class="milestone" data-date="${esc(m.date)}" data-idx="${dates.indexOf(m.date)}">` +
+      `<b>${esc(m.label)}</b> · <small>${esc(m.date)}</small><br>${esc(m.detail)}</div>`).join("");
+    $("summaryTable").querySelector("tbody").innerHTML = (ev.summaries || []).map((s) => `
+      <tr>
+        <td><b>${esc(s.parameter)}</b></td><td>${esc(s.unit || "")}</td>
+        <td>${s.n_pre}</td><td>${fmt(s.median_pre, 3)}</td>
+        <td>${s.n_event}</td><td>${fmt(s.median_event, 3)}</td>
+        <td><b>${fmt(s.max_event, 3)}</b></td><td>${fmt(s.pct_censored_event, 1)} %</td>
+      </tr>`).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--muted)">Sin resumen.</td></tr>`;
+
+    initMap();
+    $("param").addEventListener("change", () => setParam($("param").value));
+    $("playBtn").addEventListener("click", play);
+    $("resetBtn").addEventListener("click", () => { stop(); idx = 0; renderDate(); });
+    $("speed").addEventListener("change", () => { if (timer) { stop(); play(); } });
+    $("dateSlider").addEventListener("input", (e) => { stop(); idx = Number(e.target.value); renderDate(); });
+    $("milestones").addEventListener("click", (e) => {
+      const el = e.target.closest(".milestone");
+      if (!el) return;
+      const i = dates.indexOf(el.dataset.date);
+      if (i >= 0) { stop(); idx = i; renderDate(); }
+    });
+    setParam($("param").value);
+  }
+
+  fetch("data/event.json", { cache: "no-store" })
+    .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then((doc) => { ev = doc; init(); })
+    .catch((err) => {
+      $("currentDate").textContent = "Error";
+      $("kpis").innerHTML = `<div class="banner alert" style="grid-column:1/-1">No se pudo cargar event.json: ${esc(err.message)}. Sirve el repositorio con python -m http.server 8000.</div>`;
+    });
+})();
+</script>
+</body>
+</html>

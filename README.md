@@ -11,12 +11,13 @@ base de agua.
 | **`air_monitor/`** | Monitor de aire SINCA (MMA): 121 estaciones, 15 regiones, PM2.5/PM10/NO₂/SO₂/CO/O₃ horarios con ICAP + marcas OMS 24 h y contraste opcional con OpenAQ |
 | **`endpoints/`** | Página con el catálogo de todos los endpoints JSON/GeoJSON publicados y las fuentes externas consultadas por los scripts |
 | **`dataflow/`** | Página con el diagrama del flujo de datos: cadencias de GitHub Actions, scripts, DuckDB local, JSON/GeoJSON versionados y publicación en GitHub Pages |
+| **`test/`** | Prototipos documentados de las 5 ideas de `IDEAS.md` para revisión: `/test/idea1/` a `/test/idea5/` |
 | **`OpenWAQ_Plan.md`** | Plan de registro del repositorio de doble monitor, contratos de datos y flujos |
 | **`GemStat_Plan.md`** | Plan detallado del monitor de agua, adaptaciones a fuentes verificadas y advertencias |
 | **`SOURCES.md`** | Catálogo de fuentes abiertas con endpoints, licencias, frescura y accesibilidad desde scripts |
 | **`water_monitor/openaq_duckdb_santiago.ipynb`** | Flujos DuckDB sobre OpenAQ v3, SINCA, el registro curado Mapocho nov–dic 2026 (Zenodo, CC-BY-4.0) y el catálogo de estaciones DGA |
 
-Estructura desplegada: `/` → inicio, `/water_monitor/` → agua, `/air_monitor/` → aire, `/endpoints/` → catálogo de endpoints, `/dataflow/` → flujo de datos.
+Estructura desplegada: `/` → inicio, `/water_monitor/` → agua, `/air_monitor/` → aire, `/endpoints/` → catálogo de endpoints, `/dataflow/` → flujo de datos, `/test/` → prototipos de ideas en revisión.
 
 ## Inicio rápido (local)
 
@@ -60,6 +61,7 @@ archivos `data/` de su monitor.
   Concepción, Puerto Montt. Fuera de Santiago los datos abiertos permiten hoy
   catálogos de estaciones + telemetría hidrométrica en vivo, no química de
   laboratorio fresca.
+* **Evolución histórica 1M / 3M / 1A:** sección con series de laboratorio (SMA 2026 + DGA 2020–2025) y sensores diarios DGA 2020–2026 para cobre, manganeso, hierro, arsénico, sulfato, pH y otros parámetros (`scripts/build_water_history.py` → `data/history/water_quality_history.json`).
 * **Alertas:** superaciones de límites, anomalías respecto de la línea base
   (p05–p95 y media ± 2σ por estación/cuenca), alertas hidrométricas oficiales;
   los valores censurados (`bajo_ld`) se tratan como límites de reporte
@@ -89,6 +91,23 @@ archivos `data/` de su monitor.
   en las unidades nativas de SINCA).
 * Filtra por todo Chile, las seis ciudades de estudio o cualquiera de las 15
   regiones; el detalle de estación muestra series horarias con líneas de guía.
+
+## Prototipos de ideas (`/test/`)
+
+Las cinco ideas de `IDEAS.md` tienen un endpoint de prueba documentado para
+revisión y aprobación:
+
+| Idea | Endpoint | Resumen |
+|---|---|---|
+| 1 · Alertas proactivas | `/test/idea1/` | Digest de alertas de agua y aire + script `notify_alerts.py` para Telegram/webhook |
+| 2 · Pronóstico de crecidas y dilución | `/test/idea2/` | Open-Meteo 72 h + modelo simple lluvia–caudal y simulador de derrame |
+| 3 · Comparativa de aire por comuna | `/test/idea3/` | Ranking por comuna/región y descarga CSV/GeoJSON |
+| 4 · Reproducción episodio Los Bronces | `/test/idea4/` | Línea de tiempo 25 nov–20 dic 2026 con mapa, gráfico e hitos SMA |
+| 5 · Embalses, sequía y reservas | `/test/idea5/` | Instantánea DGA, decretos de escasez e inventario; brecha histórica documentada |
+
+Ver detalle en `test/README.md` y en la sección “Documentación del prototipo” de
+cada página. Para revisar localmente: `python -m http.server 8000` y abrir
+`http://localhost:8000/test/`.
 
 ## Despliegue en una VM Linux de Azure
 

@@ -10,6 +10,8 @@ Puede implementarse como un paso adicional de GitHub Actions que compare `alerts
 contra el commit anterior y publique en un webhook o bot de Telegram configurado por secretos,
 con resumen por ciudad, severidad y enlace a la estación. Sin backend ni costo adicional.
 
+**Estado:** prototipo implementado en `/test/idea1/` (pendiente de aprobación).
+
 ## 2. Pronóstico de crecidas y dilución de derrames
 
 Integrar pronóstico meteorológico abierto (por ejemplo Open-Meteo, sin clave) y un modelo
@@ -18,12 +20,16 @@ mostrando en la sección de hidrología escenarios de crecida y cómo cambiaría
 un derrame según el caudal proyectado. Incluir avisos cuando el pronóstico indique crecida
 y el umbral de alerta hidrométrica pueda superarse.
 
+**Estado:** prototipo implementado en `/test/idea2/` (pendiente de aprobación).
+
 ## 3. Vista comparativa de calidad del aire por comuna y descarga de datos
 
 Agregar un tablero comparativo de SINCA por comuna/región (ranking, evolución de PM2.5,
 PM10, NO₂ y O₃, y días sobre las guías OMS), además de botones de descarga CSV/GeoJSON por
 estación y período directamente desde los JSON del sitio. Ayudaría a periodistas, municipios
 y ciudadanía a reutilizar los datos sin scripts propios.
+
+**Estado:** prototipo implementado en `/test/idea3/` (pendiente de aprobación).
 
 ## 4. Reproducción animada del episodio Los Bronces / Estero San Francisco
 
@@ -33,6 +39,8 @@ punto de la cuenca, hitos de fiscalización SMA y comparación con la línea bas
 Reutilizaría la cadena hidrológica y las tablas `wq_sma_2026`, `wq_sensores_30min` y
 `wq_event_summary` del DuckDB para explicar el episodio con trazabilidad.
 
+**Estado:** prototipo implementado en `/test/idea4/` (pendiente de aprobación).
+
 ## 5. Estado histórico de embalses, sequía y reservas de riego
 
 Explotar los datos de la capa DGA `ESTACION_EMBALSE` y decretos de escasez/agotamiento para
@@ -40,3 +48,5 @@ mostrar series históricas de nivel y volumen de embalses relevantes (El Yeso, R
 y otros), porcentaje de llenado y contexto de sequía por región. Incluir una vista de
 tendencias estacionales y un semáforo por embalse, integrada al selector de ciudad del
 monitor de agua.
+
+**Estado:** prototipo implementado en `/test/idea5/` (pendiente de aprobación).

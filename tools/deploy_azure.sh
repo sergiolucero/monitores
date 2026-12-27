@@ -143,6 +143,15 @@ copy_file air_monitor/app.js air_monitor/app.js
 copy_file air_monitor/data/air.json air_monitor/data/air.json
 copy_file air_monitor/data/openaq.json air_monitor/data/openaq.json
 
+# Prototipos en revisión (/test/)
+copy_file test/index.html test/index.html
+copy_file test/test.css test/test.css
+for i in 1 2 3 4 5; do
+  copy_file "test/idea${i}/index.html" "test/idea${i}/index.html"
+done
+copy_file test/idea4/data/event.json test/idea4/data/event.json
+copy_file test/idea5/data/reservoirs.json test/idea5/data/reservoirs.json
+
 RELEASE="$(date -u +%Y%m%dT%H%M%SZ)"
 COMMIT="$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 {

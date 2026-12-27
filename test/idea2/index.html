@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Idea 2 · Pronóstico de crecidas y dilución · OpenWAQ Chile</title>
+<link rel="stylesheet" href="../test.css" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="credit-bar" role="banner">Monitor Agua+Aire creado por <a href="https://quant.cl" target="_blank" rel="noopener">Sergio Lucero (Quant.cl)</a></div>
+<header class="test">
+  <div class="wrap">
+    <div class="eyebrow">Prototipo en revisión · test/idea2/</div>
+    <h1>Idea 2 · Pronóstico de crecidas y dilución de derrames</h1>
+    <p>Pronóstico abierto de lluvia Open-Meteo + caudales históricos DGA para estimar 72 h de caudal y cómo cambia la dilución de un derrame en la cuenca Maipo–Mapocho.</p>
+    <div class="nav-links">
+      <a href="../../">← Inicio</a>
+      <a href="../">Todas las ideas</a>
+      <a href="../../water_monitor/">Monitor de agua</a>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="panel">
+    <span class="pill review">Pendiente de aprobación</span>
+    <span class="pill info">Open-Meteo · sin clave</span>
+    <span class="pill mute">Modelo ilustrativo</span>
+    <h2 style="margin-top:10px">Pronóstico 72 h y simulador de dilución</h2>
+    <p class="sub">El caudal proyectado usa el p10/p50/p90 histórico de la estación y un multiplicador simple por lluvia acumulada de 24 h (modelo ilustrativo, no hidrológico oficial). La concentración de derrame usa mezcla completa C = M / (3,6 · Q · duración_h).</p>
+    <div class="controls">
+      <label>Estación / nodo de la cuenca<select id="node"></select></label>
+      <label>Escenario de caudal base
+        <select id="scenario">
+          <option value="p50" selected>Mediana histórica (p50)</option>
+          <option value="p10">Estiaje (p10)</option>
+          <option value="p90">Creciente (p90)</option>
+        </select>
+      </label>
+      <label>Sustancia<select id="substance"></select></label>
+      <label>Masa derramada (kg)<input id="mass" type="number" min="0.1" step="1" value="100" /></label>
+      <label>Duración del aporte (h)<input id="duration" type="number" min="0.1" step="1" value="24" /></label>
+      <button type="button" class="btn" id="reload">Actualizar pronóstico</button>
+    </div>
+    <div id="status" class="banner">Cargando hidrología y pronóstico Open-Meteo…</div>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid two">
+      <div class="card">
+        <h3>Caudal proyectado 72 h (m³/s) y lluvia horaria</h3>
+        <div class="chart-wrap"><canvas id="forecastChart"></canvas></div>
+        <div class="note" id="chartNote"></div>
+      </div>
+      <div class="card">
+        <h3>Dilución del derrame según caudal proyectado</h3>
+        <div class="table-wrap">
+          <table class="data" id="spillTable">
+            <thead><tr><th>Horizonte</th><th>Lluvia 24 h</th><th>Caudal</th><th>C. añadida</th><th>vs límite</th><th>Estado</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="note" id="spillNote" style="margin-top:8px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Documentación del prototipo</h2>
+    <div class="grid two">
+      <div class="card">
+        <h3>Qué implementa</h3>
+        <ul class="doc-list">
+          <li><b>Pronóstico:</b> llama en vivo a <code>api.open-meteo.com</code> (sin clave, CORS abierto) con las coordenadas del nodo seleccionado y <code>forecast_days=4</code>.</li>
+          <li><b>Caudal:</b> parte del p10/p50/p90 de <code>water_monitor/data/hydrology.json</code> y aplica <code>factor = min(4, 1 + 0,04 × lluvia_24h_mm)</code>.</li>
+          <li><b>Alerta de crecida:</b> avisa si la lluvia prevista ≥ 15 mm/24 h o el caudal proyectado ≥ 2× el p50 histórico.</li>
+          <li><b>Dilución:</b> reutiliza masas, duración y límites NCh 1333 / DS 53 de <code>hydrology.json</code>.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Limitaciones y decisión</h3>
+        <ul class="doc-list">
+          <li>El modelo lluvia–caudal es una aproximación de sensibilidad, no un modelo calibrado; sirve para revisar la experiencia y luego reemplazarlo por un modelo hidrológico real o pronóstico oficial DGA.</li>
+          <li>Open-Meteo entrega lluvia puntual en la coordenada del nodo; no representa toda la cuenca.</li>
+          <li>Para aprobar: definir si se integra a la sección de hidrología y si se usa Open-Meteo u otra fuente oficial.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>
+  <a href="../">Todas las ideas</a> · <a href="../../">Inicio</a> · <a href="../../endpoints/">Endpoints</a> ·
+  Monitor Agua+Aire creado por Sergio Lucero (Quant.cl)
+</footer>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (v, d = 2) => (v == null || !Number.isFinite(Number(v))) ? "—" : Number(v).toFixed(d);
+  let hydro = null, forecast = null, chart = null, currentOrigin = null;
+
+  function nodeList() {
+    if (!hydro || !hydro.chain) return [];
+    return hydro.chain;
+  }
+
+  function fillControls() {
+    const nodes = nodeList();
+    const sel = $("node");
+    sel.innerHTML = nodes.map((n) =>
+      `<option value="${esc(n.id)}">${esc(n.short)} — ${esc(n.label || "")} (p50 ${fmt(n.p50, 2)} m³/s)</option>`
+    ).join("");
+    const def = nodes.find((n) => n.id === "ALM") || nodes.find((n) => n.id === "LTR") || nodes[0];
+    if (def) sel.value = def.id;
+    const subs = hydro.substances || [];
+    $("substance").innerHTML = subs.map((s) =>
+      `<option value="${esc(s.key)}">${esc(s.label)} · límite ${s.limit} mg/L (${esc(s.norm)})</option>`
+    ).join("");
+    if (subs.length) {
+      $("substance").value = subs[0].key;
+      $("mass").value = subs[0].default_mass_kg ?? 100;
+    }
+  }
+
+  function currentSubstance() {
+    const key = $("substance").value;
+    return ((hydro && hydro.substances) || []).find((s) => s.key === key) || { label: "Sustancia", limit: 1, norm: "límite" };
+  }
+
+  function nodeById(id) {
+    return nodeList().find((n) => n.id === id) || nodeList()[0];
+  }
+
+  function rain24At(horizonIdx) {
+    if (!forecast || !forecast.hourly) return 0;
+    const p = forecast.hourly.precipitation || [];
+    const end = Math.max(0, horizonIdx);
+    const start = Math.max(0, end - 23);
+    let sum = 0;
+    for (let i = start; i <= end; i++) sum += Number(p[i]) || 0;
+    return sum;
+  }
+
+  function model(horizonHour) {
+    const node = currentOrigin;
+    const scen = $("scenario").value;
+    const base = Number(node[scen] ?? node.p50 ?? 0);
+    const rain = rain24At(horizonHour);
+    const factor = Math.min(4, 1 + 0.04 * Math.max(0, rain));
+    const q = base * factor;
+    return { base, rain, factor, q };
+  }
+
+  function renderKpis() {
+    const node = currentOrigin;
+    const sub = currentSubstance();
+    const mass = Number($("mass").value) || 0;
+    const dur = Number($("duration").value) || 1;
+    const now = model(0);
+    const maxRain = Math.max(...Array.from({ length: 72 }, (_, i) => rain24At(i)));
+    const maxQ = Math.max(...Array.from({ length: 72 }, (_, i) => model(i).q));
+    const cNow = mass / (3.6 * Math.max(now.q, 0.001) * dur);
+    const cMaxQ = mass / (3.6 * Math.max(maxQ, 0.001) * dur);
+    const wetAlert = maxRain >= 15 || maxQ >= 2 * (Number(node.p50) || 0);
+    const status = $("status");
+    if (wetAlert) {
+      status.className = "banner warn";
+      status.innerHTML = `⚠️ <b>Posible crecida:</b> lluvia máxima prevista ${fmt(maxRain, 1)} mm/24 h y caudal proyectado hasta ${fmt(maxQ, 2)} m³/s ` +
+        `(${fmt(maxQ / Math.max(Number(node.p50) || 0.001, 0.001), 1)}× el p50 de ${esc(node.short)}). ` +
+        `El derrame de ${fmt(mass, 1)} kg de ${esc(sub.label)} se diluiría hasta ${fmt(cMaxQ, 3)} mg/L (límite ${sub.limit} mg/L).`;
+    } else {
+      status.className = "banner";
+      status.innerHTML = `Sin señal de crecida en las próximas 72 h para <b>${esc(node.short)}</b>: ` +
+        `lluvia máxima ${fmt(maxRain, 1)} mm/24 h; caudal proyectado máximo ${fmt(maxQ, 2)} m³/s.`;
+    }
+    $("kpis").innerHTML =
+      `<div class="kpi"><span class="k">Caudal base (${esc($("scenario").value)})</span><b>${fmt(now.base, 2)}</b><small>m³/s · ${esc(node.short)}</small></div>` +
+      `<div class="kpi"><span class="k">Caudal ahora</span><b>${fmt(now.q, 2)}</b><small>×${fmt(now.factor, 2)} por lluvia 24 h</small></div>` +
+      `<div class="kpi"><span class="k">C. añadida ahora</span><b>${fmt(cNow, 3)}</b><small>mg/L · ×${fmt(cNow / sub.limit, 2)} del límite</small></div>` +
+      `<div class="kpi"><span class="k">Máx. lluvia 24 h</span><b>${fmt(maxRain, 1)}</b><small>mm en 72 h</small></div>`;
+    $("chartNote").textContent =
+      `Modelo ilustrativo: factor = min(4, 1 + 0,04 × lluvia_24h_mm). ` +
+      `Open-Meteo: ${forecast && forecast.hourly ? forecast.hourly.time[0] : "—"} → ` +
+      `${forecast && forecast.hourly ? forecast.hourly.time[forecast.hourly.time.length - 1] : "—"} (hora local).`;
+    $("spillNote").textContent =
+      `C = M / (3,6 · Q · duración_h). M=${fmt(mass, 1)} kg, duración=${fmt(dur, 1)} h, límite=${sub.limit} mg/L (${sub.norm}). ` +
+      `Mezcla completa ilustrativa; no incluye transporte, adsorción ni tiempos de viaje.`;
+    return { sub, mass, dur };
+  }
+
+  function drawChart() {
+    const labels = [];
+    const qData = [];
+    const rainData = [];
+    if (forecast && forecast.hourly && forecast.hourly.time) {
+      for (let i = 0; i < Math.min(72, forecast.hourly.time.length); i++) {
+        labels.push(forecast.hourly.time[i].slice(5, 16).replace("T", " "));
+        qData.push(Number(model(i).q.toFixed(3)));
+        rainData.push(Number((forecast.hourly.precipitation[i] || 0).toFixed(2)));
+      }
+    }
+    if (chart) chart.destroy();
+    const node = currentOrigin;
+    chart = new Chart($("forecastChart"), {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [
+          { type: "bar", label: "Lluvia (mm/h)", data: rainData, backgroundColor: "rgba(2,132,199,.35)", yAxisID: "y1", barPercentage: 0.8 },
+          { type: "line", label: "Caudal proyectado (m³/s)", data: qData, borderColor: "#0b6bcb", backgroundColor: "rgba(11,107,203,.10)", borderWidth: 2, tension: 0.25, pointRadius: 0, yAxisID: "y", fill: true }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: { legend: { labels: { font: { size: 10 } } } },
+        scales: {
+          x: { ticks: { maxTicksLimit: 8, font: { size: 10 } }, grid: { display: false } },
+          y: { title: { display: true, text: "m³/s", font: { size: 10 } }, beginAtZero: true, ticks: { font: { size: 10 } } },
+          y1: { position: "right", title: { display: true, text: "mm/h", font: { size: 10 } }, beginAtZero: true, grid: { drawOnChartArea: false }, ticks: { font: { size: 10 } } }
+        }
+      }
+    });
+  }
+
+  function renderTable() {
+    const { sub, mass, dur } = renderKpis();
+    const rows = [];
+    const horizons = [0, 6, 12, 24, 36, 48, 60, 71];
+    horizons.forEach((h) => {
+      if (!forecast || !forecast.hourly) return;
+      const m = model(h);
+      const c = mass / (3.6 * Math.max(m.q, 0.001) * dur);
+      const ratio = c / sub.limit;
+      const st = ratio >= 1 ? ["alert", "Alerta"] : ratio >= 0.5 ? ["watch", "Vigilancia"] : ["ok", "OK"];
+      let label = "Ahora";
+      if (h > 0) {
+        const t = forecast.hourly.time[h] || "";
+        label = `+${h} h · ${t.slice(11, 16)}`;
+      }
+      rows.push(`<tr>
+        <td>${esc(label)}</td>
+        <td>${fmt(m.rain, 1)} mm</td>
+        <td>${fmt(m.q, 2)} m³/s <small>(×${fmt(m.factor, 2)})</small></td>
+        <td><b>${fmt(c, 3)}</b> mg/L</td>
+        <td>×${fmt(ratio, 2)}</td>
+        <td><span class="pill ${st[0]}">${st[1]}</span></td>
+      </tr>`);
+    });
+    $("spillTable").querySelector("tbody").innerHTML = rows.join("") ||
+      `<tr><td colspan="6" style="text-align:center;color:var(--muted)">Sin pronóstico disponible.</td></tr>`;
+    drawChart();
+  }
+
+  async function loadForecast() {
+    const node = currentOrigin;
+    const status = $("status");
+    status.className = "banner";
+    status.textContent = `Consultando pronóstico Open-Meteo para ${node.short} (${fmt(node.lat, 3)}, ${fmt(node.lon, 3)})…`;
+    try {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${node.lat}&longitude=${node.lon}` +
+        `&hourly=precipitation&forecast_days=4&timezone=America%2FSantiago&precipitation_unit=mm`;
+      const r = await fetch(url, { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      forecast = await r.json();
+    } catch (err) {
+      forecast = { hourly: { time: Array.from({ length: 72 }, (_, i) => new Date(Date.now() + i * 3600000).toISOString().slice(0, 16)), precipitation: Array(72).fill(0) } };
+      status.className = "banner alert";
+      status.innerHTML = `⚠️ No se pudo consultar Open-Meteo (${esc(err.message)}). Se muestra pronóstico en cero (modo sin conexión).`;
+      renderTable();
+      return;
+    }
+    renderTable();
+  }
+
+  ["node", "scenario", "substance", "mass", "duration"].forEach((id) =>
+    $(id).addEventListener("change", () => {
+      if (id === "node") {
+        currentOrigin = nodeById($("node").value);
+        loadForecast();
+      } else if (id === "substance") {
+        const s = currentSubstance();
+        if (s.default_mass_kg != null && !$("mass").dataset.touched) $("mass").value = s.default_mass_kg;
+        renderTable();
+      } else {
+        if (id === "mass") $("mass").dataset.touched = "1";
+        renderTable();
+      }
+    }));
+  $("reload").addEventListener("click", () => loadForecast());
+
+  fetch("../../water_monitor/data/hydrology.json", { cache: "no-store" })
+    .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then((h) => {
+      hydro = h;
+      fillControls();
+      currentOrigin = nodeById($("node").value);
+      loadForecast();
+    })
+    .catch((err) => {
+      $("status").className = "banner alert";
+      $("status").textContent = "No se pudo cargar hydrology.json: " + err.message +
+        ". Sirve el repositorio con python -m http.server 8000.";
+    });
+})();
+</script>
+</body>
+</html>

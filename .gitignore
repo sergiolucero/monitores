@@ -6,3 +6,4 @@ water_monitor/data/raw/
 water_monitor/data/santiago.duckdb
 water_monitor/data/santiago.duckdb.wal
 air_monitor/data/raw/
+test/idea1/state/

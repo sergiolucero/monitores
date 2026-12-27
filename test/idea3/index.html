@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Idea 3 · Comparativa de aire por comuna · OpenWAQ Chile</title>
+<link rel="stylesheet" href="../test.css" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="credit-bar" role="banner">Monitor Agua+Aire creado por <a href="https://quant.cl" target="_blank" rel="noopener">Sergio Lucero (Quant.cl)</a></div>
+<header class="test">
+  <div class="wrap">
+    <div class="eyebrow">Prototipo en revisión · test/idea3/</div>
+    <h1>Idea 3 · Calidad del aire por comuna y descarga de datos</h1>
+    <p>Ranking comparativo de estaciones SINCA agrupadas por comuna/región, evolución de 24 h por parámetro y descarga directa CSV/GeoJSON desde los JSON del sitio.</p>
+    <div class="nav-links">
+      <a href="../../">← Inicio</a>
+      <a href="../">Todas las ideas</a>
+      <a href="../../air_monitor/">Monitor de aire</a>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="panel">
+    <span class="pill review">Pendiente de aprobación</span>
+    <span class="pill info">SINCA · air.json</span>
+    <span class="pill mute">Descarga CSV / GeoJSON</span>
+    <h2 style="margin-top:10px">Comparador por comuna</h2>
+    <p class="sub">Agrega las estaciones de <code>air_monitor/data/air.json</code> por comuna para el parámetro elegido. Las “horas sobre guía” se cuentan desde la serie horaria de 24 h incluida en la instantánea.</p>
+    <div class="controls">
+      <label>Parámetro<select id="param"></select></label>
+      <label>Región<select id="region"></select></label>
+      <label>Buscar comuna / estación<input id="search" type="search" placeholder="Ej. Santiago, Puente Alto…" /></label>
+      <button type="button" class="btn" id="csvBtn">Descargar CSV</button>
+      <button type="button" class="btn" id="geoBtn">Descargar GeoJSON</button>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="banner" id="status">Cargando air.json…</div>
+    <div class="grid two">
+      <div class="card">
+        <h3 id="chartTitle">Top comunas por promedio 24 h</h3>
+        <div class="chart-wrap"><canvas id="comunaChart"></canvas></div>
+        <div class="note" id="chartNote"></div>
+      </div>
+      <div class="card">
+        <h3>Ranking por comuna</h3>
+        <div class="table-wrap" style="max-height:340px;overflow-y:auto">
+          <table class="data" id="rankingTable">
+            <thead><tr><th>Comuna</th><th>Región</th><th>Est.</th><th>Prom. 24 h</th><th>Máx.</th><th>Horas &gt; guía</th><th>vs guía</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Estaciones incluidas</h2>
+    <div class="table-wrap">
+      <table class="data" id="stationTable">
+        <thead><tr><th>Estación</th><th>Comuna</th><th>Región</th><th>Prom. 24 h</th><th>Último</th><th>Mín–Máx 24 h</th><th>Horas &gt; guía</th><th>ICAP</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Documentación del prototipo</h2>
+    <div class="grid two">
+      <div class="card">
+        <h3>Qué implementa</h3>
+        <ul class="doc-list">
+          <li><b>Datos:</b> lee <code>air_monitor/data/air.json</code> y las guías OMS 2021 incluidas en el mismo JSON.</li>
+          <li><b>Ranking:</b> filtros por parámetro (PM2.5, PM10, NO₂, SO₂, CO, O₃), región y texto; tabla por comuna y detalle por estación.</li>
+          <li><b>Descarga:</b> CSV con estaciones filtradas y GeoJSON de puntos con concentraciones, guía y horas sobre umbral (se generan en el navegador, sin backend).</li>
+          <li><b>Gráfico:</b> barras con las principales comunas y línea de guía OMS 24 h.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Limitaciones y decisión</h3>
+        <ul class="doc-list">
+          <li>“Horas sobre guía” = horas de la serie horaria de 24 h sobre el límite OMS; <b>no</b> es un conteo de días porque la instantánea actual solo conserva ~24 h. Para “días sobre guía” habría que guardar un histórico diario en el pipeline.</li>
+          <li>El promedio por comuna es promedio simple de estaciones (no ponderado por población).</li>
+          <li>Para aprobar: definir si se suma una pestaña “Comparar comunas” al monitor de aire y si se agrega histórico diario para “días sobre guía”.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>
+  <a href="../">Todas las ideas</a> · <a href="../../">Inicio</a> · <a href="../../endpoints/">Endpoints</a> ·
+  Monitor Agua+Aire creado por Sergio Lucero (Quant.cl)
+</footer>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (v, d = 1) => (v == null || !Number.isFinite(Number(v))) ? "—" : Number(v).toFixed(d);
+  const PARAM_LABEL = { pm25: "PM2.5", pm10: "PM10", no2: "NO₂", so2: "SO₂", co: "CO", o3: "O₃" };
+  const PARAM_ORDER = ["pm25", "pm10", "no2", "so2", "co", "o3"];
+  let air = null, rows = [], chart = null, lastComunas = [];
+
+  function stationRows() {
+    const key = $("param").value;
+    const guideline = (air.guidelines || {})[key] || {};
+    const limit = guideline.limit;
+    const unit = guideline.unit || "";
+    const out = [];
+    (air.stations || []).forEach((st) => {
+      const p = (st.parameters || {})[key];
+      if (!p) return;
+      const series = p.series || [];
+      const vals = series.map((x) => Number(x[1])).filter((v) => Number.isFinite(v));
+      const mean = p.mean_24h != null ? Number(p.mean_24h) : (vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null);
+      const hoursOver = limit != null ? vals.filter((v) => v > limit).length : 0;
+      out.push({
+        id: st.id, name: st.name, comuna: st.comuna || "Sin comuna",
+        region: st.region || "Sin región", lat: st.lat, lon: st.lon,
+        status: st.status, icap: p.icap, icap_band: p.icap_band,
+        mean_24h: mean, latest_value: p.latest_value, latest_ts: p.latest_ts,
+        min_24h: p.min_24h, max_24h: p.max_24h, n_hours: p.n_hours || vals.length,
+        hours_over: hoursOver, limit, unit, guideline_label: guideline.label || "",
+        series
+      });
+    });
+    return out;
+  }
+
+  function filteredRows() {
+    const reg = $("region").value;
+    const q = ($("search").value || "").trim().toLowerCase();
+    return rows.filter((r) =>
+      (reg === "__all__" || r.region === reg) &&
+      (!q || (r.name + " " + r.comuna + " " + r.region).toLowerCase().includes(q))
+    );
+  }
+
+  function aggregate(list) {
+    const groups = new Map();
+    list.forEach((r) => {
+      const id = r.region + "||" + r.comuna;
+      if (!groups.has(id)) groups.set(id, {
+        comuna: r.comuna, region: r.region, stations: [], values: [], max: -Infinity, hours: 0
+      });
+      const g = groups.get(id);
+      g.stations.push(r);
+      if (r.mean_24h != null) g.values.push(r.mean_24h);
+      if (r.max_24h != null) g.max = Math.max(g.max, r.max_24h);
+      g.hours += r.hours_over;
+    });
+    return Array.from(groups.values()).map((g) => ({
+      comuna: g.comuna, region: g.region, n: g.stations.length,
+      mean: g.values.length ? g.values.reduce((a, b) => a + b, 0) / g.values.length : null,
+      max: Number.isFinite(g.max) ? g.max : null,
+      hours_over: g.hours,
+      stations: g.stations
+    })).filter((g) => g.mean != null).sort((a, b) => b.mean - a.mean);
+  }
+
+  function render() {
+    const key = $("param").value;
+    const guideline = (air.guidelines || {})[key] || {};
+    const limit = guideline.limit;
+    const unit = guideline.unit || "";
+    rows = stationRows();
+    const list = filteredRows();
+    const comunas = aggregate(list);
+    lastComunas = comunas;
+    const values = list.map((r) => r.mean_24h).filter((v) => v != null);
+    const overStations = limit != null ? list.filter((r) => r.mean_24h > limit).length : 0;
+    const hoursOver = list.reduce((a, r) => a + r.hours_over, 0);
+    $("kpis").innerHTML =
+      `<div class="kpi"><span class="k">Estaciones</span><b>${list.length}</b><small>${comunas.length} comunas</small></div>` +
+      `<div class="kpi"><span class="k">Promedio red</span><b>${values.length ? fmt(values.reduce((a, b) => a + b, 0) / values.length, 2) : "—"}</b><small>${esc(unit)}</small></div>` +
+      `<div class="kpi"><span class="k">Sobre guía</span><b style="color:var(--alert)">${overStations}</b><small>estaciones (${fmt(limit, 1)} ${esc(unit)})</small></div>` +
+      `<div class="kpi"><span class="k">Horas &gt; guía</span><b>${hoursOver}</b><small>suma estaciones · últimas 24 h</small></div>`;
+    $("status").className = "banner";
+    $("status").innerHTML = `Guía OMS: <b>${esc(guideline.label || "—")}</b> · Datos SINCA: <b>${esc(air.generated_utc || "—")}</b> · ` +
+      `La descarga usa las estaciones filtradas actualmente (${list.length}).`;
+
+    $("chartTitle").textContent = `Top ${Math.min(15, comunas.length)} comunas · ${PARAM_LABEL[key] || key} promedio 24 h (${unit})`;
+    if (chart) chart.destroy();
+    const top = comunas.slice(0, 15);
+    chart = new Chart($("comunaChart"), {
+      type: "bar",
+      data: {
+        labels: top.map((c) => c.comuna),
+        datasets: [{
+          label: `${PARAM_LABEL[key] || key} (${unit})`,
+          data: top.map((c) => Number(c.mean.toFixed(2))),
+          backgroundColor: top.map((c) => (limit != null && c.mean > limit) ? "rgba(220,38,38,.65)" : "rgba(2,132,199,.65)"),
+          borderRadius: 4
+        }]
+      },
+      options: {
+        indexAxis: "y", responsive: true, maintainAspectRatio: false, animation: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { afterLabel: (ctx) => {
+            const c = top[ctx.dataIndex];
+            return `${c.n} estación(es) · máx ${fmt(c.max, 1)} · horas > guía ${c.hours_over}`;
+          } } }
+        },
+        scales: { x: { beginAtZero: true, title: { display: true, text: unit, font: { size: 10 } }, ticks: { font: { size: 10 } } }, y: { ticks: { font: { size: 10 } } } }
+      }
+    });
+    $("chartNote").textContent = limit != null
+      ? `Rojo = promedio de comuna sobre la guía OMS (${limit} ${unit}). Promedio simple de estaciones, no ponderado por población.`
+      : "Sin guía OMS definida para este parámetro.";
+
+    $("rankingTable").querySelector("tbody").innerHTML = comunas.map((c) => {
+      const ratio = limit != null && c.mean != null ? c.mean / limit : null;
+      const cls = ratio == null ? "mute" : ratio >= 1 ? "alert" : ratio >= 0.7 ? "watch" : "ok";
+      return `<tr>
+        <td><b>${esc(c.comuna)}</b></td>
+        <td>${esc(c.region.replace(/^Región (de )?/, ""))}</td>
+        <td>${c.n}</td>
+        <td>${fmt(c.mean, 2)}</td>
+        <td>${fmt(c.max, 2)}</td>
+        <td>${c.hours_over}</td>
+        <td><span class="pill ${cls}">×${fmt(ratio, 2)}</span></td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="7" style="text-align:center;color:var(--muted)">Sin resultados.</td></tr>`;
+
+    $("stationTable").querySelector("tbody").innerHTML = list.sort((a, b) => (b.mean_24h || 0) - (a.mean_24h || 0)).map((r) => `
+      <tr>
+        <td>${esc(r.name)}</td>
+        <td>${esc(r.comuna)}</td>
+        <td>${esc(r.region.replace(/^Región (de )?/, ""))}</td>
+        <td><b>${fmt(r.mean_24h, 2)}</b> ${esc(r.unit)}</td>
+        <td>${fmt(r.latest_value, 2)}</td>
+        <td>${fmt(r.min_24h, 1)}–${fmt(r.max_24h, 1)}</td>
+        <td>${r.hours_over} / ${r.n_hours}</td>
+        <td>${fmt(r.icap, 0)} ${r.icap_band ? `<small>${esc(r.icap_band)}</small>` : ""}</td>
+      </tr>`).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--muted)">Sin estaciones.</td></tr>`;
+  }
+
+  function download(name, text, type) {
+    const blob = new Blob([text], { type });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  $("csvBtn").addEventListener("click", () => {
+    const key = $("param").value;
+    const list = filteredRows().sort((a, b) => (b.mean_24h || 0) - (a.mean_24h || 0));
+    const cols = ["id", "name", "comuna", "region", "lat", "lon", "parameter", "unit", "mean_24h", "latest_value", "min_24h", "max_24h", "n_hours", "hours_over_limit", "limit", "icap", "icap_band", "latest_ts"];
+    const lines = [cols.join(",")];
+    list.forEach((r) => {
+      const obj = { ...r, parameter: key, hours_over_limit: r.hours_over };
+      lines.push(cols.map((c) => {
+        const v = obj[c];
+        if (v == null) return "";
+        const s = String(v);
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      }).join(","));
+    });
+    download(`aire_${key}_por_estacion.csv`, lines.join("\n"), "text/csv;charset=utf-8");
+  });
+
+  $("geoBtn").addEventListener("click", () => {
+    const key = $("param").value;
+    const list = filteredRows().filter((r) => r.lat != null && r.lon != null);
+    const fc = {
+      type: "FeatureCollection",
+      generated_utc: air.generated_utc,
+      source: "SINCA / OpenWAQ Chile (prototipo idea3)",
+      features: list.map((r) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [r.lon, r.lat] },
+        properties: {
+          id: r.id, name: r.name, comuna: r.comuna, region: r.region,
+          parameter: key, unit: r.unit, mean_24h: r.mean_24h,
+          latest_value: r.latest_value, max_24h: r.max_24h,
+          hours_over_limit: r.hours_over, limit: r.limit,
+          icap: r.icap, icap_band: r.icap_band, latest_ts: r.latest_ts
+        }
+      }))
+    };
+    download(`aire_${key}_estaciones.geojson`, JSON.stringify(fc, null, 2), "application/geo+json");
+  });
+
+  ["param", "region", "search"].forEach((id) =>
+    $(id).addEventListener(id === "search" ? "input" : "change", render));
+
+  fetch("../../air_monitor/data/air.json", { cache: "no-store" })
+    .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then((doc) => {
+      air = doc;
+      const params = PARAM_ORDER.filter((k) => Object.values(air.stations || {}).some((s) => s.parameters && s.parameters[k]));
+      $("param").innerHTML = params.map((k) =>
+        `<option value="${k}">${PARAM_LABEL[k] || k}</option>`).join("");
+      $("param").value = params.includes("pm25") ? "pm25" : params[0];
+      const regions = Array.from(new Set((air.stations || []).map((s) => s.region).filter(Boolean))).sort();
+      $("region").innerHTML = `<option value="__all__">Todas las regiones (${regions.length})</option>` +
+        regions.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join("");
+      render();
+    })
+    .catch((err) => {
+      $("status").className = "banner alert";
+      $("status").textContent = "No se pudo cargar air.json: " + err.message +
+        ". Sirve el repositorio con python -m http.server 8000.";
+    });
+})();
+</script>
+</body>
+</html>

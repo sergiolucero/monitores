@@ -1,0 +1,50 @@
+# Prototipos en revisión (`/test/`)
+
+Implementaciones de las cinco ideas de `IDEAS.md` para revisión y aprobación.
+Cada una es un endpoint estático documentado en `/test/ideaX/`; ninguna se ha
+integrado aún a la navegación principal de producción.
+
+| Idea | Endpoint | Documentación en página | Datos / script |
+|---|---|---|---|
+| 1 · Alertas proactivas | `/test/idea1/` | Vista previa del digest + canales; limitaciones | Lee `water_monitor/data/alerts.json` y `air_monitor/data/air.json`; script `test/idea1/notify_alerts.py` (Telegram/webhook/stdout, estado local) |
+| 2 · Pronóstico de crecidas y dilución | `/test/idea2/` | Modelo ilustrativo, fuentes y decisión | Lee `water_monitor/data/hydrology.json`; consulta Open-Meteo en vivo (sin clave) |
+| 3 · Comparativa de aire por comuna | `/test/idea3/` | Ranking, descarga CSV/GeoJSON, limitación “días vs horas” | Lee `air_monitor/data/air.json` (SINCA); descargas en el navegador |
+| 4 · Reproducción episodio Los Bronces | `/test/idea4/` | Línea de tiempo 25 nov–20 dic 2026, hitos SMA, limitaciones | `test/idea4/data/event.json`, generado con `python test/idea4/build_event_data.py` desde `santiago.duckdb` |
+| 5 · Embalses, sequía y reservas | `/test/idea5/` | Instantánea + decretos, brecha de serie histórica | `test/idea5/data/reservoirs.json`, generado con `python test/idea5/fetch_reservoir_data.py` (ArcGIS DGA/MOP) |
+
+## Pruebas locales
+
+```bash
+# Desde la raíz del repositorio
+python test/idea1/notify_alerts.py --dry-run
+python test/idea4/build_event_data.py
+python test/idea5/fetch_reservoir_data.py
+python -m http.server 8000
+# abrir http://localhost:8000/test/
+```
+
+## Estado y aprobación
+
+- Estado actual: **pendiente de aprobación** para las cinco ideas.
+- La tabla de revisión está en `/test/` (`test/index.html`).
+- Aprobar o pedir cambios por issue/PR del repositorio; al aprobar se integra la
+  idea a la navegación y a los flujos de producción y se retira de `/test/`.
+
+## Notas de implementación
+
+- **Idea 1:** el envío real requiere secretos (`TELEGRAM_BOT_TOKEN` y
+  `TELEGRAM_CHAT_ID`, o `WEBHOOK_URL`) y ejecutar el script como paso final de
+  GitHub Actions; la página solo previsualiza el mensaje con las alertas activas.
+  El estado se guarda en `test/idea1/state/last_alerts.json` (no versionado).
+- **Idea 2:** el modelo `Q = Q_base × min(4, 1 + 0,04 × lluvia_24h_mm)` es una
+  aproximación de sensibilidad para revisión, no un modelo hidrológico calibrado.
+- **Idea 3:** la instantánea SINCA conserva ~24 h de serie horaria; por eso se
+  muestran “horas sobre guía” y no “días sobre guía”. Para días se necesitaría
+  un histórico diario en el pipeline.
+- **Idea 4:** solo 5 de 17 estaciones SMA tienen lat/lon en la fuente original;
+  las demás aparecen en gráfico y tabla. Los hitos de informe se derivan del
+  campo `informe` de `wq_sma_2026`.
+- **Idea 5:** `ESTACION_EMBALSE` entrega una sola lectura por embalse (fecha
+  2019-11-12) y porcentaje nulo; no hay serie histórica de nivel/volumen en los
+  servicios ArcGIS abiertos consultados. Los decretos históricos cubren
+  2008–2019 (411 registros) y los vigentes a marzo 2026 se muestran aparte.

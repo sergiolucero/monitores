@@ -263,6 +263,22 @@
   }
   .alert-box .a.watch { background: #fffbeb; border-color: #fde68a; color: #78350f; }
   .alert-box .a.stale { opacity: .65; }
+  .hist-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-bottom: 10px; }
+  .hist-controls label { display: flex; flex-direction: column; gap: 3px; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 700; min-width: 170px; flex: 1 1 200px; }
+  .hist-controls select { padding: 6px 8px; font-size: 12.5px; border: 1px solid var(--line); border-radius: 7px; font-family: inherit; background: #fff; color: var(--ink); }
+  .range-btns { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; width: fit-content; }
+  .range-btns button { padding: 6px 13px; border: 0; border-right: 1px solid var(--line); background: #fff; font-family: inherit; font-size: 12px; font-weight: 700; color: #475569; cursor: pointer; }
+  .range-btns button:last-child { border-right: 0; }
+  .range-btns button.active { background: var(--brand); color: #fff; }
+  .hist-csv { padding: 7px 12px; border: 1px solid #bfdbfe; background: #eff6ff; color: #0b4a8f; border-radius: 8px; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .hist-csv:hover { background: #dbeafe; }
+  .hist-stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+  .hist-stat { flex: 1 1 120px; border: 1px solid var(--line); border-radius: 9px; background: #fbfdff; padding: 8px 10px; display: flex; flex-direction: column; gap: 1px; }
+  .hist-stat .k { font-size: 9.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 800; }
+  .hist-stat b { font-size: 15px; }
+  .hist-stat small { font-size: 10px; color: var(--muted); }
+  .hist-chart-wrap { position: relative; height: 340px; }
+  @media (max-width: 600px) { .hist-chart-wrap { height: 280px; } .hist-controls label { min-width: 0; flex: 1 1 100%; } }
   .hydro { padding: 0 20px 18px; }
   .hydro-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; margin: 2px 0 10px; }
   .hydro-head h2 { margin: 0; font-size: 16px; }
@@ -492,6 +508,35 @@
   </aside>
 </main>
 
+<section class="hydro" id="historySection" aria-label="Evolución histórica de calidad de agua">
+  <div class="hydro-head">
+    <div>
+      <h2>Evolución histórica de calidad de agua · 1M / 3M / 1A</h2>
+      <p>Series de laboratorio y sensores de la cuenca Maipo–Mapocho: cobre, manganeso, hierro, arsénico, zinc, sulfato, pH y otros.
+        Integra el registro DGA 2020–2025 y la fiscalización SMA 2026 (Zenodo CC-BY-4.0) en ventanas de 1 mes, 3 meses y 1 año.</p>
+    </div>
+    <span class="pill nodata" id="histStamp" style="margin-left:auto">cargando…</span>
+  </div>
+  <div id="histOther" class="hydro-card" style="display:none;font-size:12.5px;color:#334155"></div>
+  <div id="histBody" class="hydro-card">
+    <div class="hist-controls">
+      <label>Parámetro<select id="histParam" aria-label="Parámetro histórico"></select></label>
+      <label>Estación<select id="histStation" aria-label="Estación histórica"></select></label>
+      <label>Rango temporal
+        <div class="range-btns" role="group" aria-label="Rango temporal">
+          <button type="button" data-range="1M">1M</button>
+          <button type="button" data-range="3M" class="active">3M</button>
+          <button type="button" data-range="1A">1A</button>
+        </div>
+      </label>
+      <button type="button" id="histCsv" class="hist-csv">Descargar CSV</button>
+    </div>
+    <div class="hist-stats" id="histStats"></div>
+    <div class="hist-chart-wrap"><canvas id="historyChart"></canvas></div>
+    <div class="hydro-note" id="histNote"></div>
+  </div>
+</section>
+
 <section class="hydro" id="hydroSection" aria-label="Hidrología de cuencas y escenarios de derrame">
   <div class="hydro-head">
     <div>
@@ -553,6 +598,7 @@
   Los sensores de pH/CE/turbidez de 30 min provienen del registro curado y se refrescan en la corrida mensual de línea base.
   Módulo de hidrología: caudales y lluvia diarios DGA 2020–2026 del registro curado; los tiempos de viaje y concentraciones de derrame son estimaciones ilustrativas, no un modelo oficial de transporte.
   Capas geográficas del mapa: polígonos de cuencas, subcuencas y subsubcuencas DGA/MOP («Cuencas de Chile») y ríos principales © colaboradores de OpenStreetMap (ODbL).
+  Evolución histórica: laboratorio SMA 2026 y red DGA 2020–2025 más sensores diarios DGA 2020–2026 del registro curado Mapocho (Zenodo, CC-BY-4.0); las series de laboratorio y sensor se muestran por separado en la nota de fuente y los valores censurados corresponden al límite de reporte.
   Los valores de laboratorio censurados (<code>bajo_ld</code>) son límites de reporte, no mediciones.
   Las vistas de otras ciudades muestran por ahora el catálogo de estaciones de calidad de agua DGA más la telemetría hidrométrica en vivo.
 </p>

@@ -44,6 +44,10 @@ jobs:
         working-directory: water_monitor
         run: python scripts/build_static_data.py
 
+      - name: Actualizar evolución histórica de calidad de agua
+        working-directory: water_monitor
+        run: python scripts/build_water_history.py --no-download
+
       - name: Ejecutar motor de umbrales y anomalías
         working-directory: water_monitor
         run: python scripts/check_alerts.py
@@ -55,7 +59,8 @@ jobs:
           git add water_monitor/data/latest/ water_monitor/data/live/ \
                   water_monitor/data/stations/ water_monitor/data/stations_geo.json \
                   water_monitor/data/alerts.json \
-                  water_monitor/data/history/recent_exceedances.json
+                  water_monitor/data/history/recent_exceedances.json \
+                  water_monitor/data/history/water_quality_history.json
           git diff --staged --quiet || \
             git commit -m "chore(agua): actualización horaria de datos en vivo"
           git push
@@ -100,6 +105,10 @@ jobs:
       - name: Reconstruir línea base, estaciones y JSON latest
         working-directory: water_monitor
         run: python scripts/build_static_data.py
+
+      - name: Integrar evolución histórica de calidad de agua
+        working-directory: water_monitor
+        run: python scripts/build_water_history.py
 
       - name: Reejecutar motor de umbrales y anomalías
         working-directory: water_monitor

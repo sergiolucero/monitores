@@ -252,6 +252,7 @@
       <a href="../water_monitor/">Monitor de agua</a>
       <a href="../air_monitor/">Monitor de aire</a>
       <a href="../endpoints/">Endpoints</a>
+      <a href="../test/">Ideas en revisión</a>
       <a href="./" aria-current="page">Flujo de datos</a>
     </div>
   </div>
@@ -424,12 +425,12 @@
           <div class="step">
             <div class="step-k">3 · build + umbrales</div>
             <div class="step-t"><code>build_static_data.py</code> → <code>check_alerts.py</code></div>
-            <p>Con DuckDB reconstruye laboratorio validado, sensores de 30 min, estándares, hidrología de cuencas y luego alertas e histórico.</p>
+            <p>Con DuckDB reconstruye laboratorio validado, sensores de 30 min, estándares, hidrología de cuencas y luego alertas e histórico. <code>build_water_history.py</code> integra las series 2020–2026 para las vistas 1M/3M/1A.</p>
             <div class="outs">
               <span class="out-pill">latest/*.json</span>
               <span class="out-pill">hydrology.json</span>
               <span class="out-pill">standards.json</span>
-              <span class="out-pill">history/</span>
+              <span class="out-pill">history/water_quality_history.json</span>
             </div>
           </div>
           <div class="arrow" aria-hidden="true">→</div>
@@ -484,8 +485,8 @@
           </tr>
           <tr>
             <td class="path"><code>water_monitor/data/alerts.json</code> · <code>history/</code></td>
-            <td>Alertas globales, KPIs por ciudad, línea base histórica y superaciones recientes.</td>
-            <td><code>check_alerts.py</code>, <code>build_static_data.py</code></td>
+            <td>Alertas globales, KPIs por ciudad, línea base histórica, superaciones recientes y evolución histórica 2020–2026 (<code>water_quality_history.json</code>).</td>
+            <td><code>check_alerts.py</code>, <code>build_static_data.py</code>, <code>build_water_history.py</code></td>
             <td><span class="pill hourly">Horaria + mensual</span></td>
             <td><span class="pill yes">Sí</span></td>
           </tr>
@@ -525,6 +526,13 @@
             <td><span class="pill no">No · .gitignore</span></td>
           </tr>
           <tr>
+            <td class="path"><code>test/idea4/data/event.json</code> · <code>test/idea5/data/reservoirs.json</code></td>
+            <td>Datos de prototipos en revisión: episodio Los Bronces y embalses/decretos DGA.</td>
+            <td><code>test/idea4/build_event_data.py</code>, <code>test/idea5/fetch_reservoir_data.py</code></td>
+            <td><span class="pill monthly">Manual / prototipo</span></td>
+            <td><span class="pill yes">Sí</span></td>
+          </tr>
+          <tr>
             <td class="path"><code>water_monitor/data/out/</code></td>
             <td>Instantáneas CSV/JSON del cuaderno (snapshot, aire RM, superaciones).</td>
             <td>Cuaderno</td>
@@ -551,6 +559,7 @@
           <li><b>Línea base:</b> cron <code>30 4 1 * *</code> (día 1 a las 04:30 UTC) o dispatch con <code>baseline=true</code>.</li>
           <li>El bot configura git y solo hace commit si <code>git diff --staged</code> detecta cambios; luego <code>git push</code> a <code>main</code>.</li>
           <li>Concurrencia: agua no cancela ejecuciones en curso; aire agrupa y cancela la anterior.</li>
+          <li>El job mensual alimenta DuckDB y reconstruye la evolución histórica 1M/3M/1A (<code>build_water_history.py</code>).</li>
           <li>Secretos: <code>OPENAQ_API_KEY</code> (opcional) para OpenAQ y el cuaderno.</li>
         </ul>
       </div>

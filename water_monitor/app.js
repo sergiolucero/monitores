@@ -40,6 +40,12 @@
     recentExceedances: null,
     hydrology: null,
     hydroReady: false,
+    waterHistory: null,
+    historyReady: false,
+    historyChart: null,
+    historyRange: "3M",
+    historyStation: "__all__",
+    historyData: null,
     map: null,
     layer: null,
     geoCache: {},
@@ -102,14 +108,15 @@
 
   async function init() {
     try {
-      const [registry, geo, baseline, standards, alertsGlobal, recent, hydrology] = await Promise.all([
+      const [registry, geo, baseline, standards, alertsGlobal, recent, hydrology, waterHistory] = await Promise.all([
         loadJSON("data/cities.json"),
         loadJSON("data/stations_geo.json"),
         loadJSON("data/history/baseline_stats.json").catch(() => ({ parameters: {}, by_station: {} })),
         loadJSON("data/standards.json").catch(() => ({ limits: [] })),
         loadJSON("data/alerts.json").catch(() => ({ cities: {} })),
         loadJSON("data/history/recent_exceedances.json").catch(() => ({ items: [] })),
-        loadJSON("data/hydrology.json").catch(() => null)
+        loadJSON("data/hydrology.json").catch(() => null),
+        loadJSON("data/history/water_quality_history.json").catch(() => null)
       ]);
       state.registry = registry;
       state.geo = geo;
@@ -118,6 +125,7 @@
       state.alertsGlobal = alertsGlobal;
       state.recentExceedances = recent;
       state.hydrology = hydrology;
+      state.waterHistory = waterHistory;
 
       registry.cities.forEach((c) => { state.cities[c.id] = c; });
       const sel = $("citySelect");
@@ -270,6 +278,7 @@
     drawStations(city, doc);
     renderTab();
     renderEventLog();
+    renderWaterHistory(city);
     renderHydrology(city);
     renderGeo(cityId);
     $("stationSearch").value = "";
@@ -736,6 +745,298 @@
     });
   }
 
+
+  // ---------------------------------------------------------------------------
+  // Evolución histórica de calidad de agua (1M / 3M / 1A)
+  // ---------------------------------------------------------------------------
+  const HIST_RANGE_DAYS = { "1M": 30, "3M": 90, "1A": 365 };
+  const HIST_PRIORITY = [
+    "cobre total", "manganeso total", "manganeso disuelto", "cobre disuelto",
+    "arsenico total", "arsenico disuelto", "hierro total", "zinc total",
+    "plomo total", "cadmio total", "aluminio total", "ph", "sulfato",
+    "conductividad especifica", "oxigeno disuelto", "turbiedad"
+  ];
+
+  function renderWaterHistory(city) {
+    const wrap = $("historySection");
+    if (!wrap) return;
+    const h = state.waterHistory;
+    if (!h || !h.series || !h.series.length) { wrap.style.display = "none"; return; }
+    wrap.style.display = "";
+    const isSantiago = city.id === "santiago";
+    $("histBody").style.display = isSantiago ? "" : "none";
+    $("histOther").style.display = isSantiago ? "none" : "block";
+    if (!isSantiago) {
+      $("histOther").innerHTML =
+        `La evolución histórica de calidad de agua está disponible para la cuenca ` +
+        `<b>Maipo–Mapocho (Santiago)</b>. Ciudad seleccionada: <b>${esc(city.name)}</b>.`;
+      $("histStamp").textContent = "Solo Santiago";
+      $("histStamp").className = "pill nodata";
+      return;
+    }
+    $("histOther").style.display = "none";
+    if (!state.historyReady) { initHistoryUI(h); state.historyReady = true; }
+    const cov = h.coverage || {};
+    $("histStamp").textContent =
+      `Datos hasta ${cov.end || "—"} · ${(h.parameters || []).length} parámetros · ${(h.stations || []).length} estaciones`;
+    $("histStamp").className = "pill ok";
+    updateWaterHistory();
+  }
+
+  function initHistoryUI(h) {
+    const params = (h.parameters || []).filter((p) => (p.n_points || 0) >= 5);
+    const priority = HIST_PRIORITY.map((k) => params.find((p) => p.key === k)).filter(Boolean);
+    const priorityKeys = new Set(priority.map((p) => p.key));
+    const others = params.filter((p) => !priorityKeys.has(p.key))
+      .sort((a, b) => (a.label || a.key).localeCompare(b.label || b.key, "es"));
+    const optHtml = (p) => `<option value="${esc(p.key)}">${esc(p.label || p.key)} (${p.n_points})</option>`;
+    $("histParam").innerHTML =
+      `<optgroup label="Metales y parámetros clave">${priority.map(optHtml).join("")}</optgroup>` +
+      (others.length ? `<optgroup label="Otros parámetros">${others.map(optHtml).join("")}</optgroup>` : "");
+    const preferred = ["cobre total", "manganeso total", "ph"].find((k) => params.some((p) => p.key === k));
+    if (preferred) $("histParam").value = preferred;
+    $("histParam").addEventListener("change", () => {
+      state.historyStation = "__all__";
+      fillHistoryStations();
+      updateWaterHistory();
+    });
+    $("histStation").addEventListener("change", () => {
+      state.historyStation = $("histStation").value;
+      updateWaterHistory();
+    });
+    document.querySelectorAll("#historySection .range-btns button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.historyRange = btn.dataset.range;
+        document.querySelectorAll("#historySection .range-btns button").forEach((b) =>
+          b.classList.toggle("active", b === btn));
+        updateWaterHistory();
+      });
+    });
+    $("histCsv").addEventListener("click", downloadHistoryCsv);
+    fillHistoryStations();
+  }
+
+  function historySeriesFor(paramKey, stationId) {
+    const h = state.waterHistory;
+    if (!h) return [];
+    return (h.series || []).filter((s) =>
+      s.param_key === paramKey && (stationId === "__all__" || s.station_id === stationId));
+  }
+
+  function fillHistoryStations() {
+    const h = state.waterHistory;
+    const paramKey = $("histParam").value;
+    const sel = $("histStation");
+    const stationMap = new Map((h.stations || []).map((s) => [s.id, s]));
+    const counts = new Map();
+    historySeriesFor(paramKey, "__all__").forEach((s) => {
+      counts.set(s.station_id, (counts.get(s.station_id) || 0) + s.points.length);
+    });
+    const ids = Array.from(counts.keys()).sort((a, b) => counts.get(b) - counts.get(a));
+    let html = `<option value="__all__">Cuenca Maipo–Mapocho · mediana de estaciones</option>`;
+    ids.forEach((sid) => {
+      const st = stationMap.get(sid) || { id: sid, name: sid };
+      const n = counts.get(sid);
+      html += `<option value="${esc(sid)}">${esc(st.name)}${st.source ? " · " + esc(st.source) : ""} (${n})</option>`;
+    });
+    sel.innerHTML = html;
+    if (state.historyStation !== "__all__" && !ids.includes(state.historyStation)) {
+      state.historyStation = "__all__";
+    }
+    sel.value = state.historyStation || "__all__";
+  }
+
+  function historyMedian(arr) {
+    if (!arr.length) return null;
+    const s = arr.slice().sort((a, b) => a - b);
+    const mid = Math.floor(s.length / 2);
+    return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  }
+
+  function historyCutoff(refDateStr, rangeKey) {
+    const ref = new Date(refDateStr + "T00:00:00Z");
+    const days = HIST_RANGE_DAYS[rangeKey] || 90;
+    return new Date(ref.getTime() - days * 86400000);
+  }
+
+  function historyBuildData() {
+    const h = state.waterHistory;
+    const paramKey = $("histParam").value;
+    const stationId = $("histStation").value || "__all__";
+    const rangeKey = state.historyRange || "3M";
+    const param = (h.parameters || []).find((p) => p.key === paramKey);
+    const ref = (h.coverage && h.coverage.end) || "2026-12-22";
+    const cutoff = historyCutoff(ref, rangeKey);
+    const cutoffStr = cutoff.toISOString().slice(0, 10);
+    const series = historySeriesFor(paramKey, stationId);
+    const stationMap = new Map((h.stations || []).map((s) => [s.id, s]));
+    const sources = new Set();
+    let censored = 0;
+    const rows = [];
+    series.forEach((s) => {
+      sources.add(s.source_label || s.source);
+      s.points.forEach((pt) => {
+        const ts = String(pt[0]);
+        const d = ts.slice(0, 10);
+        if (d < cutoffStr) return;
+        const val = Number(pt[1]);
+        if (!Number.isFinite(val)) return;
+        if (pt[2]) censored += 1;
+        rows.push({ ts, date: d, val, sid: s.station_id, source: s.source, censored: !!pt[2] });
+      });
+    });
+    rows.sort((a, b) => a.ts.localeCompare(b.ts));
+    let points = [];
+    let mode = "station";
+    if (stationId === "__all__") {
+      mode = "all";
+      const byDate = new Map();
+      rows.forEach((r) => {
+        if (!byDate.has(r.date)) byDate.set(r.date, []);
+        byDate.get(r.date).push(r.val);
+      });
+      points = Array.from(byDate.entries()).sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([d, vals]) => ({ label: d, value: historyMedian(vals), n: vals.length }));
+    } else {
+      points = rows.map((r) => ({
+        label: r.ts.slice(0, 10), ts: r.ts, value: r.val, n: 1, censored: r.censored
+      }));
+    }
+    const limits = [];
+    const plimits = (param && param.limits) || [];
+    const nch = plimits.find((l) => /NCh/i.test(l.norm || "") && l.max != null);
+    if (nch) limits.push({ value: nch.max, color: "#dc2626", label: `${nch.norm} máx` });
+    if (stationId !== "__all__") {
+      const st = stationMap.get(stationId);
+      const area = st && st.area_ds53;
+      const ds = plimits.find((l) => /DS 53/i.test(l.norm || "") && l.max != null && (!area || l.area === area));
+      if (ds && ds.max != null && ds.max !== (nch && nch.max)) {
+        limits.push({ value: ds.max, color: "#b45309", label: `${ds.norm} ${ds.area || ""} máx`.trim() });
+      }
+    }
+    return {
+      param, paramKey, stationId, rangeKey, cutoff: cutoffStr, ref,
+      points, rows, sources: Array.from(sources), censored, limits, mode
+    };
+  }
+
+  function updateWaterHistory() {
+    const h = state.waterHistory;
+    if (!h || !$("historyChart")) return;
+    const d = historyBuildData();
+    state.historyData = d;
+    const label = (d.param && d.param.label) || d.paramKey || "";
+    const unit = (d.param && d.param.unit) || "";
+    const vals = d.points.map((p) => p.value).filter((v) => Number.isFinite(v));
+    const min = vals.length ? Math.min(...vals) : null;
+    const max = vals.length ? Math.max(...vals) : null;
+    const med = vals.length ? historyMedian(vals) : null;
+    const nStations = d.mode === "all" ? new Set(d.rows.map((r) => r.sid)).size : (d.points.length ? 1 : 0);
+    const nOver = d.limits.length ? vals.filter((v) => v > d.limits[0].value).length : 0;
+    $("histStats").innerHTML =
+      `<div class="hist-stat"><span class="k">Puntos</span><b>${d.points.length}</b><small>${d.mode === "all" ? nStations + " estaciones" : "serie estación"}</small></div>` +
+      `<div class="hist-stat"><span class="k">Mínimo</span><b>${min == null ? "—" : fmtNum(min, 4)}</b><small>${esc(unit)}</small></div>` +
+      `<div class="hist-stat"><span class="k">Mediana</span><b>${med == null ? "—" : fmtNum(med, 4)}</b><small>${esc(unit)}</small></div>` +
+      `<div class="hist-stat"><span class="k">Máximo</span><b>${max == null ? "—" : fmtNum(max, 4)}</b><small>${esc(unit)}</small></div>` +
+      `<div class="hist-stat"><span class="k">Sobre límite</span><b>${nOver}</b><small>${d.limits.length ? esc(d.limits[0].label) : "sin límite"}</small></div>`;
+
+    const noteBits = [
+      `Rango ${d.rangeKey}: ${d.cutoff} → ${d.ref} (fecha de referencia = última fecha del registro)`,
+      `Fuente(s): ${d.sources.length ? d.sources.map(esc).join(" · ") : "sin datos en el rango"}`,
+    ];
+    if (d.mode === "all") noteBits.push("Vista de cuenca: mediana de las estaciones con muestreo en cada fecha");
+    if (d.censored) noteBits.push(`${d.censored} punto(s) censurado(s) = límite de reporte`);
+    if (d.limits.length) noteBits.push("Límites: " + d.limits.map((l) => `${l.label} ${fmtNum(l.value, 3)} ${unit}`).join(" · "));
+    $("histNote").textContent = noteBits.join(" · ");
+
+    if (state.historyChart) { state.historyChart.destroy(); state.historyChart = null; }
+    const canvas = $("historyChart");
+    if (!canvas) return;
+    const limitPlugin = {
+      id: "historyLimitLines",
+      afterDatasetsDraw(chart, args, opts) {
+        const lines = chart.options.plugins.historyLimitLines || [];
+        if (!lines.length) return;
+        const { ctx, chartArea, scales } = chart;
+        const y = scales.y;
+        ctx.save();
+        lines.forEach((ln) => {
+          const yp = y.getPixelForValue(ln.value);
+          if (yp < chartArea.top || yp > chartArea.bottom) return;
+          ctx.strokeStyle = ln.color; ctx.lineWidth = 1.2; ctx.setLineDash([7, 4]);
+          ctx.beginPath(); ctx.moveTo(chartArea.left, yp); ctx.lineTo(chartArea.right, yp); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = ln.color; ctx.font = "10px sans-serif";
+          ctx.fillText(ln.label, chartArea.left + 4, yp - 3);
+        });
+        ctx.restore();
+      }
+    };
+    const tooMany = d.points.length > 120;
+    state.historyChart = new Chart(canvas, {
+      type: "line",
+      data: {
+        labels: d.points.map((p) => p.label),
+        datasets: [{
+          label: `${label} (${unit || "valor"})`,
+          data: d.points.map((p) => p.value),
+          borderColor: "#0b6bcb",
+          backgroundColor: "rgba(11,107,203,0.10)",
+          borderWidth: 2,
+          pointRadius: tooMany ? 0 : 2.5,
+          pointHoverRadius: 4,
+          tension: 0.2,
+          spanGaps: true,
+          fill: true
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { display: false },
+          historyLimitLines: d.limits,
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `${label}: ${fmtNum(ctx.parsed.y, 4)} ${unit || ""}`,
+              afterLabel: (ctx) => {
+                const p = d.points[ctx.dataIndex];
+                return p && p.n > 1 ? `Estaciones en la mediana: ${p.n}` : "";
+              }
+            }
+          }
+        },
+        scales: {
+          x: { ticks: { maxTicksLimit: 10, font: { size: 10 } }, grid: { display: false } },
+          y: { title: { display: !!unit, text: unit, font: { size: 11 } }, ticks: { font: { size: 10 } } }
+        }
+      },
+      plugins: [limitPlugin]
+    });
+  }
+
+  function downloadHistoryCsv() {
+    const d = state.historyData;
+    if (!d || !d.points.length) return;
+    const label = (d.param && d.param.label) || d.paramKey;
+    const unit = (d.param && d.param.unit) || "";
+    const lines = ["parametro,estacion,fecha,valor,unidad,n_estaciones_en_mediana"];
+    d.points.forEach((p) => {
+      const station = d.stationId === "__all__" ? "mediana_cuenca" : d.stationId;
+      lines.push([
+        `"${String(label).replace(/"/g, '""')}"`,
+        `"${String(station).replace(/"/g, '""')}"`,
+        p.ts || p.label, p.value,
+        `"${String(unit).replace(/"/g, '""')}"`, p.n || 1
+      ].join(","));
+    });
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `historico_${d.paramKey.replace(/\s+/g, "_")}_${d.rangeKey}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
 
   // ---------------------------------------------------------------------------
   // Hidrología de cuencas y escenarios de derrame (cuenca Maipo-Mapocho)

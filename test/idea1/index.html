@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Idea 1 · Alertas proactivas · OpenWAQ Chile</title>
+<link rel="stylesheet" href="../test.css" />
+</head>
+<body>
+<div class="credit-bar" role="banner">Monitor Agua+Aire creado por <a href="https://quant.cl" target="_blank" rel="noopener">Sergio Lucero (Quant.cl)</a></div>
+<header class="test">
+  <div class="wrap">
+    <div class="eyebrow">Prototipo en revisión · test/idea1/</div>
+    <h1>Idea 1 · Alertas proactivas</h1>
+    <p>Vista previa del digest de alertas nuevas de agua y aire, con canales Telegram / correo / webhook y el script <code>notify_alerts.py</code> listo para conectarse a GitHub Actions.</p>
+    <div class="nav-links">
+      <a href="../../">← Inicio</a>
+      <a href="../">Todas las ideas</a>
+      <a href="../../water_monitor/">Monitor de agua</a>
+      <a href="../../air_monitor/">Monitor de aire</a>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="panel">
+    <span class="pill review">Pendiente de aprobación</span>
+    <span class="pill info">Agua + Aire</span>
+    <span class="pill mute">JSON estático · sin backend</span>
+    <h2 style="margin-top:10px">Vista previa del digest</h2>
+    <p class="sub">Se calcula en tu navegador con las alertas activas de <code>water_monitor/data/alerts.json</code> y <code>air_monitor/data/air.json</code>. El script real compara contra un estado guardado para avisar solo lo nuevo.</p>
+    <div class="controls">
+      <label>Canal
+        <select id="channel">
+          <option value="telegram">Telegram</option>
+          <option value="email">Correo (resumen HTML/texto)</option>
+          <option value="webhook">Webhook JSON</option>
+        </select>
+      </label>
+      <label>Severidad mínima
+        <select id="severity">
+          <option value="alert">Solo alertas</option>
+          <option value="watch" selected>Alertas + vigilancia</option>
+        </select>
+      </label>
+      <label>Ciudad / dominio
+        <select id="domain">
+          <option value="all">Agua y aire</option>
+          <option value="agua">Solo agua</option>
+          <option value="aire">Solo aire</option>
+        </select>
+      </label>
+      <button type="button" class="btn primary" id="copyBtn">Copiar mensaje</button>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <pre class="code" id="preview">Cargando alertas…</pre>
+  </div>
+
+  <div class="panel">
+    <h2>Alertas activas consideradas</h2>
+    <div class="table-wrap">
+      <table class="data" id="alertsTable">
+        <thead><tr><th>Dominio</th><th>Severidad</th><th>Estación</th><th>Parámetro</th><th>Valor</th><th>Norma</th><th>Fecha</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Documentación del prototipo</h2>
+    <div class="grid two">
+      <div class="card">
+        <h3>Qué implementa</h3>
+        <ul class="doc-list">
+          <li><b>Script real:</b> <code>test/idea1/notify_alerts.py</code> lee los JSON publicados, detecta alertas nuevas contra <code>test/idea1/state/last_alerts.json</code> y envía por <code>stdout</code>, Telegram o webhook.</li>
+          <li><b>Canales:</b> Telegram Bot API (<code>TELEGRAM_BOT_TOKEN</code>, <code>TELEGRAM_CHAT_ID</code>) o webhook genérico (<code>WEBHOOK_URL</code>); correo se puede agregar con SMTP en el mismo paso.</li>
+          <li><b>Prueba local:</b> <code>python test/idea1/notify_alerts.py --dry-run</code>.</li>
+          <li><b>Integración propuesta:</b> paso final en <code>update-water.yml</code> / <code>update-air.yml</code> después del commit, con secretos del repositorio.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Limitaciones y decisión</h3>
+        <ul class="doc-list">
+          <li>El digest de esta página muestra <b>todas</b> las alertas activas; el estado “nuevo vs anterior” solo existe al ejecutar el script en Actions (o localmente con su archivo de estado).</li>
+          <li>No se envían correos ni mensajes desde el navegador.</li>
+          <li>Para aprobar: confirmar canal(es), severidad mínima y frecuencia (cada hora vs resumen diario).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>
+  <a href="../">Todas las ideas</a> · <a href="../../">Inicio</a> · <a href="../../endpoints/">Endpoints</a> ·
+  Monitor Agua+Aire creado por Sergio Lucero (Quant.cl)
+</footer>
+<script>
+(function () {
+  "use strict";
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let alerts = [];
+  const $ = (id) => document.getElementById(id);
+
+  function fmtNum(v, d = 2) {
+    if (v == null || Number.isNaN(Number(v))) return "—";
+    const n = Number(v);
+    return Math.abs(n) >= 100 ? n.toFixed(1) : n.toFixed(d);
+  }
+
+  function collect(water, air) {
+    const out = [];
+    (water.alerts || []).forEach((a) => {
+      if (a.stale) return;
+      out.push({
+        domain: "agua", severity: a.severity || "watch",
+        station: a.station_name || a.station_id || "—",
+        parameter: a.parameter || a.parameter_key || "—",
+        value: a.value, unit: a.unit || "", limit: a.limit,
+        times: a.times_limit, norm: a.norm || "", timestamp: a.timestamp || "",
+        message: a.message || ""
+      });
+    });
+    (air.alerts || []).forEach((a) => {
+      out.push({
+        domain: "aire", severity: a.severity || "watch",
+        station: a.station_name || a.station_id || "—",
+        parameter: a.parameter || "—",
+        value: a.value, unit: a.unit || "", limit: a.limit,
+        times: a.times_limit, norm: a.norm || "", timestamp: a.timestamp || "",
+        message: `${a.parameter} = ${a.value} ${a.unit || ""} vs ${a.norm || ""}`
+      });
+    });
+    return out;
+  }
+
+  function filtered() {
+    const minSev = $("severity").value;
+    const dom = $("domain").value;
+    const rank = { alert: 3, watch: 2 };
+    return alerts.filter((a) =>
+      (dom === "all" || a.domain === dom) &&
+      rank[a.severity] >= rank[minSev]
+    ).sort((a, b) => (rank[b.severity] - rank[a.severity]) || ((b.times || 0) - (a.times || 0)));
+  }
+
+  function buildMessage(list) {
+    const channel = $("channel").value;
+    const lines = [];
+    if (channel === "email") {
+      lines.push("Asunto: OpenWAQ Chile — alertas activas " + new Date().toISOString().slice(0, 16).replace("T", " "));
+      lines.push("");
+      lines.push("Resumen de alertas activas (agua y aire):");
+    } else if (channel === "webhook") {
+      return JSON.stringify({
+        channel: "webhook",
+        generated_utc: new Date().toISOString(),
+        count: list.length,
+        alerts: list
+      }, null, 2);
+    } else {
+      lines.push("🌊🌬️ OpenWAQ Chile — digest de alertas");
+      lines.push("");
+    }
+    if (!list.length) lines.push("Sin alertas con el filtro actual.");
+    list.slice(0, 12).forEach((a) => {
+      const sev = a.severity === "alert" ? "🔴 ALERTA" : "🟠 VIGILANCIA";
+      lines.push(`${sev} · ${a.domain.toUpperCase()} · ${a.station}`);
+      let detail = `  ${a.parameter} = ${fmtNum(a.value, 3)} ${a.unit}`.trim();
+      if (a.limit != null) detail += ` (límite ${a.limit})`;
+      if (a.times) detail += ` ×${fmtNum(a.times, 1)}`;
+      lines.push(detail);
+      if (a.norm) lines.push(`  Norma: ${a.norm}`);
+      if (a.timestamp) lines.push(`  Fecha: ${a.timestamp}`);
+    });
+    if (list.length > 12) lines.push(`… y ${list.length - 12} alertas más.`);
+    lines.push("");
+    lines.push(`Total con el filtro actual: ${list.length} · Generado: ${new Date().toISOString()}`);
+    lines.push("Detalle: https://sergiolucero.github.io/monitores/water_monitor/");
+    return lines.join("\n");
+  }
+
+  function render() {
+    const list = filtered();
+    const nAlert = list.filter((a) => a.severity === "alert").length;
+    const nWatch = list.filter((a) => a.severity === "watch").length;
+    const nWater = list.filter((a) => a.domain === "agua").length;
+    const nAir = list.filter((a) => a.domain === "aire").length;
+    $("kpis").innerHTML =
+      `<div class="kpi"><span class="k">Total</span><b>${list.length}</b><small>con filtro actual</small></div>` +
+      `<div class="kpi"><span class="k">Alertas</span><b style="color:var(--alert)">${nAlert}</b><small>severidad alerta</small></div>` +
+      `<div class="kpi"><span class="k">Vigilancia</span><b style="color:var(--watch)">${nWatch}</b><small>severidad vigilancia</small></div>` +
+      `<div class="kpi"><span class="k">Agua / Aire</span><b>${nWater} / ${nAir}</b><small>por dominio</small></div>`;
+    $("preview").textContent = buildMessage(list);
+    $("alertsTable").querySelector("tbody").innerHTML = list.map((a) => `
+      <tr>
+        <td>${a.domain === "agua" ? "💧 Agua" : "🌬️ Aire"}</td>
+        <td><span class="pill ${a.severity === "alert" ? "alert" : "watch"}">${a.severity === "alert" ? "Alerta" : "Vigilancia"}</span></td>
+        <td>${esc(a.station)}</td>
+        <td>${esc(a.parameter)}</td>
+        <td><b>${esc(fmtNum(a.value, 3))}</b> ${esc(a.unit)}${a.times ? ` <span class="pill alert">×${fmtNum(a.times, 1)}</span>` : ""}</td>
+        <td>${esc(a.norm)}</td>
+        <td>${esc(String(a.timestamp).replace("T", " ").slice(0, 16))}</td>
+      </tr>`).join("") || `<tr><td colspan="7" style="text-align:center;color:var(--muted)">Sin alertas con el filtro actual.</td></tr>`;
+  }
+
+  $("copyBtn").addEventListener("click", async () => {
+    const text = $("preview").textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      $("copyBtn").textContent = "¡Copiado!";
+      setTimeout(() => { $("copyBtn").textContent = "Copiar mensaje"; }, 1500);
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      document.execCommand("copy"); ta.remove();
+    }
+  });
+  ["channel", "severity", "domain"].forEach((id) =>
+    $(id).addEventListener("change", render));
+
+  Promise.all([
+    fetch("../../water_monitor/data/alerts.json", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
+    fetch("../../air_monitor/data/air.json", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}))
+  ]).then(([w, a]) => {
+    alerts = collect(w, a);
+    render();
+  }).catch((err) => {
+    $("preview").textContent = "No se pudieron cargar las alertas: " + err.message +
+      "\nSirve el repositorio con python -m http.server 8000.";
+  });
+})();
+</script>
+</body>
+</html>

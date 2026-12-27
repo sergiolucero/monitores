@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Idea 5 · Embalses, sequía y reservas · OpenWAQ Chile</title>
+<link rel="stylesheet" href="../test.css" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="credit-bar" role="banner">Monitor Agua+Aire creado por <a href="https://quant.cl" target="_blank" rel="noopener">Sergio Lucero (Quant.cl)</a></div>
+<header class="test">
+  <div class="wrap">
+    <div class="eyebrow">Prototipo en revisión · test/idea5/</div>
+    <h1>Idea 5 · Embalses, sequía y reservas de riego</h1>
+    <p>Instantánea de embalses y lagos DGA, inventario nacional y contexto histórico de decretos de escasez por región y año, con búsqueda y estado de vigencia.</p>
+    <div class="nav-links">
+      <a href="../../">← Inicio</a>
+      <a href="../">Todas las ideas</a>
+      <a href="../../water_monitor/">Monitor de agua</a>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="panel">
+    <span class="pill review">Pendiente de aprobación</span>
+    <span class="pill info">DGA Embalses · Decretos de Escasez</span>
+    <span class="pill alert">Dato embalse: 2019</span>
+    <h2 style="margin-top:10px">Estado de embalses y sequía</h2>
+    <p class="sub">Datos descargados de servicios ArcGIS públicos de la DGA/MOP y guardados en <code>test/idea5/data/reservoirs.json</code> por <code>fetch_reservoir_data.py</code>.</p>
+    <div class="kpis" id="kpis"></div>
+    <div class="banner warn">
+      <b>Brecha de datos documentada:</b> la capa pública <code>ESTACION_EMBALSE</code> entrega una sola lectura por embalse (fecha 2019-11-12) y <code>porcentaje</code> nulo; no publica serie histórica de nivel/volumen. Los decretos históricos disponibles cubren 2008–2019 y los vigentes a marzo 2026 van por separado.
+    </div>
+    <div class="controls">
+      <label>Región<select id="region"></select></label>
+      <label>Buscar embalse / cuenca<input id="search" type="search" placeholder="Ej. Rapel, Maule, Coquimbo…" /></label>
+    </div>
+    <div class="grid two">
+      <div class="card">
+        <h3>Embalses / lagos con lectura disponible</h3>
+        <div class="table-wrap" style="max-height:340px;overflow-y:auto">
+          <table class="data" id="resTable">
+            <thead><tr><th>Embalse</th><th>Región</th><th>Nivel (m)</th><th>Volumen (hm³)</th><th>Fecha</th><th>Estado del dato</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="note" style="margin-top:8px">Volumen mostrado como hm³ informados; no se calcula porcentaje de llenado porque falta la capacidad oficial y DGA devuelve <code>porcentaje: null</code>.</div>
+      </div>
+      <div class="card">
+        <h3>Volumen por región (hm³) · muestra disponible</h3>
+        <div class="chart-wrap" style="height:280px"><canvas id="volChart"></canvas></div>
+        <div class="note" id="volNote"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Contexto de sequía · decretos de escasez</h2>
+    <div class="grid two">
+      <div class="card">
+        <h3>Decretos históricos por año (2008–2019)</h3>
+        <div class="chart-wrap" style="height:280px"><canvas id="decreeChart"></canvas></div>
+        <div class="note">Fuente: <code>Decretos_de_Escasez_DGA</code> (411 registros, atributos sin geometría).</div>
+      </div>
+      <div class="card">
+        <h3>Decretos vigentes a marzo 2026</h3>
+        <div class="table-wrap">
+          <table class="data" id="activeTable">
+            <thead><tr><th>Región</th><th>Territorio</th><th>Decreto</th><th>Inicio</th><th>Caducidad</th><th>Área km²</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="note" style="margin-top:8px">Fuente: <code>Decretos_de_Escasez_Vigentes_a_Marzo_de_2026</code>.</div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3>Decretos históricos · detalle filtrado</h3>
+      <div class="table-wrap" style="max-height:300px;overflow-y:auto">
+        <table class="data" id="decreeTable">
+          <thead><tr><th>Año</th><th>Región</th><th>Territorio</th><th>Tipo</th><th>Decreto</th><th>Inicio</th><th>Caducidad</th><th>Área km²</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Inventario DGA de embalses y lagos</h2>
+    <div class="kpis" id="invKpis"></div>
+    <div class="table-wrap" style="max-height:240px;overflow-y:auto">
+      <table class="data" id="invTable">
+        <thead><tr><th>Nombre</th><th>Tipo</th><th>Región</th><th>Área km²</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Documentación del prototipo</h2>
+    <div class="grid two">
+      <div class="card">
+        <h3>Qué implementa</h3>
+        <ul class="doc-list">
+          <li><b>Descarga:</b> <code>test/idea5/fetch_reservoir_data.py</code> consulta 5 servicios ArcGIS DGA/MOP y genera <code>data/reservoirs.json</code> (embalses, decretos históricos/vigentes, inventario y metadatos de 58 estaciones).</li>
+          <li><b>Vista:</b> filtros por región/texto, tabla de embalses con nivel/volumen/fecha, gráfico de volumen por región, gráfico de decretos por año, tabla de vigentes y detalle histórico.</li>
+          <li><b>Semáforo:</b> marca <span class="pill alert">dato 2019</span> en todas las lecturas de embalse por antigüedad y muestra decretos vigentes por región.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Limitaciones y decisión</h3>
+        <ul class="doc-list">
+          <li><b>No hay serie histórica de nivel/volumen</b> en los servicios abiertos ArcGIS consultados; para tendencias estacionales y % de llenado real se requiere BNA/SAT DGA (con captcha) o una fuente oficial con capacidad y serie de tiempo.</li>
+          <li>El volumen por región usa solo 11 embalses con lectura (muestra pequeña, no representativa del país).</li>
+          <li>Para aprobar: confirmar si se busca una fuente histórica oficial y si este módulo se integra al selector de ciudad del monitor de agua.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>
+  <a href="../">Todas las ideas</a> · <a href="../../">Inicio</a> · <a href="../../endpoints/">Endpoints</a> ·
+  Monitor Agua+Aire creado por Sergio Lucero (Quant.cl)
+</footer>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (v, d = 1) => (v == null || !Number.isFinite(Number(v))) ? "—" : Number(v).toLocaleString("es-CL", { maximumFractionDigits: d, minimumFractionDigits: d });
+  let data = null, volChart = null, decreeChart = null;
+
+  function activeRegions() {
+    return new Set((data.active_decrees || []).map((d) => (d.region || "").replace(/^Región (de )?/, "").trim().toLowerCase()));
+  }
+
+  function matchesRegion(region) {
+    return $("region").value === "__all__" || (region || "") === $("region").value;
+  }
+
+  function render() {
+    const q = ($("search").value || "").trim().toLowerCase();
+    const list = (data.reservoirs || []).filter((r) =>
+      matchesRegion(r.region) &&
+      (!q || (r.name + " " + r.region + " " + r.comuna + " " + r.basin).toLowerCase().includes(q))
+    );
+    const active = activeRegions();
+    const totalVol = list.reduce((a, r) => a + (Number(r.volume_hm3) || 0), 0);
+    $("kpis").innerHTML =
+      `<div class="kpi"><span class="k">Embalses con lectura</span><b>${(data.reservoirs || []).length}</b><small>${data.station_metadata_count} estaciones de lagos/embalses</small></div>` +
+      `<div class="kpi"><span class="k">Volumen suma</span><b>${fmt(totalVol, 0)}</b><small>hm³ · muestra actual filtrada</small></div>` +
+      `<div class="kpi"><span class="k">Decretos históricos</span><b>${(data.decrees || []).length}</b><small>2008–2019 (registros)</small></div>` +
+      `<div class="kpi"><span class="k">Decretos vigentes</span><b>${(data.active_decrees || []).length}</b><small>corte marzo 2026</small></div>`;
+
+    $("resTable").querySelector("tbody").innerHTML = list.map((r) => {
+      const regKey = (r.region || "").replace(/^Región (de )?/, "").trim().toLowerCase();
+      const hasActive = active.has(regKey);
+      const stale = !r.timestamp || r.timestamp < "2025-01-01";
+      return `<tr>
+        <td><b>${esc(r.name)}</b><br><small class="note">${esc(r.comuna || "—")} · ${esc(r.basin || "—")}</small></td>
+        <td>${esc(r.region || "—")}${hasActive ? ' <span class="pill watch">decreto vigente</span>' : ""}</td>
+        <td>${fmt(r.level_m, 2)}</td>
+        <td><b>${fmt(r.volume_hm3, 1)}</b></td>
+        <td>${esc(r.timestamp || "—")}</td>
+        <td>${stale ? '<span class="pill alert">dato antiguo</span>' : '<span class="pill ok">reciente</span>'} ` +
+          `${r.percent == null ? '<span class="pill mute">sin %</span>' : `<span class="pill info">${fmt(r.percent, 0)} %</span>`}</td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--muted)">Sin embalses con el filtro.</td></tr>`;
+
+    // volumen por región según filtro
+    const byReg = new Map();
+    list.forEach((r) => {
+      if (r.volume_hm3 == null) return;
+      const key = r.region || "Sin región";
+      byReg.set(key, (byReg.get(key) || 0) + Number(r.volume_hm3));
+    });
+    const vpairs = Array.from(byReg.entries()).sort((a, b) => b[1] - a[1]);
+    if (volChart) volChart.destroy();
+    volChart = new Chart($("volChart"), {
+      type: "bar",
+      data: {
+        labels: vpairs.map((x) => x[0]),
+        datasets: [{ data: vpairs.map((x) => Number(x[1].toFixed(1))), backgroundColor: "rgba(11,107,203,.65)", borderRadius: 4 }]
+      },
+      options: {
+        indexAxis: "y", responsive: true, maintainAspectRatio: false, animation: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => `${fmt(c.parsed.x, 1)} hm³` } } },
+        scales: { x: { beginAtZero: true, ticks: { font: { size: 10 } } }, y: { ticks: { font: { size: 10 } } } }
+      }
+    });
+    $("volNote").textContent = `Muestra: ${list.length} embalses con lectura (${list.filter((r) => r.region).length} con región identificada). ` +
+      "La fecha de lectura es 2019-11-12; usar como referencia histórica, no como estado actual.";
+
+    // decretos históricos filtrados por región/búsqueda
+    const decList = (data.decrees || []).filter((d) =>
+      (($("region").value === "__all__") || (d.region || "") === $("region").value) &&
+      (!q || (d.territory + " " + d.region).toLowerCase().includes(q))
+    ).sort((a, b) => (b.year || 0) - (a.year || 0) || String(b.start || "").localeCompare(String(a.start || "")));
+
+    $("decreeTable").querySelector("tbody").innerHTML = decList.slice(0, 120).map((d) => `
+      <tr>
+        <td>${d.year || "—"}</td><td>${esc(d.region)}</td><td>${esc(d.territory)}</td>
+        <td>${esc(d.type || "—")}</td><td>${esc(String(d.number ?? "—"))}</td>
+        <td>${esc(d.start || "—")}</td><td>${esc(d.end || "—")}</td><td>${fmt(d.area_km2, 0)}</td>
+      </tr>`).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--muted)">Sin decretos con el filtro.</td></tr>`;
+  }
+
+  function renderStatic() {
+    const years = Object.keys(data.decree_stats.by_year || {}).sort();
+    if (decreeChart) decreeChart.destroy();
+    decreeChart = new Chart($("decreeChart"), {
+      type: "bar",
+      data: {
+        labels: years,
+        datasets: [{
+          label: "Decretos por año",
+          data: years.map((y) => data.decree_stats.by_year[y]),
+          backgroundColor: "rgba(217,119,6,.65)", borderRadius: 4
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { font: { size: 10 } } }, x: { ticks: { font: { size: 10 } } } }
+      }
+    });
+
+    $("activeTable").querySelector("tbody").innerHTML = (data.active_decrees || []).map((d) => `
+      <tr>
+        <td>${esc(d.region)}</td><td>${esc(d.territory)} ${d.type ? `<small class="note">${esc(d.type)}</small>` : ""}</td>
+        <td>N° ${esc(String(d.number ?? "—"))} (${esc(String(d.year ?? "—"))})</td>
+        <td>${esc(d.start || "—")}</td><td>${esc(d.end || "—")}</td><td>${fmt(d.area_km2, 0)}</td>
+      </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--muted)">Sin decretos vigentes.</td></tr>`;
+
+    const inv = data.inventory || [];
+    const invByType = new Map();
+    inv.forEach((x) => invByType.set(x.type || "—", (invByType.get(x.type || "—") || 0) + 1));
+    const topReg = new Map();
+    inv.forEach((x) => topReg.set(x.region || "—", (topReg.get(x.region || "—") || 0) + 1));
+    $("invKpis").innerHTML =
+      `<div class="kpi"><span class="k">Total inventario</span><b>${inv.length}</b><small>embalses y lagos</small></div>` +
+      `<div class="kpi"><span class="k">Tipos</span><b>${Array.from(invByType.keys()).length}</b><small>${Array.from(invByType.entries()).map(([k, v]) => k + " " + v).join(" · ")}</small></div>` +
+      `<div class="kpi"><span class="k">Regiones</span><b>${topReg.size}</b><small>cobertura nacional</small></div>` +
+      `<div class="kpi"><span class="k">Estaciones DGA</span><b>${data.station_metadata_count}</b><small>metadatos de lagos/embalses</small></div>`;
+    $("invTable").querySelector("tbody").innerHTML = inv.slice(0, 120).map((x) => `
+      <tr><td>${esc(x.name)}</td><td>${esc(x.type || "—")}</td><td>${esc(x.region || "—")}</td><td>${fmt(x.area_km2, 2)}</td></tr>`).join("");
+  }
+
+  ["region", "search"].forEach((id) =>
+    $(id).addEventListener(id === "search" ? "input" : "change", render));
+
+  fetch("data/reservoirs.json", { cache: "no-store" })
+    .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then((doc) => {
+      data = doc;
+      const regions = Array.from(new Set((data.reservoirs || []).map((r) => r.region).filter(Boolean)))
+        .concat(Array.from(new Set((data.decrees || []).map((d) => d.region).filter(Boolean))))
+        .filter((v, i, a) => a.indexOf(v) === i).sort();
+      $("region").innerHTML = `<option value="__all__">Todas las regiones</option>` +
+        regions.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join("");
+      renderStatic();
+      render();
+    })
+    .catch((err) => {
+      $("kpis").innerHTML = `<div class="banner alert" style="grid-column:1/-1">No se pudo cargar reservoirs.json: ${esc(err.message)}. Sirve el repositorio con python -m http.server 8000.</div>`;
+    });
+})();
+</script>
+</body>
+</html>

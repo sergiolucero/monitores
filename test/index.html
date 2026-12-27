@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ideas en revisión · OpenWAQ Chile</title>
+<link rel="stylesheet" href="test.css" />
+</head>
+<body>
+<div class="credit-bar" role="banner">Monitor Agua+Aire creado por <a href="https://quant.cl" target="_blank" rel="noopener">Sergio Lucero (Quant.cl)</a></div>
+<header class="test">
+  <div class="wrap">
+    <div class="eyebrow">Prototipos para revisión y aprobación · /test/</div>
+    <h1>Cinco ideas para OpenWAQ Chile</h1>
+    <p>Implementaciones funcionales y documentadas de las cinco ideas de <code>IDEAS.md</code>. Cada una vive en su propio endpoint experimental bajo <code>/test/ideaX/</code> y no modifica los monitores de producción hasta que sea aprobada.</p>
+    <div class="nav-links">
+      <a href="../">← Inicio</a>
+      <a href="../water_monitor/">Monitor de agua</a>
+      <a href="../air_monitor/">Monitor de aire</a>
+      <a href="../endpoints/">Endpoints</a>
+      <a href="../dataflow/">Flujo de datos</a>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="panel">
+    <h2>Estado de revisión</h2>
+    <p class="sub">Todas las ideas están en estado <span class="pill review">Pendiente de aprobación</span>. Cada página incluye su propia documentación: objetivo, datos usados, funcionamiento, limitaciones y decisión pendiente.</p>
+    <div class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr><th>Idea</th><th>Endpoint de prueba</th><th>Datos / fuentes</th><th>Estado</th><th>Documentación</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>1 · Alertas proactivas</b><br><small class="note">Telegram / correo / webhook, digest de alertas nuevas</small></td>
+            <td><a href="idea1/"><code>/test/idea1/</code></a></td>
+            <td><code>alerts.json</code>, <code>air.json</code>; script CLI <code>notify_alerts.py</code></td>
+            <td><span class="pill review">En revisión</span></td>
+            <td><a href="idea1/">Abrir idea 1 →</a></td>
+          </tr>
+          <tr>
+            <td><b>2 · Pronóstico de crecidas y dilución</b><br><small class="note">Open-Meteo 72 h + modelo simple lluvia–caudal</small></td>
+            <td><a href="idea2/"><code>/test/idea2/</code></a></td>
+            <td><code>hydrology.json</code>, API pública Open-Meteo (en vivo)</td>
+            <td><span class="pill review">En revisión</span></td>
+            <td><a href="idea2/">Abrir idea 2 →</a></td>
+          </tr>
+          <tr>
+            <td><b>3 · Comparativa de aire por comuna</b><br><small class="note">Ranking y descarga CSV / GeoJSON</small></td>
+            <td><a href="idea3/"><code>/test/idea3/</code></a></td>
+            <td><code>air_monitor/data/air.json</code> (SINCA)</td>
+            <td><span class="pill review">En revisión</span></td>
+            <td><a href="idea3/">Abrir idea 3 →</a></td>
+          </tr>
+          <tr>
+            <td><b>4 · Reproducción episodio Los Bronces</b><br><small class="note">Línea de tiempo, mapa, gráfico e hitos SMA</small></td>
+            <td><a href="idea4/"><code>/test/idea4/</code></a></td>
+            <td><code>test/idea4/data/event.json</code> desde <code>wq_sma_2026</code></td>
+            <td><span class="pill review">En revisión</span></td>
+            <td><a href="idea4/">Abrir idea 4 →</a></td>
+          </tr>
+          <tr>
+            <td><b>5 · Embalses, sequía y reservas</b><br><small class="note">Actual + decretos históricos; brecha histórica documentada</small></td>
+            <td><a href="idea5/"><code>/test/idea5/</code></a></td>
+            <td><code>test/idea5/data/reservoirs.json</code> (DGA ArcGIS)</td>
+            <td><span class="pill review">En revisión</span></td>
+            <td><a href="idea5/">Abrir idea 5 →</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Cómo revisar y aprobar</h2>
+    <ol class="doc-list">
+      <li>Abre cada endpoint <code>/test/ideaX/</code> y revisa su sección <b>Documentación del prototipo</b>.</li>
+      <li>Prueba los controles y descargas; los datos son los mismos JSON públicos del sitio (sirve con <code>python -m http.server 8000</code> si lo corres local).</li>
+      <li>Para aprobar o pedir cambios, deja un comentario en el issue/PR del repositorio o edita el estado en <code>test/README.md</code>.</li>
+      <li>Al aprobar una idea, se integra a la navegación y a los flujos de producción; el resto permanece en <code>/test/</code>.</li>
+    </ol>
+  </div>
+
+  <div class="panel">
+    <h2>Datos y regeneración</h2>
+    <div class="grid two">
+      <div class="card">
+        <h3>Prototipos que usan JSON existentes</h3>
+        <ul class="doc-list">
+          <li><code>/test/idea1/</code>, <code>/test/idea2/</code> y <code>/test/idea3/</code> leen los archivos ya publicados en <code>water_monitor/data/</code> y <code>air_monitor/data/</code>; no requieren datos nuevos.</li>
+          <li><code>notify_alerts.py</code> se prueba con <code>python test/idea1/notify_alerts.py --dry-run</code>.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Prototipos con datos generados</h3>
+        <ul class="doc-list">
+          <li><code>/test/idea4/</code>: <code>python test/idea4/build_event_data.py</code> (requiere <code>santiago.duckdb</code>).</li>
+          <li><code>/test/idea5/</code>: <code>python test/idea5/fetch_reservoir_data.py</code> (descarga ArcGIS DGA/MOP).</li>
+        </ul>
+      </div>
+    </div>
+    <div class="note" style="margin-top:12px">Documentación adicional en <code>test/README.md</code> y en la sección “Documentación del prototipo” de cada página.</div>
+  </div>
+</main>
+<footer>
+  <a href="../">Inicio</a> · <a href="../water_monitor/">Agua</a> · <a href="../air_monitor/">Aire</a> ·
+  <a href="../endpoints/">Endpoints</a> · <a href="../dataflow/">Flujo de datos</a> ·
+  Monitor Agua+Aire creado por Sergio Lucero (Quant.cl)
+</footer>
+</body>
+</html>
