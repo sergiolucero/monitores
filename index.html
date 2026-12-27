@@ -120,6 +120,8 @@
   .alert-item.watch .ai-mult { color: #92400e; background: #fef3c7; }
   .alert-item .ai-main { font-size: 12px; color: #334155; margin-top: 3px; line-height: 1.4; }
   .alert-item .ai-main b { color: var(--ink); }
+  .alert-item .pct-excess { color: var(--alert); font-weight: 800; }
+  .alert-item.watch .pct-excess { color: #92400e; }
   .alert-item .ai-ts { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
   .alerts-list .empty { font-size: 12px; color: var(--muted); padding: 6px 2px; }
   .section-sub { margin: -4px 0 10px; font-size: 11.5px; color: var(--muted); }
@@ -295,6 +297,31 @@
     if (Math.abs(n) >= 10) return n.toFixed(1);
     return n.toFixed(2);
   }
+  function pctExcessOf(a) {
+    if (a && a.pct_over_limit != null && Number.isFinite(Number(a.pct_over_limit))) {
+      return Number(a.pct_over_limit);
+    }
+    if (!a || a.value == null || a.limit == null) return null;
+    const v = Number(a.value), l = Number(a.limit);
+    if (!Number.isFinite(v) || !Number.isFinite(l) || l === 0) return null;
+    const isMin = a.limit_type === "min" || a.limit_type === "baseline_low";
+    return (isMin ? (l - v) : (v - l)) / Math.abs(l) * 100;
+  }
+  function pctExcessText(a) {
+    const p = pctExcessOf(a);
+    if (p == null || !Number.isFinite(p)) return "";
+    const abs = Math.abs(p);
+    const digits = abs >= 1000 ? 0 : abs >= 10 ? 1 : 2;
+    const n = abs.toLocaleString("es-CL", {
+      minimumFractionDigits: digits, maximumFractionDigits: digits
+    });
+    const isMin = a.limit_type === "min" || a.limit_type === "baseline_low";
+    return `${p >= 0 ? "+" : "-"}${n}% ${isMin ? "bajo el mínimo" : "sobre el límite"}`;
+  }
+  function pctExcessSuffix(a) {
+    const t = pctExcessText(a);
+    return t ? ` · <span class="pct-excess">${esc(t)}</span>` : "";
+  }
   function fmtAnyTs(ts) {
     if (!ts) return "—";
     const s = String(ts);
@@ -310,12 +337,13 @@
       ? ` = <b>${esc(fmtNum(a.value))} ${esc(a.unit || "")}</b>` : "";
     const lim = a.limit != null ? ` · límite ${esc(fmtNum(a.limit))}` : "";
     const norm = a.norm ? ` · ${esc(a.norm)}` : "";
+    const pct = pctExcessSuffix(a);
     return `<div class="alert-item ${sev}">
       <div class="ai-top">
         <span class="sev">${SEV_LABEL[sev]}</span>
         <span class="ai-station">${esc(a.station_name || "—")}</span>${mult}
       </div>
-      <div class="ai-main">${esc(a.parameter || "")}${val}${norm}${lim}</div>
+      <div class="ai-main">${esc(a.parameter || "")}${val}${pct}${norm}${lim}</div>
       <div class="ai-ts">${esc(fmtAnyTs(a.timestamp))}</div>
     </div>`;
   }

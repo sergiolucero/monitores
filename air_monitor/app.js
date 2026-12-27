@@ -78,6 +78,31 @@
     if (Math.abs(n) >= 100) return n.toFixed(Math.min(1, digits));
     return n.toFixed(digits);
   }
+  function pctExcessOf(a) {
+    if (a && a.pct_over_limit != null && Number.isFinite(Number(a.pct_over_limit))) {
+      return Number(a.pct_over_limit);
+    }
+    if (!a || a.value == null || a.limit == null) return null;
+    const v = Number(a.value), l = Number(a.limit);
+    if (!Number.isFinite(v) || !Number.isFinite(l) || l === 0) return null;
+    const isMin = a.limit_type === "min" || a.limit_type === "baseline_low";
+    return (isMin ? (l - v) : (v - l)) / Math.abs(l) * 100;
+  }
+  function pctExcessText(a) {
+    const p = pctExcessOf(a);
+    if (p == null || !Number.isFinite(p)) return "";
+    const abs = Math.abs(p);
+    const digits = abs >= 1000 ? 0 : abs >= 10 ? 1 : 2;
+    const n = abs.toLocaleString("es-CL", {
+      minimumFractionDigits: digits, maximumFractionDigits: digits
+    });
+    const isMin = a.limit_type === "min" || a.limit_type === "baseline_low";
+    return `${p >= 0 ? "+" : "-"}${n}% ${isMin ? "bajo el mínimo" : "sobre el límite"}`;
+  }
+  function pctExcessSuffix(a) {
+    const t = pctExcessText(a);
+    return t ? ` · <span class="pct-excess">${esc(t)}</span>` : "";
+  }
   function fmtTs(ts) { return ts ? String(ts).replace("T", " ").slice(0, 16) : "—"; }
   function fmtChile(ts) {
     if (!ts) return "—";
@@ -242,6 +267,7 @@
             station_id: sid, station_name: sname, parameter: p.label, key: key,
             value: p.mean_24h, limit: g.limit, unit: p.unit,
             times_limit: Math.round((p.mean_24h / g.limit) * 100) / 100,
+            pct_over_limit: Math.round((p.mean_24h / g.limit - 1) * 10000) / 100,
             severity: sev, kind: "who_24h", norm: g.label,
             timestamp: p.latest_ts, icap: p.icap
           });
@@ -251,6 +277,7 @@
             alerts.push({
               station_id: sid, station_name: sname, parameter: p.label, key: key,
               value: p.latest_value, limit: null, unit: p.unit, times_limit: null,
+              pct_over_limit: null,
               severity: p.icap >= 150 ? "alert" : "watch", kind: "sinca_icap",
               norm: "SINCA ICAP " + Math.round(p.icap) + " (" + p.icap_band + ")",
               timestamp: p.latest_ts, icap: p.icap
@@ -653,7 +680,7 @@
         <div class="main">
           <div class="t1">${esc(a.station_name)}</div>
           <div class="t2">${esc(a.parameter)} = <b>${esc(fmtNum(a.value, 2))} ${esc(a.unit || "")}</b>` +
-            (a.limit != null ? ` · OMS ${esc(fmtNum(a.limit, 1))}` : "") + `</div>
+            (a.limit != null ? ` · OMS ${esc(fmtNum(a.limit, 1))}` : "") + `${pctExcessSuffix(a)}</div>
           <div class="t3">${esc(a.norm || KIND_LABEL[a.kind] || a.kind)} · ${esc(fmtTs(a.timestamp))}</div>
         </div>
         ${badge}
@@ -765,7 +792,7 @@
     const alertsHtml = (st.alerts || []).length ? (st.alerts || []).map((a) => `
       <div class="a ${a.severity === "watch" ? "watch" : ""}">
         <b>${esc(a.severity === "watch" ? "Vigilancia" : "Alerta")}</b> · ${esc(a.parameter)} ${esc(fmtNum(a.value, 2))} ${esc(a.unit || "")}
-        ${a.times_limit ? `<b> ×${fmtNum(a.times_limit, 1)}</b>` : ""}
+        ${a.times_limit ? `<b> ×${fmtNum(a.times_limit, 1)}</b>` : ""}${pctExcessSuffix(a)}
         <div style="opacity:.75">${esc(a.norm || KIND_LABEL[a.kind] || a.kind)}</div>
       </div>`).join("") : `<div class="empty" style="padding:6px">Sin marcas de guía ni de ICAP.</div>`;
 

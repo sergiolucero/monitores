@@ -106,6 +106,17 @@
     return Math.abs(n) >= 100 ? n.toFixed(1) : n.toFixed(d);
   }
 
+  function pctOver(a) {
+    if (a && a.pct_over_limit != null && Number.isFinite(Number(a.pct_over_limit))) {
+      return Number(a.pct_over_limit);
+    }
+    if (!a || a.value == null || a.limit == null) return null;
+    const v = Number(a.value), l = Number(a.limit);
+    if (!Number.isFinite(v) || !Number.isFinite(l) || l === 0) return null;
+    const isMin = a.limit_type === "min" || a.limit_type === "baseline_low";
+    return Math.round(((isMin ? (l - v) : (v - l)) / Math.abs(l) * 100) * 100) / 100;
+  }
+
   function collect(water, air) {
     const out = [];
     (water.alerts || []).forEach((a) => {
@@ -115,7 +126,7 @@
         station: a.station_name || a.station_id || "—",
         parameter: a.parameter || a.parameter_key || "—",
         value: a.value, unit: a.unit || "", limit: a.limit,
-        times: a.times_limit, norm: a.norm || "", timestamp: a.timestamp || "",
+        times: a.times_limit, pct: pctOver(a), norm: a.norm || "", timestamp: a.timestamp || "",
         message: a.message || ""
       });
     });
@@ -125,7 +136,7 @@
         station: a.station_name || a.station_id || "—",
         parameter: a.parameter || "—",
         value: a.value, unit: a.unit || "", limit: a.limit,
-        times: a.times_limit, norm: a.norm || "", timestamp: a.timestamp || "",
+        times: a.times_limit, pct: pctOver(a), norm: a.norm || "", timestamp: a.timestamp || "",
         message: `${a.parameter} = ${a.value} ${a.unit || ""} vs ${a.norm || ""}`
       });
     });
@@ -167,6 +178,7 @@
       let detail = `  ${a.parameter} = ${fmtNum(a.value, 3)} ${a.unit}`.trim();
       if (a.limit != null) detail += ` (límite ${a.limit})`;
       if (a.times) detail += ` ×${fmtNum(a.times, 1)}`;
+      if (a.pct != null && Number.isFinite(Number(a.pct))) detail += ` (+${fmtNum(a.pct, 2)}% sobre el límite)`;
       lines.push(detail);
       if (a.norm) lines.push(`  Norma: ${a.norm}`);
       if (a.timestamp) lines.push(`  Fecha: ${a.timestamp}`);
@@ -196,7 +208,7 @@
         <td><span class="pill ${a.severity === "alert" ? "alert" : "watch"}">${a.severity === "alert" ? "Alerta" : "Vigilancia"}</span></td>
         <td>${esc(a.station)}</td>
         <td>${esc(a.parameter)}</td>
-        <td><b>${esc(fmtNum(a.value, 3))}</b> ${esc(a.unit)}${a.times ? ` <span class="pill alert">×${fmtNum(a.times, 1)}</span>` : ""}</td>
+        <td><b>${esc(fmtNum(a.value, 3))}</b> ${esc(a.unit)}${a.times ? ` <span class="pill alert">×${fmtNum(a.times, 1)}</span>` : ""}${a.pct != null && Number.isFinite(Number(a.pct)) ? ` <span class="pill alert">+${esc(fmtNum(a.pct, 2))}%</span>` : ""}</td>
         <td>${esc(a.norm)}</td>
         <td>${esc(String(a.timestamp).replace("T", " ").slice(0, 16))}</td>
       </tr>`).join("") || `<tr><td colspan="7" style="text-align:center;color:var(--muted)">Sin alertas con el filtro actual.</td></tr>`;

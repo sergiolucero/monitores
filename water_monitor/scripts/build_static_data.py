@@ -233,6 +233,9 @@ def build_recent_exceedances(con, has_duck: bool) -> dict:
     """)
     items = []
     for r in rows:
+        val = clean_num(r["valor"])
+        lim = clean_num(r["limite"])
+        pct = round((val - lim) / abs(lim) * 100, 2) if (val is not None and lim) else None
         items.append({
             "source": "SMA" if "SMA" in str(r["fuente"]).upper() else r["fuente"],
             "norm": r["norma"],
@@ -240,9 +243,10 @@ def build_recent_exceedances(con, has_duck: bool) -> dict:
             "ts": f"{r['fecha']}T{r['hora'] or '00:00:00'}",
             "parameter": r["parametro"],
             "unit": r["unidad"],
-            "value": clean_num(r["valor"]),
-            "limit": clean_num(r["limite"]),
+            "value": val,
+            "limit": lim,
             "times_limit": clean_num(r["veces_limite"]),
+            "pct_over_limit": pct,
             "flag": r["marca"],
         })
     return {

@@ -43,6 +43,25 @@ def load_json(path: Path, default):
         return default
 
 
+def pct_over_limit(a: dict):
+    """Exceso porcentual sobre el límite (positivo si lo supera)."""
+    p = a.get("pct_over_limit")
+    if p is not None:
+        try:
+            return round(float(p), 2)
+        except (TypeError, ValueError):
+            pass
+    try:
+        v = float(a.get("value"))
+        l = float(a.get("limit"))
+    except (TypeError, ValueError):
+        return None
+    if l == 0:
+        return None
+    is_min = a.get("limit_type") in ("min", "baseline_low")
+    return round(((l - v) if is_min else (v - l)) / abs(l) * 100, 2)
+
+
 def alert_key(domain: str, a: dict) -> str:
     raw = "|".join(str(a.get(k, "")) for k in (
         "kind", "station_id", "parameter", "parameter_key", "timestamp",
@@ -72,6 +91,7 @@ def collect_alerts(min_severity: str) -> list[dict]:
             "unit": a.get("unit") or "",
             "limit": a.get("limit"),
             "times_limit": a.get("times_limit"),
+            "pct_over_limit": pct_over_limit(a),
             "norm": a.get("norm") or "",
             "message": a.get("message") or "",
             "timestamp": a.get("timestamp") or "",
@@ -93,6 +113,7 @@ def collect_alerts(min_severity: str) -> list[dict]:
             "unit": a.get("unit") or "",
             "limit": a.get("limit"),
             "times_limit": a.get("times_limit"),
+            "pct_over_limit": pct_over_limit(a),
             "norm": a.get("norm") or "",
             "message": (
                 f"{a.get('parameter', '')} = {a.get('value')} {a.get('unit', '')} "
@@ -118,6 +139,10 @@ def format_digest(new_alerts: list[dict], all_alerts: list[dict], include_watch:
             detail += f" (límite {a['limit']})"
         if a.get("times_limit"):
             detail += f" ×{a['times_limit']}"
+        if a.get("pct_over_limit") is not None:
+            pct = float(a["pct_over_limit"])
+            pct_txt = f"{pct:.0f}" if abs(pct) >= 1000 else f"{pct:.1f}" if abs(pct) >= 10 else f"{pct:.2f}"
+            detail += f" (+{pct_txt}% sobre el límite)"
         lines.append(detail)
         if a.get("norm"):
             lines.append(f"  Norma: {a['norm']}")

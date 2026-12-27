@@ -66,6 +66,31 @@
     if (Math.abs(n) >= 100) return n.toFixed(Math.min(1, digits));
     return n.toFixed(digits);
   }
+  function pctExcessOf(a) {
+    if (a && a.pct_over_limit != null && Number.isFinite(Number(a.pct_over_limit))) {
+      return Number(a.pct_over_limit);
+    }
+    if (!a || a.value == null || a.limit == null) return null;
+    const v = Number(a.value), l = Number(a.limit);
+    if (!Number.isFinite(v) || !Number.isFinite(l) || l === 0) return null;
+    const isMin = a.limit_type === "min" || a.limit_type === "baseline_low";
+    return (isMin ? (l - v) : (v - l)) / Math.abs(l) * 100;
+  }
+  function pctExcessText(a) {
+    const p = pctExcessOf(a);
+    if (p == null || !Number.isFinite(p)) return "";
+    const abs = Math.abs(p);
+    const digits = abs >= 1000 ? 0 : abs >= 10 ? 1 : 2;
+    const n = abs.toLocaleString("es-CL", {
+      minimumFractionDigits: digits, maximumFractionDigits: digits
+    });
+    const isMin = a.limit_type === "min" || a.limit_type === "baseline_low";
+    return `${p >= 0 ? "+" : "-"}${n}% ${isMin ? "bajo el mínimo" : "sobre el límite"}`;
+  }
+  function pctExcessSuffix(a) {
+    const t = pctExcessText(a);
+    return t ? ` · <span class="pct-excess">${esc(t)}</span>` : "";
+  }
   function fmtTs(ts) {
     if (!ts) return "—";
     return String(ts).replace("T", " ").slice(0, 16);
@@ -415,7 +440,7 @@
         <div class="main">
           <div class="t1">${esc(a.station_name)}</div>
           <div class="t2">${esc(a.parameter)} = <b>${esc(fmtNum(a.value, 3))} ${esc(a.unit || "")}</b>
-            · ${esc(a.norm || KIND_LABEL[a.kind] || a.kind)}${a.limit != null ? " límite " + esc(fmtNum(a.limit, 3)) : ""}</div>
+            · ${esc(a.norm || KIND_LABEL[a.kind] || a.kind)}${a.limit != null ? " límite " + esc(fmtNum(a.limit, 3)) : ""}${pctExcessSuffix(a)}</div>
           <div class="t3">${esc(KIND_LABEL[a.kind] || a.kind)} · ${esc(fmtTs(a.timestamp))}${a.stale ? " · fuera de vigencia" : ""}</div>
         </div>
         ${badge}
@@ -479,7 +504,7 @@
         <div class="main">
           <div class="t1">${esc(it.station)}</div>
           <div class="t2">${esc(it.parameter)} = <b>${esc(fmtNum(it.value, 3))} ${esc(it.unit || "")}</b>
-            · ${esc(it.norm || "")} límite ${esc(fmtNum(it.limit, 3))}</div>
+            · ${esc(it.norm || "")} límite ${esc(fmtNum(it.limit, 3))}${pctExcessSuffix(it)}</div>
           <div class="t3">${esc(it.ts)}${it.flag ? " · " + esc(it.flag) : ""}</div>
         </div>
         <span class="badge">×${fmtNum(it.times_limit, 1)}</span>
@@ -570,7 +595,7 @@
     const alertsHtml = (st.alerts || []).length ? (st.alerts || []).map((a) => `
       <div class="a ${a.severity === "watch" ? "watch" : ""}${a.stale ? " stale" : ""}">
         <b>${esc(a.severity === "watch" ? "Vigilancia" : "Alerta")}</b> · ${esc(a.message || "")}
-        ${a.times_limit ? `<b> ×${fmtNum(a.times_limit, 1)}</b>` : ""}
+        ${a.times_limit ? `<b> ×${fmtNum(a.times_limit, 1)}</b>` : ""}${pctExcessSuffix(a)}
         <div style="opacity:.75">${esc(a.norm || "")}${a.stale ? " · fuera de la ventana de vigencia" : ""}</div>
       </div>`).join("") : `<div class="empty" style="padding:6px">Sin marcas de umbral ni de línea base.</div>`;
 

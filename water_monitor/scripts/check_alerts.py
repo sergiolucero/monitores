@@ -28,6 +28,21 @@ from common import (
 SEVERITY_RANK = {"alert": 3, "watch": 2, "ok": 1, "nodata": 0}
 
 
+def pct_over_limit(value, limit, limit_type=None):
+    """Porcentaje de exceso (o déficit, si el límite es mínimo) sobre el límite."""
+    try:
+        v, l = float(value), float(limit)
+    except (TypeError, ValueError):
+        return None
+    if l == 0:
+        return None
+    if limit_type in ("min", "baseline_low"):
+        pct = (l - v) / abs(l) * 100
+    else:
+        pct = (v - l) / abs(l) * 100
+    return round(pct, 2)
+
+
 def compatible_units(reading_unit: str, limit_unit: str) -> bool:
     a = (reading_unit or "").lower().replace("µ", "u")
     b = (limit_unit or "").lower().replace("µ", "u")
@@ -101,6 +116,11 @@ def evaluate_reading(rd: dict, st: dict, idx, baseline: dict | None):
             "norm": lim["norm"],
             "area": lim.get("area"),
             "times_limit": round(times, 2) if times else None,
+            "pct_over_limit": pct_over_limit(
+                value,
+                hi if (hi is not None and value > hi) else lo,
+                "max" if (hi is not None and value > hi) else "min",
+            ),
             "timestamp": rd.get("timestamp"),
             "source": rd.get("source"),
             "censored": censored,
@@ -134,6 +154,7 @@ def evaluate_reading(rd: dict, st: dict, idx, baseline: dict | None):
             "limit_type": "alert_threshold",
             "norm": "capa de alertas DGA Red Hidrométrica",
             "times_limit": None,
+            "pct_over_limit": pct_over_limit(value, rd.get("alert_code"), "max"),
             "timestamp": rd.get("timestamp"),
             "source": rd.get("source"),
             "message": (f"Alerta hidrométrica DGA activa en {st['name']} "
@@ -165,6 +186,7 @@ def evaluate_reading(rd: dict, st: dict, idx, baseline: dict | None):
                 "unit": unit, "value": value, "limit": round(hi, 4),
                 "limit_type": "baseline_high", "norm": "línea base DGA 2020-2025",
                 "times_limit": round(value / hi, 2) if hi else None,
+                "pct_over_limit": pct_over_limit(value, hi, "max"),
                 "timestamp": rd.get("timestamp"), "source": rd.get("source"),
                 "message": (f"{rd.get('parameter')} = {value} {unit or ''} "
                             f"sobre la banda histórica (media+2σ / p95 = {round(hi, 4)})"),
@@ -180,6 +202,7 @@ def evaluate_reading(rd: dict, st: dict, idx, baseline: dict | None):
                 "unit": unit, "value": value, "limit": round(lo, 4),
                 "limit_type": "baseline_low", "norm": "línea base DGA 2020-2025",
                 "times_limit": round(lo / value, 2) if value else None,
+                "pct_over_limit": pct_over_limit(value, lo, "min"),
                 "timestamp": rd.get("timestamp"), "source": rd.get("source"),
                 "message": (f"{rd.get('parameter')} = {value} {unit or ''} "
                             f"bajo la banda histórica (media-2σ / p05 = {round(lo, 4)})"),
