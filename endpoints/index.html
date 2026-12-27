@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Endpoints de datos · OpenWAQ Chile</title>
+<style>
+  :root {
+    --bg: #f4f7fa; --panel: #fff; --ink: #0f172a; --muted: #64748b;
+    --line: #e2e8f0; --water: #0b6bcb; --water-dark: #062b52;
+    --air: #0284c7; --alert: #dc2626; --watch: #d97706; --ok: #16a34a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
+    display: flex; flex-direction: column;
+  }
+  .credit-bar {
+    position: sticky; top: 0; z-index: 3000;
+    background: linear-gradient(90deg, #062b52, #0b6bcb);
+    color: #fff; text-align: center;
+    font-size: 13px; font-weight: 700; letter-spacing: .2px;
+    padding: 7px 12px; box-shadow: 0 2px 8px rgba(15, 23, 42, .28);
+  }
+  .credit-bar a { color: #fde68a; text-decoration: none; }
+  .credit-bar a:hover { text-decoration: underline; }
+  header {
+    padding: 30px 24px 42px; color: #fff;
+    background: linear-gradient(120deg, #062b52 0%, #0b6bcb 48%, #0284c7 100%);
+  }
+  header .wrap { max-width: 1080px; margin: 0 auto; }
+  .eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: 1.4px; opacity: .8; font-weight: 700; }
+  header h1 { margin: 6px 0 8px; font-size: 30px; letter-spacing: -.4px; }
+  header p { margin: 0; max-width: 760px; font-size: 14px; line-height: 1.55; opacity: .92; }
+  .nav-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .nav-links a {
+    color: #fff; text-decoration: none; font-size: 12px; font-weight: 600;
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25);
+    border-radius: 999px; padding: 5px 12px;
+  }
+  .nav-links a:hover { background: rgba(255,255,255,.24); }
+  main { flex: 1; width: 100%; max-width: 1080px; margin: -24px auto 0; padding: 0 24px 34px; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; box-shadow: 0 2px 4px rgba(15,23,42,.05), 0 14px 30px rgba(15,23,42,.08);
+    padding: 16px 18px; margin-bottom: 16px;
+  }
+  .panel h2 { margin: 0 0 4px; font-size: 16px; }
+  .panel .sub { margin: 0 0 12px; font-size: 12px; color: var(--muted); line-height: 1.45; }
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    margin-bottom: 12px;
+  }
+  .toolbar input {
+    flex: 1 1 260px; max-width: 420px; padding: 8px 11px; font-size: 13px;
+    border: 1px solid var(--line); border-radius: 9px; font-family: inherit;
+  }
+  .toolbar .hint { font-size: 11.5px; color: var(--muted); }
+  .base-url {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px; background: #f1f5f9; border: 1px solid var(--line);
+    border-radius: 7px; padding: 5px 8px; color: #334155;
+  }
+  .group-title {
+    margin: 16px 0 6px; font-size: 11px; text-transform: uppercase;
+    letter-spacing: .8px; color: var(--muted); font-weight: 800;
+  }
+  .group-title:first-child { margin-top: 0; }
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th {
+    text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .6px;
+    color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  td { padding: 8px; border-bottom: 1px solid #eef2f7; vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td.ep { min-width: 300px; }
+  code, .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+  }
+  td.ep code { color: #0b3d6b; }
+  td.ep a { color: inherit; text-decoration: none; }
+  td.ep a:hover code { text-decoration: underline; }
+  .desc { color: #475569; font-size: 12px; line-height: 1.45; min-width: 200px; }
+  .pill {
+    display: inline-block; font-size: 10px; font-weight: 800; padding: 1px 7px;
+    border-radius: 999px; white-space: nowrap;
+  }
+  .pill.hourly { background: #dbeafe; color: #1e40af; }
+  .pill.monthly { background: #ede9fe; color: #5b21b6; }
+  .pill.static { background: #e2e8f0; color: #475569; }
+  .pill.ok { background: #dcfce7; color: #166534; }
+  .pill.login { background: #fef3c7; color: #92400e; }
+  .pill.blocked { background: #fee2e2; color: #991b1b; }
+  .pill.openaq { background: #f3e8ff; color: #6b21a8; }
+  .pill.dga { background: #dbeafe; color: #1e40af; }
+  .pill.sinca { background: #e0f2fe; color: #075985; }
+  .pill.zenodo { background: #dcfce7; color: #166534; }
+  button.copy {
+    margin-left: 6px; border: 1px solid #cbd5e1; background: #f8fafc;
+    color: #334155; font-family: inherit; font-size: 10px; font-weight: 700;
+    border-radius: 6px; padding: 2px 6px; cursor: pointer; white-space: nowrap;
+  }
+  button.copy:hover { background: #e2e8f0; }
+  button.copy.done { background: #dcfce7; border-color: #86efac; color: #166534; }
+  .notes { font-size: 12px; color: #475569; line-height: 1.55; }
+  .notes ul { margin: 6px 0 0; padding-left: 18px; }
+  .notes li { margin-bottom: 4px; }
+  .notes a { color: #0369a1; }
+  footer { padding: 10px 24px 26px; text-align: center; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+  footer a { color: #0369a1; }
+  .empty-row td { text-align: center; color: var(--muted); padding: 16px; }
+  @media (max-width: 700px) {
+    header { padding: 24px 16px 36px; }
+    header h1 { font-size: 24px; }
+    main { padding: 0 14px 24px; }
+    .credit-bar { font-size: 11.5px; padding: 6px 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="credit-bar" role="banner" aria-label="Crédito">Monitor Agua+Aire creado por Sergio Lucero (<a href="https://quant.cl" target="_blank" rel="noopener">Quant.cl</a>)</div>
+
+<header>
+  <div class="wrap">
+    <div class="eyebrow">OpenWAQ Chile · github.com/sergiolucero/monitores</div>
+    <h1>Endpoints de datos</h1>
+    <p>
+      Catálogo de todos los endpoints públicos del monitor (JSON y GeoJSON estáticos) y de las
+      fuentes externas que consultan los scripts de actualización. Todos los endpoints del sitio
+      son <b>GET</b>, no requieren clave y se sirven desde GitHub Pages.
+    </p>
+    <div class="nav-links">
+      <a href="../">← Inicio</a>
+      <a href="../water_monitor/">Monitor de Agua</a>
+      <a href="../air_monitor/">Monitor de Aire</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="panel">
+    <div class="toolbar">
+      <input id="filter" type="search" placeholder="Filtrar endpoints, descripción o fuente…" aria-label="Filtrar endpoints" />
+      <span class="hint">URL base de producción:</span>
+      <span class="base-url">https://sergiolucero.github.io/monitores/</span>
+    </div>
+
+    <div class="group-title">Sitio (páginas HTML)</div>
+    <div class="tbl-wrap">
+      <table id="pagesTable">
+        <thead><tr><th>Endpoint</th><th>Descripción</th><th>Formato</th></tr></thead>
+        <tbody>
+          <tr data-search="inicio principal water air monitor">
+            <td class="ep"><a href="../"><code>/</code></a><button class="copy" data-copy="/">Copiar</button></td>
+            <td class="desc">Página de inicio con mini-KPI en vivo de agua y aire y mayores alertas activas.</td>
+            <td><span class="pill static">HTML</span></td>
+          </tr>
+          <tr data-search="monitor agua water santiago">
+            <td class="ep"><a href="../water_monitor/"><code>/water_monitor/</code></a><button class="copy" data-copy="water_monitor/">Copiar</button></td>
+            <td class="desc">Monitor de agua: Santiago por defecto + 5 regiones, mapa Leaflet, alertas e hidrología de cuencas.</td>
+            <td><span class="pill static">HTML</span></td>
+          </tr>
+          <tr data-search="monitor aire air sinca openaq">
+            <td class="ep"><a href="../air_monitor/"><code>/air_monitor/</code></a><button class="copy" data-copy="air_monitor/">Copiar</button></td>
+            <td class="desc">Monitor de aire SINCA con ICAP, guías OMS 24 h y contraste OpenAQ.</td>
+            <td><span class="pill static">HTML</span></td>
+          </tr>
+          <tr data-search="endpoints catalogo api documentacion">
+            <td class="ep"><a href="./"><code>/endpoints/</code></a><button class="copy" data-copy="endpoints/">Copiar</button></td>
+            <td class="desc">Esta página: catálogo de endpoints del sitio y fuentes externas.</td>
+            <td><span class="pill static">HTML</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="group-title">Datos de agua · JSON estático y GeoJSON</div>
+    <div class="tbl-wrap">
+      <table id="waterTable">
+        <thead><tr><th>Endpoint</th><th>Descripción</th><th>Actualización</th><th>Formato</th></tr></thead>
+        <tbody>
+          <tr data-search="cities ciudades registro capas">
+            <td class="ep"><a href="../water_monitor/data/cities.json"><code>water_monitor/data/cities.json</code></a><button class="copy" data-copy="water_monitor/data/cities.json">Copiar</button></td>
+            <td class="desc">Registro de las 6 ciudades (región, cuencas, centro, zoom, bbox, foco) y de los tres niveles de datos.</td>
+            <td><span class="pill static">Manual</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+          <tr data-search="latest santiago snapshot instantanea">
+            <td class="ep"><a href="../water_monitor/data/latest/santiago.json"><code>water_monitor/data/latest/{ciudad}.json</code></a><button class="copy" data-copy="water_monitor/data/latest/santiago.json">Copiar</button></td>
+            <td class="desc">Instantánea consolidada por ciudad: estaciones, lecturas, series, KPIs y alertas. Ciudades: <code>santiago</code>, <code>antofagasta</code>, <code>valparaiso</code>, <code>la_serena</code>, <code>concepcion</code>, <code>puerto_montt</code>.</td>
+            <td><span class="pill hourly">Horaria / mensual</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+          <tr data-search="stations estaciones catalogo dga calidad">
+            <td class="ep"><a href="../water_monitor/data/stations/santiago_stations.json"><code>water_monitor/data/stations/{ciudad}_stations.json</code></a><button class="copy" data-copy="water_monitor/data/stations/santiago_stations.json">Copiar</button></td>
+            <td class="desc">Catálogo de estaciones de calidad de aguas DGA por región (ArcGIS FeatureServer, paginado).</td>
+            <td><span class="pill hourly">Horaria</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+          <tr data-search="stations_geo geojson mapa leaflet estaciones">
+            <td class="ep"><a href="../water_monitor/data/stations_geo.json"><code>water_monitor/data/stations_geo.json</code></a><button class="copy" data-copy="water_monitor/data/stations_geo.json">Copiar</button></td>
+            <td class="desc">GeoJSON <code>FeatureCollection</code> con todas las estaciones de agua para el mapa Leaflet (id, ciudad, nombre, fuente, tipo, estado, última lectura, nº lecturas y alertas).</td>
+            <td><span class="pill hourly">Horaria</span></td>
+            <td><span class="pill static">GeoJSON</span></td>
+          </tr>
+          <tr data-search="alerts alertas kpis superaciones">
+            <td class="ep"><a href="../water_monitor/data/alerts.json"><code>water_monitor/data/alerts.json</code></a><button class="copy" data-copy="water_monitor/data/alerts.json">Copiar</button></td>
+            <td class="desc">KPIs por ciudad, lista global de alertas activas (superaciones, anomalías, alertas hidrométricas) y superaciones recientes.</td>
+            <td><span class="pill hourly">Horaria</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+          <tr data-search="standards normas limites ds 53 nch 1333">
+            <td class="ep"><a href="../water_monitor/data/standards.json"><code>water_monitor/data/standards.json</code></a><button class="copy" data-copy="water_monitor/data/standards.json">Copiar</button></td>
+            <td class="desc">Límites normativos DS 53/2013 (MP-1, MP-2, LA-1) y NCh 1333 de riego, con unidad, mínimo/máximo y fuente.</td>
+            <td><span class="pill monthly">Mensual</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+          <tr data-search="live dga_alertas red hidrometrica alertas caudal">
+            <td class="ep"><a href="../water_monitor/data/live/dga_alertas.json"><code>water_monitor/data/live/dga_alertas.json</code></a><button class="copy" data-copy="water_monitor/data/live/dga_alertas.json">Copiar</button></td>
+            <td class="desc">Capa en vivo de la Red Hidrométrica / ALERTAS DGA (caudal, nivel, índice de alerta).</td>
+            <td><span class="pill hourly">Horaria</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+          <tr data-search="live dga_embalses embalses reservas">
+            <td class="ep"><a href="../water_monitor/data/live/dga_embalses.json"><code>water_monitor/data/live/dga_embalses.json</code></a><button class="copy" data-copy="water_monitor/data/live/dga_embalses.json">Copiar</button></td>
+            <td class="desc">Capa de embalses y lagos DGA (nivel en m, volumen en hm³).</td>
+            <td><span class="pill hourly">Horaria</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+          <tr data-search="live fetch_meta estado descargas">
+            <td class="ep"><a href="../water_monitor/data/live/fetch_meta.json"><code>water_monitor/data/live/fetch_meta.json</code></a><button class="copy" data-copy="water_monitor/data/live/fetch_meta.json">Copiar</button></td>
+            <td class="desc">Bitácora de la última ejecución de <code>fetch_dga.py</code>: hora de descarga y resultado ok/error por ciudad y capa.</td>
+            <td><span class="pill hourly">Horaria</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+          <tr data-search="history baseline_stats linea base">
+            <td class="ep"><a href="../water_monitor/data/history/baseline_stats.json"><code>water_monitor/data/history/baseline_stats.json</code></a><button class="copy" data-copy="water_monitor/data/history/baseline_stats.json">Copiar</button></td>
+            <td class="desc">Estadísticas históricas por parámetro y estación (p05–p95, media ± 2σ) usadas para detectar anomalías.</td>
+            <td><span class="pill monthly">Mensual</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+          <tr data-search="history recent_exceedances superaciones recientes">
+            <td class="ep"><a href="../water_monitor/data/history/recent_exceedances.json"><code>water_monitor/data/history/recent_exceedances.json</code></a><button class="copy" data-copy="water_monitor/data/history/recent_exceedances.json">Copiar</button></td>
+            <td class="desc">Superaciones recientes del registro validado (ventana móvil) con veces sobre el límite y marca de vigencia.</td>
+            <td><span class="pill hourly">Horaria</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+          <tr data-search="hydrology hidrologia cuenca mapocho maipo caudal lluvia derrame">
+            <td class="ep"><a href="../water_monitor/data/hydrology.json"><code>water_monitor/data/hydrology.json</code></a><button class="copy" data-copy="water_monitor/data/hydrology.json">Copiar</button></td>
+            <td class="desc">Hidrología cuenca Maipo–Mapocho: cadena de estaciones, caudales históricos p10/p50/p90, lluvia 30 d, series de 60 días y sustancias para el simulador de derrames.</td>
+            <td><span class="pill monthly">Mensual</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="group-title">Datos de aire · JSON estático</div>
+    <div class="tbl-wrap">
+      <table id="airTable">
+        <thead><tr><th>Endpoint</th><th>Descripción</th><th>Actualización</th><th>Formato</th></tr></thead>
+        <tbody>
+          <tr data-search="air aire sinca mma estaciones icap">
+            <td class="ep"><a href="../air_monitor/data/air.json"><code>air_monitor/data/air.json</code></a><button class="copy" data-copy="air_monitor/data/air.json">Copiar</button></td>
+            <td class="desc">Instantánea nacional SINCA (121 estaciones, 15 regiones): KPIs, guías OMS, series horarias, ICAP y alertas 24 h.</td>
+            <td><span class="pill hourly">Horaria</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+          <tr data-search="openaq aire contraste">
+            <td class="ep"><a href="../air_monitor/data/openaq.json"><code>air_monitor/data/openaq.json</code></a><button class="copy" data-copy="air_monitor/data/openaq.json">Copiar</button></td>
+            <td class="desc">Estaciones OpenAQ alrededor de las seis ciudades de estudio para contraste con SINCA.</td>
+            <td><span class="pill hourly">Horaria</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Fuentes externas consultadas por los scripts</h2>
+    <p class="sub">
+      Endpoints de terceros que usan <code>fetch_dga.py</code>, <code>build_static_data.py</code>,
+      <code>fetch_air.py</code> y <code>fetch_openaq.py</code>. No forman parte del sitio; se listan para
+      trazabilidad y reproducción local.
+    </p>
+    <div class="tbl-wrap">
+      <table id="sourcesTable">
+        <thead><tr><th>Endpoint</th><th>Fuente / descripción</th><th>Acceso</th><th>Frescura</th></tr></thead>
+        <tbody>
+          <tr data-search="sinca mma aire json listadomapa2k19">
+            <td class="ep"><span class="mono">https://sinca.mma.gob.cl/index.php/json/listadomapa2k19/</span></td>
+            <td class="desc">SINCA (MMA): JSON nacional de estaciones y series horarias de aire. También se consulta directo desde el navegador (CORS habilitado).</td>
+            <td><span class="pill sinca">Sin clave</span> <span class="pill ok">Público</span></td>
+            <td><span class="pill hourly">Horaria</span></td>
+          </tr>
+          <tr data-search="openaq api v3 locations latest measurements">
+            <td class="ep"><span class="mono">https://api.openaq.org/v3/locations</span><br />
+              <span class="mono">https://api.openaq.org/v3/locations/{id}/latest</span><br />
+              <span class="mono">https://api.openaq.org/v3/sensors/{id}/measurements</span></td>
+            <td class="desc">OpenAQ v3 (solo aire): búsqueda por coordenadas y radio 25 km, última lectura y mediciones por sensor.</td>
+            <td><span class="pill openaq">X-API-Key gratis</span> <span class="pill ok">Verificado</span></td>
+            <td><span class="pill hourly">Horaria</span></td>
+          </tr>
+          <tr data-search="openaq s3 archive csv gz">
+            <td class="ep"><span class="mono">https://openaq-data-archive.s3.amazonaws.com/records/csv.gz/locationid={id}/year={Y}/month={M}/location-{id}-{YMMDD}.csv.gz</span></td>
+            <td class="desc">Archivo histórico abierto de OpenAQ en S3 (sin clave, requiere IDs de ubicación).</td>
+            <td><span class="pill openaq">Sin clave</span> <span class="pill ok">Verificado</span></td>
+            <td><span class="pill static">Histórico</span></td>
+          </tr>
+          <tr data-search="dga calidad aguas arcgis feature server">
+            <td class="ep"><span class="mono">https://services3.arcgis.com/aSoEm9TBK2shtWjP/arcgis/rest/services/Estaciones_de_Calidad_de_Aguas/FeatureServer/0/query</span></td>
+            <td class="desc">DGA – catálogo de estaciones de calidad de aguas (COD_BNA, nombre, cuenca, lat/lon, tipo, parámetros).</td>
+            <td><span class="pill dga">Sin clave</span> <span class="pill ok">Verificado</span></td>
+            <td><span class="pill static">Catálogo</span></td>
+          </tr>
+          <tr data-search="dga alertas red hidrometrica mop arcgis">
+            <td class="ep"><span class="mono">https://rest-sit.mop.gob.cl/arcgis/rest/services/DGA/ALERTAS/MapServer/0/query</span></td>
+            <td class="desc">DGA – Red Hidrométrica / ALERTAS (caudal, nivel, código e índice de alerta).</td>
+            <td><span class="pill dga">Sin clave</span> <span class="pill ok">Verificado</span></td>
+            <td><span class="pill hourly">Casi tiempo real</span></td>
+          </tr>
+          <tr data-search="dga embalses estacion embalse lagos nivel volumen">
+            <td class="ep"><span class="mono">https://rest-sit.mop.gob.cl/arcgis/rest/services/DGA/ESTACION_EMBALSE/MapServer/0/query</span></td>
+            <td class="desc">DGA – estaciones de embalses y lagos (nivel en m, volumen en hm³).</td>
+            <td><span class="pill dga">Sin clave</span> <span class="pill ok">Verificado</span></td>
+            <td><span class="pill static">Periódica</span></td>
+          </tr>
+          <tr data-search="zenodo mapocho registro curado sma 2026">
+            <td class="ep"><span class="mono">https://zenodo.org/api/records/25573961/files/mapocho_datos_y_codigo.zip/content</span></td>
+            <td class="desc">Zenodo 10.5281/zenodo.25573961 (CC-BY-4.0): registro curado Mapocho 2026 (SMA), red DGA 2020–2025, sensores 30 min, caudal/lluvia y límites.</td>
+            <td><span class="pill zenodo">Sin clave</span> <span class="pill ok">Verificado</span></td>
+            <td><span class="pill monthly">Mensual</span></td>
+          </tr>
+          <tr data-search="gemstat unep agua portal login">
+            <td class="ep"><span class="mono">https://gemstat.org/data/</span></td>
+            <td class="desc">GEMStat (UNEP GEMS/Water): química global de estaciones. Requiere registro; en este repositorio se incorpora mediante exportación CSV manual con <code>process_gemstat.py</code>.</td>
+            <td><span class="pill login">Login / CSV manual</span></td>
+            <td><span class="pill static">Variable</span></td>
+          </tr>
+          <tr data-search="sma ssa api login">
+            <td class="ep"><span class="mono">https://api-ssa.sma.gob.cl/api/v1/</span><br /><span class="mono">https://ssa.sma.gob.cl</span></td>
+            <td class="desc">SMA – Sistema de Seguimiento Ambiental: fuente primaria de reportes de cumplimiento; API tras ClaveÚnica (sin acceso anónimo).</td>
+            <td><span class="pill login">Login ClaveÚnica</span></td>
+            <td><span class="pill static">Según reporte</span></td>
+          </tr>
+          <tr data-search="dga bna sat snia mop">
+            <td class="ep"><span class="mono">https://snia.mop.gob.cl/BNAConsultas/reportes</span><br /><span class="mono">https://snia.mop.gob.cl/sat/site/informes/mapas/mapas.xhtml</span></td>
+            <td class="desc">DGA – Banco Nacional de Aguas y SAT: consultas históricas e informes hidrométricos; bloqueados a clientes script (usar navegador o exportación manual).</td>
+            <td><span class="pill blocked">Bloqueado a scripts</span></td>
+            <td><span class="pill static">Variable / diaria</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Notas de uso</h2>
+    <div class="notes">
+      <ul>
+        <li>Todos los endpoints estáticos son <b>GET</b> y se sirven con <code>Content-Type: application/json</code> desde GitHub Pages. Los navegadores los consultan con <code>cache: "no-store"</code>.</li>
+        <li>Las rutas son relativas a la raíz del sitio; en local funcionan con <code>python -m http.server 8000</code> desde la raíz del repositorio (no uses <code>file://</code>).</li>
+        <li>Frecuencia de actualización: <code>update-water.yml</code> corre cada hora a los <code>:15 UTC</code> (trabajo en vivo) y el día 1 a las <code>04:30 UTC</code> (línea base mensual); <code>update-air.yml</code> corre cada hora a los <code>:25 UTC</code>.</li>
+        <li>Licencias y atribución: Zenodo 10.5281/zenodo.25573961 es CC-BY-4.0 (Galbán-Malagón, Pozo, Pérez-Matus, Chiang, Bahamonde, Rodríguez-Jorquera 2026); capas DGA/MOP son datos abiertos del Estado de Chile; OpenAQ es CC-BY 4.0 por fuente. Ver <a href="../SOURCES.md">SOURCES.md</a>.</li>
+        <li>Los valores censurados (<code>bajo_ld = 1</code>) son límites de reporte del laboratorio, no mediciones; el monitor los trata como vigilancia, no alerta.</li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<footer>
+  Monitor Agua+Aire creado por Sergio Lucero (Quant.cl) ·
+  <a href="../">Inicio</a> · <a href="../water_monitor/">Agua</a> ·
+  <a href="../air_monitor/">Aire</a> · <a href="https://github.com/sergiolucero/monitores">GitHub</a>
+</footer>
+
+<script>
+(() => {
+  const BASE = "https://sergiolucero.github.io/monitores/";
+  const filter = document.getElementById("filter");
+  const rows = Array.from(document.querySelectorAll("tbody tr[data-search]"));
+
+  filter.addEventListener("input", () => {
+    const q = filter.value.trim().toLowerCase();
+    rows.forEach((tr) => {
+      const hay = (tr.dataset.search + " " + tr.textContent).toLowerCase();
+      tr.style.display = !q || hay.includes(q) ? "" : "none";
+    });
+    document.querySelectorAll("table").forEach((tbl) => {
+      const tbody = tbl.querySelector("tbody");
+      const visible = Array.from(tbody.querySelectorAll("tr")).filter((tr) => tr.style.display !== "none");
+      let empty = tbody.querySelector(".empty-row");
+      if (!visible.length) {
+        if (!empty) {
+          empty = document.createElement("tr");
+          empty.className = "empty-row";
+          empty.innerHTML = '<td colspan="4">Sin resultados para el filtro.</td>';
+          tbody.appendChild(empty);
+        }
+      } else if (empty) {
+        empty.remove();
+      }
+    });
+  });
+
+  document.querySelectorAll("button.copy").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const url = BASE + btn.dataset.copy;
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch (err) {
+        const ta = document.createElement("textarea");
+        ta.value = url;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      const old = btn.textContent;
+      btn.textContent = "Copiado";
+      btn.classList.add("done");
+      setTimeout(() => { btn.textContent = old; btn.classList.remove("done"); }, 1400);
+    });
+  });
+})();
+</script>
+</body>
+</html>
