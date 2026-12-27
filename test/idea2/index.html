@@ -13,7 +13,7 @@
   <div class="wrap">
     <div class="eyebrow">Prototipo en revisión · test/idea2/</div>
     <h1>Idea 2 · Pronóstico de crecidas y dilución de derrames</h1>
-    <p>Pronóstico abierto de lluvia Open-Meteo + caudales históricos DGA para estimar 72 h de caudal y cómo cambia la dilución de un derrame en la cuenca Maipo–Mapocho.</p>
+    <p>Pronóstico abierto de lluvia (92 días previos + 16 días futuros) y caudal GloFAS (92 días previos + 90 días proyectados) de Open-Meteo, escalado a la referencia DGA local para estimar la dilución de un derrame en la cuenca Maipo–Mapocho.</p>
     <div class="nav-links">
       <a href="../../">← Inicio</a>
       <a href="../">Todas las ideas</a>
@@ -25,12 +25,13 @@
   <div class="panel">
     <span class="pill review">Pendiente de aprobación</span>
     <span class="pill info">Open-Meteo · sin clave</span>
+    <span class="pill info">GloFAS · 184 días</span>
     <span class="pill mute">Modelo ilustrativo</span>
-    <h2 style="margin-top:10px">Pronóstico 72 h y simulador de dilución</h2>
-    <p class="sub">El caudal proyectado usa el p10/p50/p90 histórico de la estación y un multiplicador simple por lluvia acumulada de 24 h (modelo ilustrativo, no hidrológico oficial). La concentración de derrame usa mezcla completa C = M / (3,6 · Q · duración_h).</p>
+    <h2 style="margin-top:10px">Pronóstico extendido y simulador de dilución</h2>
+    <p class="sub">La lluvia diaria viene de Open-Meteo (92 días pasados + 16 días de pronóstico). El caudal proyectado usa la serie diaria GloFAS de Open-Meteo Flood (92 días pasados + 90 días futuros) y le aplica la forma temporal del modelo al p10/p50/p90 histórico DGA de la estación. La concentración de derrame usa mezcla completa C = M / (3,6 · Q · duración_h).</p>
     <div class="controls">
       <label>Estación / nodo de la cuenca<select id="node"></select></label>
-      <label>Escenario de caudal base
+      <label>Referencia DGA de caudal
         <select id="scenario">
           <option value="p50" selected>Mediana histórica (p50)</option>
           <option value="p10">Estiaje (p10)</option>
@@ -42,11 +43,11 @@
       <label>Duración del aporte (h)<input id="duration" type="number" min="0.1" step="1" value="24" /></label>
       <button type="button" class="btn" id="reload">Actualizar pronóstico</button>
     </div>
-    <div id="status" class="banner">Cargando hidrología y pronóstico Open-Meteo…</div>
+    <div id="status" class="banner">Cargando hidrología, lluvia y caudal GloFAS de Open-Meteo…</div>
     <div class="kpis" id="kpis"></div>
     <div class="grid two">
       <div class="card">
-        <h3>Caudal proyectado 72 h (m³/s) y lluvia horaria</h3>
+        <h3>Caudal proyectado 90 días (GloFAS escalado a DGA) y lluvia diaria</h3>
         <div class="chart-wrap"><canvas id="forecastChart"></canvas></div>
         <div class="note" id="chartNote"></div>
       </div>
@@ -54,7 +55,7 @@
         <h3>Dilución del derrame según caudal proyectado</h3>
         <div class="table-wrap">
           <table class="data" id="spillTable">
-            <thead><tr><th>Horizonte</th><th>Lluvia 24 h</th><th>Caudal</th><th>C. añadida</th><th>vs límite</th><th>Estado</th></tr></thead>
+            <thead><tr><th>Horizonte</th><th>Lluvia diaria</th><th>Caudal</th><th>C. añadida</th><th>vs límite</th><th>Estado</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -69,18 +70,20 @@
       <div class="card">
         <h3>Qué implementa</h3>
         <ul class="doc-list">
-          <li><b>Pronóstico:</b> llama en vivo a <code>api.open-meteo.com</code> (sin clave, CORS abierto) con las coordenadas del nodo seleccionado y <code>forecast_days=4</code>.</li>
-          <li><b>Caudal:</b> parte del p10/p50/p90 de <code>water_monitor/data/hydrology.json</code> y aplica <code>factor = min(4, 1 + 0,04 × lluvia_24h_mm)</code>.</li>
-          <li><b>Alerta de crecida:</b> avisa si la lluvia prevista ≥ 15 mm/24 h o el caudal proyectado ≥ 2× el p50 histórico.</li>
-          <li><b>Dilución:</b> reutiliza masas, duración y límites NCh 1333 / DS 53 de <code>hydrology.json</code>.</li>
+          <li><b>Lluvia:</b> llama en vivo a <code>api.open-meteo.com/v1/forecast</code> (sin clave, CORS abierto) con <code>past_days=92</code>, <code>forecast_days=16</code> y <code>daily=precipitation_sum</code>.</li>
+          <li><b>Caudal:</b> llama a <code>flood-api.open-meteo.com/v1/flood</code> (GloFAS, sin clave) con <code>past_days=92</code>, <code>forecast_days=92</code> y <code>river_discharge</code> + banda <code>p25/p75</code>.</li>
+          <li><b>Escala local:</b> la serie GloFAS se normaliza por su valor de hoy y se multiplica por el p10/p50/p90 DGA de <code>water_monitor/data/hydrology.json</code>, para conservar la escala del caudal local.</li>
+          <li><b>Alerta de crecida:</b> avisa si el caudal proyectado supera 2× la referencia DGA o si la lluvia diaria prevista supera 15 mm.</li>
+          <li><b>Dilución:</b> C = M / (3,6 · Q · duración_h) en horizontes de 0 a 90 días, con límites NCh 1333 / DS 53 de <code>hydrology.json</code>.</li>
         </ul>
       </div>
       <div class="card">
         <h3>Limitaciones y decisión</h3>
         <ul class="doc-list">
-          <li>El modelo lluvia–caudal es una aproximación de sensibilidad, no un modelo calibrado; sirve para revisar la experiencia y luego reemplazarlo por un modelo hidrológico real o pronóstico oficial DGA.</li>
-          <li>Open-Meteo entrega lluvia puntual en la coordenada del nodo; no representa toda la cuenca.</li>
-          <li>Para aprobar: definir si se integra a la sección de hidrología y si se usa Open-Meteo u otra fuente oficial.</li>
+          <li>GloFAS es un modelo hidrológico global de celda amplia: su caudal absoluto puede diferir bastante de la estación DGA local. Por eso se usa solo la <b>forma temporal</b> del pronóstico, reescalada a la referencia local; es un híbrido ilustrativo, no un pronóstico oficial.</li>
+          <li>La lluvia de Open-Meteo es puntual en la coordenada del nodo (no un promedio de cuenca) y los días pasados provienen del modelo, no de pluviómetros DGA.</li>
+          <li>La lluvia futura disponible es de 16 días; para los horizontes posteriores de la tabla se muestra «—».</li>
+          <li>Para aprobar: definir si se integra a la sección de hidrología y si se usa Open-Meteo/GloFAS o una fuente oficial DGA.</li>
         </ul>
       </div>
     </div>
@@ -97,7 +100,8 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmt = (v, d = 2) => (v == null || !Number.isFinite(Number(v))) ? "—" : Number(v).toFixed(d);
-  let hydro = null, forecast = null, chart = null, currentOrigin = null;
+  let hydro = null, weather = null, flood = null, chart = null, currentOrigin = null;
+  let todayIdx = 0, todayStr = "", rainByDate = {}, loadWarnings = [];
 
   function nodeList() {
     if (!hydro || !hydro.chain) return [];
@@ -131,24 +135,90 @@
     return nodeList().find((n) => n.id === id) || nodeList()[0];
   }
 
-  function rain24At(horizonIdx) {
-    if (!forecast || !forecast.hourly) return 0;
-    const p = forecast.hourly.precipitation || [];
-    const end = Math.max(0, horizonIdx);
-    const start = Math.max(0, end - 23);
-    let sum = 0;
-    for (let i = start; i <= end; i++) sum += Number(p[i]) || 0;
-    return sum;
+  function localTodayStr() {
+    try {
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date());
+    } catch (_) {
+      return new Date().toISOString().slice(0, 10);
+    }
   }
 
-  function model(horizonHour) {
-    const node = currentOrigin;
+  function prepareSeries() {
+    if (!flood || !flood.daily || !flood.daily.time || !flood.daily.time.length) {
+      const dates = Array.from({ length: 16 }, (_, i) => {
+        const d = new Date(Date.now() + i * 86400000);
+        return d.toISOString().slice(0, 10);
+      });
+      flood = {
+        daily: {
+          time: dates,
+          river_discharge: dates.map(() => 1),
+          river_discharge_p25: dates.map(() => null),
+          river_discharge_p75: dates.map(() => null)
+        },
+        _fallback: true
+      };
+    }
+    const times = flood.daily.time;
+    todayStr = localTodayStr();
+    let idx = times.indexOf(todayStr);
+    if (idx < 0) {
+      const next = times.findIndex((d) => d >= todayStr);
+      idx = next >= 0 ? next : times.length - 1;
+    }
+    todayIdx = idx;
+    rainByDate = {};
+    if (weather && weather.daily && weather.daily.time && weather.daily.precipitation_sum) {
+      weather.daily.time.forEach((d, i) => {
+        const v = weather.daily.precipitation_sum[i];
+        if (v != null && Number.isFinite(Number(v))) rainByDate[d] = Number(v);
+      });
+    }
+  }
+
+  function rawAt(idx) {
+    const arr = (flood && flood.daily && flood.daily.river_discharge) || [];
+    const v = Number(arr[idx]);
+    return Number.isFinite(v) ? v : NaN;
+  }
+
+  function scenarioBase() {
     const scen = $("scenario").value;
-    const base = Number(node[scen] ?? node.p50 ?? 0);
-    const rain = rain24At(horizonHour);
-    const factor = Math.min(4, 1 + 0.04 * Math.max(0, rain));
-    const q = base * factor;
-    return { base, rain, factor, q };
+    return Number(currentOrigin[scen] ?? currentOrigin.p50 ?? 0);
+  }
+
+  function projectedAt(idx) {
+    const base = scenarioBase();
+    const rawToday = rawAt(todayIdx);
+    const raw = rawAt(idx);
+    const ratio = (Number.isFinite(rawToday) && rawToday > 0 && Number.isFinite(raw)) ? raw / rawToday : 1;
+    const q = base * ratio;
+    const p25 = Number((flood.daily.river_discharge_p25 || [])[idx]);
+    const p75 = Number((flood.daily.river_discharge_p75 || [])[idx]);
+    const low = (Number.isFinite(rawToday) && rawToday > 0 && Number.isFinite(p25)) ? base * p25 / rawToday : null;
+    const high = (Number.isFinite(rawToday) && rawToday > 0 && Number.isFinite(p75)) ? base * p75 / rawToday : null;
+    return { base, raw, rawToday, ratio, q, low, high, date: flood.daily.time[idx] };
+  }
+
+  function forecastRange() {
+    const last = (flood && flood.daily && flood.daily.time) ? flood.daily.time.length - 1 : todayIdx;
+    return { start: todayIdx, end: Math.min(last, todayIdx + 90) };
+  }
+
+  function rainForecastStats() {
+    let total = 0, max = 0, maxDate = null, n = 0, pastTotal = 0, pastMax = 0, pastWetDays = 0;
+    Object.keys(rainByDate).forEach((d) => {
+      const v = rainByDate[d];
+      if (d >= todayStr) {
+        total += v; n += 1;
+        if (v > max) { max = v; maxDate = d; }
+      } else {
+        pastTotal += v;
+        if (v > pastMax) pastMax = v;
+        if (v >= 1) pastWetDays += 1;
+      }
+    });
+    return { total, max, maxDate, n, pastTotal, pastMax, pastWetDays };
   }
 
   function renderKpis() {
@@ -156,68 +226,117 @@
     const sub = currentSubstance();
     const mass = Number($("mass").value) || 0;
     const dur = Number($("duration").value) || 1;
-    const now = model(0);
-    const maxRain = Math.max(...Array.from({ length: 72 }, (_, i) => rain24At(i)));
-    const maxQ = Math.max(...Array.from({ length: 72 }, (_, i) => model(i).q));
+    const now = projectedAt(todayIdx);
+    const { start, end } = forecastRange();
+    let maxQ = -Infinity, maxIdx = start;
+    for (let i = start; i <= end; i++) {
+      const q = projectedAt(i).q;
+      if (q > maxQ) { maxQ = q; maxIdx = i; }
+    }
+    if (!Number.isFinite(maxQ)) maxQ = now.q;
+    const endM = projectedAt(end);
+    const rain = rainForecastStats();
     const cNow = mass / (3.6 * Math.max(now.q, 0.001) * dur);
-    const cMaxQ = mass / (3.6 * Math.max(maxQ, 0.001) * dur);
-    const wetAlert = maxRain >= 15 || maxQ >= 2 * (Number(node.p50) || 0);
+    const wetAlert = maxQ >= 2 * now.base || rain.max >= 15;
+    const factor = Number.isFinite(now.rawToday) && now.rawToday > 0 ? now.base / now.rawToday : null;
+
     const status = $("status");
-    if (wetAlert) {
+    if (flood && flood._fallback) {
+      status.className = "banner alert";
+      status.innerHTML = `⚠️ No se pudo consultar Open-Meteo Flood; se usa una serie plana de respaldo.`;
+    } else if (wetAlert) {
       status.className = "banner warn";
-      status.innerHTML = `⚠️ <b>Posible crecida:</b> lluvia máxima prevista ${fmt(maxRain, 1)} mm/24 h y caudal proyectado hasta ${fmt(maxQ, 2)} m³/s ` +
-        `(${fmt(maxQ / Math.max(Number(node.p50) || 0.001, 0.001), 1)}× el p50 de ${esc(node.short)}). ` +
-        `El derrame de ${fmt(mass, 1)} kg de ${esc(sub.label)} se diluiría hasta ${fmt(cMaxQ, 3)} mg/L (límite ${sub.limit} mg/L).`;
+      status.innerHTML = `⚠️ <b>Posible crecida:</b> caudal proyectado hasta ${fmt(maxQ, 2)} m³/s el ${flood.daily.time[maxIdx]} ` +
+        `(${fmt(maxQ / Math.max(now.base, 0.001), 1)}× la referencia DGA de ${esc(node.short)}) y lluvia máxima prevista ${fmt(rain.max, 1)} mm/día. ` +
+        `El derrame de ${fmt(mass, 1)} kg de ${esc(sub.label)} se diluiría a ${fmt(mass / (3.6 * Math.max(maxQ, 0.001) * dur), 3)} mg/L (límite ${sub.limit} mg/L).`;
     } else {
       status.className = "banner";
-      status.innerHTML = `Sin señal de crecida en las próximas 72 h para <b>${esc(node.short)}</b>: ` +
-        `lluvia máxima ${fmt(maxRain, 1)} mm/24 h; caudal proyectado máximo ${fmt(maxQ, 2)} m³/s.`;
+      status.innerHTML = `Pronóstico Open-Meteo cargado para <b>${esc(node.short)}</b>: GloFAS hoy ` +
+        `${fmt(now.rawToday, 2)} m³/s, reescalado a la referencia DGA (${esc($("scenario").value)} ${fmt(now.base, 2)} m³/s` +
+        `${factor != null ? `, factor ${fmt(factor, 2)}` : ""}). ` +
+        `En 90 días el caudal proyectado máximo es ${fmt(maxQ, 2)} m³/s (${fmt(maxQ / Math.max(now.base, 0.001), 1)}× la referencia) ` +
+        `y la lluvia prevista suma ${fmt(rain.total, 1)} mm en 16 días.`;
     }
+    if (loadWarnings.length) {
+      status.className = "banner warn";
+      status.innerHTML = `⚠️ Sin algunos datos de Open-Meteo (${esc(loadWarnings.join("; "))}). ` + status.innerHTML;
+    }
+
     $("kpis").innerHTML =
-      `<div class="kpi"><span class="k">Caudal base (${esc($("scenario").value)})</span><b>${fmt(now.base, 2)}</b><small>m³/s · ${esc(node.short)}</small></div>` +
-      `<div class="kpi"><span class="k">Caudal ahora</span><b>${fmt(now.q, 2)}</b><small>×${fmt(now.factor, 2)} por lluvia 24 h</small></div>` +
+      `<div class="kpi"><span class="k">Referencia DGA (${esc($("scenario").value)})</span><b>${fmt(now.base, 2)}</b><small>m³/s · GloFAS hoy ${fmt(now.rawToday, 2)} m³/s</small></div>` +
+      `<div class="kpi"><span class="k">Caudal a +90 días</span><b>${fmt(endM.q, 2)}</b><small>m³/s · ×${fmt(endM.ratio, 2)} del inicio; máx ${fmt(maxQ, 2)}</small></div>` +
       `<div class="kpi"><span class="k">C. añadida ahora</span><b>${fmt(cNow, 3)}</b><small>mg/L · ×${fmt(cNow / sub.limit, 2)} del límite</small></div>` +
-      `<div class="kpi"><span class="k">Máx. lluvia 24 h</span><b>${fmt(maxRain, 1)}</b><small>mm en 72 h</small></div>`;
-    $("chartNote").textContent =
-      `Modelo ilustrativo: factor = min(4, 1 + 0,04 × lluvia_24h_mm). ` +
-      `Open-Meteo: ${forecast && forecast.hourly ? forecast.hourly.time[0] : "—"} → ` +
-      `${forecast && forecast.hourly ? forecast.hourly.time[forecast.hourly.time.length - 1] : "—"} (hora local).`;
+      `<div class="kpi"><span class="k">Lluvia 16 días</span><b>${fmt(rain.total, 1)}</b><small>mm · máx ${fmt(rain.max, 1)} mm/día; 92 d previos: ${fmt(rain.pastTotal, 0)} mm</small></div>`;
+    $("chartNote").innerHTML =
+      `Serie GloFAS Open-Meteo: ${flood.daily.time[0]} → ${flood.daily.time[flood.daily.time.length - 1]} (${flood.daily.time.length} días; la línea vertical marca hoy, ${todayStr}). ` +
+      `El caudal se normaliza por el valor GloFAS de hoy y se multiplica por la referencia DGA local (${fmt(now.base, 2)} m³/s); ` +
+      `la banda sombreada usa p25–p75 del ensamble GloFAS reescalado. ` +
+      `Lluvia diaria Open-Meteo: ${weather && weather.daily ? weather.daily.time.length : 0} días (92 pasados + 16 de pronóstico).`;
     $("spillNote").textContent =
       `C = M / (3,6 · Q · duración_h). M=${fmt(mass, 1)} kg, duración=${fmt(dur, 1)} h, límite=${sub.limit} mg/L (${sub.norm}). ` +
       `Mezcla completa ilustrativa; no incluye transporte, adsorción ni tiempos de viaje.`;
     return { sub, mass, dur };
   }
 
+  const todayLinePlugin = {
+    id: "todayLine",
+    afterDatasetsDraw(c) {
+      if (!flood || !flood.daily || !flood.daily.time || !c.chartArea) return;
+      const meta = c.getDatasetMeta(c.data.datasets.length - 1);
+      const pt = meta && meta.data ? meta.data[todayIdx] : null;
+      if (!pt) return;
+      const ctx = c.ctx;
+      ctx.save();
+      ctx.beginPath();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = "#7c3aed";
+      ctx.lineWidth = 1.5;
+      ctx.moveTo(pt.x, c.chartArea.top);
+      ctx.lineTo(pt.x, c.chartArea.bottom);
+      ctx.stroke();
+      ctx.fillStyle = "#7c3aed";
+      ctx.font = "10px sans-serif";
+      ctx.fillText("Hoy", Math.min(pt.x + 4, c.chartArea.right - 24), c.chartArea.top + 10);
+      ctx.restore();
+    }
+  };
+
   function drawChart() {
     const labels = [];
-    const qData = [];
-    const rainData = [];
-    if (forecast && forecast.hourly && forecast.hourly.time) {
-      for (let i = 0; i < Math.min(72, forecast.hourly.time.length); i++) {
-        labels.push(forecast.hourly.time[i].slice(5, 16).replace("T", " "));
-        qData.push(Number(model(i).q.toFixed(3)));
-        rainData.push(Number((forecast.hourly.precipitation[i] || 0).toFixed(2)));
-      }
+    const qData = [], lowData = [], highData = [], rainData = [];
+    if (flood && flood.daily && flood.daily.time) {
+      flood.daily.time.forEach((d, i) => {
+        labels.push(d.slice(5));
+        const p = projectedAt(i);
+        qData.push(Number(p.q.toFixed(3)));
+        lowData.push(p.low != null ? Number(p.low.toFixed(3)) : null);
+        highData.push(p.high != null ? Number(p.high.toFixed(3)) : null);
+        rainData.push(rainByDate[d] != null ? Number(rainByDate[d].toFixed(2)) : null);
+      });
     }
     if (chart) chart.destroy();
-    const node = currentOrigin;
     chart = new Chart($("forecastChart"), {
       type: "bar",
       data: {
         labels,
         datasets: [
-          { type: "bar", label: "Lluvia (mm/h)", data: rainData, backgroundColor: "rgba(2,132,199,.35)", yAxisID: "y1", barPercentage: 0.8 },
-          { type: "line", label: "Caudal proyectado (m³/s)", data: qData, borderColor: "#0b6bcb", backgroundColor: "rgba(11,107,203,.10)", borderWidth: 2, tension: 0.25, pointRadius: 0, yAxisID: "y", fill: true }
+          { type: "bar", label: "Lluvia diaria (mm)", data: rainData, backgroundColor: "rgba(2,132,199,.35)", yAxisID: "y1", barPercentage: 0.85, categoryPercentage: 0.85, order: 3 },
+          { type: "line", label: "Banda GloFAS p25–p75 (m³/s)", data: highData, borderWidth: 0, pointRadius: 0, fill: false, yAxisID: "y", tension: 0.25, order: 2 },
+          { type: "line", label: "Banda p25–p75", data: lowData, borderWidth: 0, pointRadius: 0, fill: "-1", backgroundColor: "rgba(11,107,203,.15)", yAxisID: "y", tension: 0.25, order: 2 },
+          { type: "line", label: "Caudal proyectado (m³/s)", data: qData, borderColor: "#0b6bcb", backgroundColor: "rgba(11,107,203,.10)", borderWidth: 2, tension: 0.25, pointRadius: 0, fill: false, yAxisID: "y", order: 1 }
         ]
       },
+      plugins: [todayLinePlugin],
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
         interaction: { mode: "index", intersect: false },
-        plugins: { legend: { labels: { font: { size: 10 } } } },
+        plugins: {
+          legend: { labels: { font: { size: 10 }, filter: (item) => item.datasetIndex !== 2 } }
+        },
         scales: {
-          x: { ticks: { maxTicksLimit: 8, font: { size: 10 } }, grid: { display: false } },
+          x: { ticks: { maxTicksLimit: 10, font: { size: 10 } }, grid: { display: false } },
           y: { title: { display: true, text: "m³/s", font: { size: 10 } }, beginAtZero: true, ticks: { font: { size: 10 } } },
-          y1: { position: "right", title: { display: true, text: "mm/h", font: { size: 10 } }, beginAtZero: true, grid: { drawOnChartArea: false }, ticks: { font: { size: 10 } } }
+          y1: { position: "right", title: { display: true, text: "mm/día", font: { size: 10 } }, beginAtZero: true, grid: { drawOnChartArea: false }, ticks: { font: { size: 10 } } }
         }
       }
     });
@@ -226,22 +345,21 @@
   function renderTable() {
     const { sub, mass, dur } = renderKpis();
     const rows = [];
-    const horizons = [0, 6, 12, 24, 36, 48, 60, 71];
+    const horizons = [0, 3, 7, 14, 30, 45, 60, 90];
+    const last = flood.daily.time.length - 1;
     horizons.forEach((h) => {
-      if (!forecast || !forecast.hourly) return;
-      const m = model(h);
+      const idx = Math.min(last, todayIdx + h);
+      const m = projectedAt(idx);
       const c = mass / (3.6 * Math.max(m.q, 0.001) * dur);
       const ratio = c / sub.limit;
       const st = ratio >= 1 ? ["alert", "Alerta"] : ratio >= 0.5 ? ["watch", "Vigilancia"] : ["ok", "OK"];
-      let label = "Ahora";
-      if (h > 0) {
-        const t = forecast.hourly.time[h] || "";
-        label = `+${h} h · ${t.slice(11, 16)}`;
-      }
+      const label = h === 0 ? `Hoy · ${m.date.slice(5)}` : `+${h} d · ${m.date.slice(5)}`;
+      const rain = rainByDate[m.date];
+      const rainTxt = rain == null ? "—" : `${fmt(rain, 1)} mm`;
       rows.push(`<tr>
         <td>${esc(label)}</td>
-        <td>${fmt(m.rain, 1)} mm</td>
-        <td>${fmt(m.q, 2)} m³/s <small>(×${fmt(m.factor, 2)})</small></td>
+        <td>${rainTxt}</td>
+        <td>${fmt(m.q, 2)} m³/s <small>(×${fmt(m.ratio, 2)})</small></td>
         <td><b>${fmt(c, 3)}</b> mg/L</td>
         <td>×${fmt(ratio, 2)}</td>
         <td><span class="pill ${st[0]}">${st[1]}</span></td>
@@ -252,24 +370,31 @@
     drawChart();
   }
 
+  async function fetchJson(url) {
+    const r = await fetch(url, { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }
+
   async function loadForecast() {
     const node = currentOrigin;
     const status = $("status");
     status.className = "banner";
-    status.textContent = `Consultando pronóstico Open-Meteo para ${node.short} (${fmt(node.lat, 3)}, ${fmt(node.lon, 3)})…`;
-    try {
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${node.lat}&longitude=${node.lon}` +
-        `&hourly=precipitation&forecast_days=4&timezone=America%2FSantiago&precipitation_unit=mm`;
-      const r = await fetch(url, { cache: "no-store" });
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      forecast = await r.json();
-    } catch (err) {
-      forecast = { hourly: { time: Array.from({ length: 72 }, (_, i) => new Date(Date.now() + i * 3600000).toISOString().slice(0, 16)), precipitation: Array(72).fill(0) } };
-      status.className = "banner alert";
-      status.innerHTML = `⚠️ No se pudo consultar Open-Meteo (${esc(err.message)}). Se muestra pronóstico en cero (modo sin conexión).`;
-      renderTable();
-      return;
-    }
+    status.textContent = `Consultando lluvia y caudal GloFAS de Open-Meteo para ${node.short} (${fmt(node.lat, 3)}, ${fmt(node.lon, 3)})…`;
+    const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${node.lat}&longitude=${node.lon}` +
+      `&daily=precipitation_sum,rain_sum,precipitation_hours&past_days=92&forecast_days=16` +
+      `&timezone=America%2FSantiago&precipitation_unit=mm`;
+    const floodUrl = `https://flood-api.open-meteo.com/v1/flood?latitude=${node.lat}&longitude=${node.lon}` +
+      `&daily=river_discharge,river_discharge_p25,river_discharge_p75,river_discharge_min,river_discharge_max` +
+      `&past_days=92&forecast_days=92&timezone=America%2FSantiago`;
+    const [wres, fres] = await Promise.allSettled([fetchJson(weatherUrl), fetchJson(floodUrl)]);
+    const warnings = [];
+    if (wres.status === "fulfilled") weather = wres.value;
+    else { weather = null; warnings.push("lluvia: " + (wres.reason && wres.reason.message || "error")); }
+    if (fres.status === "fulfilled") flood = fres.value;
+    else { flood = null; warnings.push("caudal GloFAS: " + (fres.reason && fres.reason.message || "error")); }
+    loadWarnings = warnings;
+    prepareSeries();
     renderTable();
   }
 

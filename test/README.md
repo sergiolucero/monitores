@@ -7,7 +7,7 @@ integrado aún a la navegación principal de producción.
 | Idea | Endpoint | Documentación en página | Datos / script |
 |---|---|---|---|
 | 1 · Alertas proactivas | `/test/idea1/` | Vista previa del digest + canales; limitaciones | Lee `water_monitor/data/alerts.json` y `air_monitor/data/air.json`; script `test/idea1/notify_alerts.py` (Telegram/webhook/stdout, estado local) |
-| 2 · Pronóstico de crecidas y dilución | `/test/idea2/` | Modelo ilustrativo, fuentes y decisión | Lee `water_monitor/data/hydrology.json`; consulta Open-Meteo en vivo (sin clave) |
+| 2 · Pronóstico de crecidas y dilución | `/test/idea2/` | Lluvia 108 días + GloFAS 184 días, modelo ilustrativo y decisión | Lee `water_monitor/data/hydrology.json`; consulta Open-Meteo Forecast y Flood en vivo (sin clave) |
 | 3 · Comparativa de aire por comuna | `/test/idea3/` | Ranking, descarga CSV/GeoJSON, limitación “días vs horas” | Lee `air_monitor/data/air.json` (SINCA); descargas en el navegador |
 | 4 · Reproducción episodio Los Bronces | `/test/idea4/` | Línea de tiempo 25 nov–20 dic 2026, hitos SMA, limitaciones | `test/idea4/data/event.json`, generado con `python test/idea4/build_event_data.py` desde `santiago.duckdb` |
 | 5 · Embalses, sequía y reservas | `/test/idea5/` | Instantánea + decretos, brecha de serie histórica | `test/idea5/data/reservoirs.json`, generado con `python test/idea5/fetch_reservoir_data.py` (ArcGIS DGA/MOP) |
@@ -36,8 +36,12 @@ python -m http.server 8000
   `TELEGRAM_CHAT_ID`, o `WEBHOOK_URL`) y ejecutar el script como paso final de
   GitHub Actions; la página solo previsualiza el mensaje con las alertas activas.
   El estado se guarda en `test/idea1/state/last_alerts.json` (no versionado).
-- **Idea 2:** el modelo `Q = Q_base × min(4, 1 + 0,04 × lluvia_24h_mm)` es una
-  aproximación de sensibilidad para revisión, no un modelo hidrológico calibrado.
+- **Idea 2:** consulta Open-Meteo Forecast (`past_days=92`, `forecast_days=16`,
+  lluvia diaria) y Open-Meteo Flood/GloFAS (`past_days=92`, `forecast_days=92`,
+  caudal diario + p25/p75). La serie GloFAS se normaliza por su valor de hoy y se
+  multiplica por el p10/p50/p90 DGA local, conservando la forma temporal del
+  modelo pero la escala del caudal local; es un híbrido ilustrativo, no un
+  pronóstico oficial y no reemplaza mediciones DGA.
 - **Idea 3:** la instantánea SINCA conserva ~24 h de serie horaria; por eso se
   muestran “horas sobre guía” y no “días sobre guía”. Para días se necesitaría
   un histórico diario en el pipeline.

@@ -199,7 +199,7 @@
           </tr>
           <tr data-search="idea2 pronostico crecidas dilucion open-meteo">
             <td class="ep"><a href="../test/idea2/"><code>/test/idea2/</code></a><button class="copy" data-copy="test/idea2/">Copiar</button></td>
-            <td class="desc">Idea 2 en revisión: pronóstico Open-Meteo 72 h, caudal proyectado y dilución ilustrativa de derrames.</td>
+            <td class="desc">Idea 2 en revisión: lluvia Open-Meteo de 108 días, caudal GloFAS de 184 días escalado a DGA y dilución ilustrativa de derrames.</td>
             <td><span class="pill static">HTML</span></td>
           </tr>
           <tr data-search="idea3 comparativa aire comuna descarga csv geojson">
@@ -405,9 +405,15 @@
           </tr>
           <tr data-search="open-meteo pronostico lluvia tiempo">
             <td class="ep"><span class="mono">https://api.open-meteo.com/v1/forecast</span></td>
-            <td class="desc">Open-Meteo (sin clave): pronóstico horario de lluvia usado por el prototipo idea 2.</td>
+            <td class="desc">Open-Meteo (sin clave): lluvia diaria de 92 días pasados + 16 días de pronóstico usada por idea 2.</td>
             <td><span class="pill dga">Sin clave</span> <span class="pill ok">Verificado</span></td>
             <td><span class="pill hourly">Horaria</span></td>
+          </tr>
+          <tr data-search="open-meteo flood glofas caudal rio pronostico">
+            <td class="ep"><span class="mono">https://flood-api.open-meteo.com/v1/flood</span></td>
+            <td class="desc">Open-Meteo Flood (GloFAS, sin clave): caudal diario y banda p25–p75 de 92 días pasados + 90 días proyectados; idea 2 lo reescala a la referencia DGA local.</td>
+            <td><span class="pill dga">Sin clave</span> <span class="pill ok">Verificado</span></td>
+            <td><span class="pill hourly">Diaria</span></td>
           </tr>
           <tr data-search="dga embalses lagos decretos escasez inventario">
             <td class="ep"><span class="mono">services3.arcgis.com/aSoEm9TBK2shtWjP/.../Decretos_de_Escasez_DGA</span></td>

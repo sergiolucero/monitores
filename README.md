@@ -101,7 +101,7 @@ revisión y aprobación:
 | Idea | Endpoint | Resumen |
 |---|---|---|
 | 1 · Alertas proactivas | `/test/idea1/` | Digest de alertas de agua y aire + script `notify_alerts.py` para Telegram/webhook |
-| 2 · Pronóstico de crecidas y dilución | `/test/idea2/` | Open-Meteo 72 h + modelo simple lluvia–caudal y simulador de derrame |
+| 2 · Pronóstico de crecidas y dilución | `/test/idea2/` | Open-Meteo lluvia 108 días + GloFAS 184 días escalado a DGA y simulador de derrame |
 | 3 · Comparativa de aire por comuna | `/test/idea3/` | Ranking por comuna/región y descarga CSV/GeoJSON |
 | 4 · Reproducción episodio Los Bronces | `/test/idea4/` | Línea de tiempo 25 nov–20 dic 2026 con mapa, gráfico e hitos SMA |
 | 5 · Embalses, sequía y reservas | `/test/idea5/` | Instantánea DGA, decretos de escasez e inventario; brecha histórica documentada |
