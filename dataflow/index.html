@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Flujo de datos · OpenWAQ Chile</title>
+<style>
+  :root {
+    --bg: #f4f7fa; --panel: #fff; --ink: #0f172a; --muted: #64748b;
+    --line: #e2e8f0; --water: #0b6bcb; --water-dark: #062b52;
+    --air: #0284c7; --alert: #dc2626; --watch: #d97706; --ok: #16a34a;
+    --duck: #fff100; --gha: #2088ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
+    display: flex; flex-direction: column;
+  }
+  .credit-bar {
+    position: sticky; top: 0; z-index: 3000;
+    background: linear-gradient(90deg, #062b52, #0b6bcb);
+    color: #fff; text-align: center;
+    font-size: 13px; font-weight: 700; letter-spacing: .2px;
+    padding: 7px 12px; box-shadow: 0 2px 8px rgba(15, 23, 42, .28);
+  }
+  .credit-bar a { color: #fde68a; text-decoration: none; }
+  .credit-bar a:hover { text-decoration: underline; }
+  header {
+    padding: 30px 24px 42px; color: #fff;
+    background: linear-gradient(120deg, #062b52 0%, #0b6bcb 48%, #0284c7 100%);
+  }
+  header .wrap { max-width: 1120px; margin: 0 auto; }
+  .eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: 1.4px; opacity: .8; font-weight: 700; }
+  header h1 { margin: 6px 0 8px; font-size: 30px; letter-spacing: -.4px; }
+  header p { margin: 0; max-width: 800px; font-size: 14px; line-height: 1.55; opacity: .92; }
+  .nav-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .nav-links a {
+    color: #fff; text-decoration: none; font-size: 12px; font-weight: 600;
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25);
+    border-radius: 999px; padding: 5px 12px;
+  }
+  .nav-links a:hover { background: rgba(255,255,255,.24); }
+  .nav-links a[aria-current="page"] { background: #fff; color: #0b4a8f; border-color: #fff; }
+  main { flex: 1; width: 100%; max-width: 1120px; margin: -24px auto 0; padding: 0 24px 34px; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; box-shadow: 0 2px 4px rgba(15,23,42,.05), 0 14px 30px rgba(15,23,42,.08);
+    padding: 18px 20px; margin-bottom: 16px;
+  }
+  .panel h2 { margin: 0 0 4px; font-size: 17px; }
+  .panel .sub { margin: 0 0 14px; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+  code, .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+  }
+  code { background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 5px; padding: 1px 5px; color: #334155; }
+
+  /* Pipeline resumen */
+  .pipeline {
+    display: flex; align-items: stretch; gap: 0; overflow-x: auto;
+    padding: 4px 2px 10px;
+  }
+  .pnode {
+    flex: 1 1 0; min-width: 148px; border: 1px solid var(--line);
+    border-radius: 12px; background: #fbfdff; padding: 11px 12px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .pnode .ico { font-size: 20px; line-height: 1; }
+  .pnode img.logo { height: 26px; width: auto; max-width: 120px; object-fit: contain; align-self: flex-start; }
+  .pnode img.logo.gha { width: 26px; height: 26px; }
+  .pnode b { font-size: 12.5px; }
+  .pnode small { font-size: 11px; color: var(--muted); line-height: 1.35; }
+  .pnode.gha { border-color: #bfdbfe; background: #f5faff; }
+  .pnode.duck { border-color: #fde68a; background: #fffdf0; }
+  .parrow { flex: 0 0 26px; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 18px; font-weight: 700; }
+  .pipeline-note {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    margin-top: 4px; padding-top: 10px; border-top: 1px solid #eef2f7;
+    font-size: 11.5px; color: var(--muted);
+  }
+
+  /* Filtros */
+  .flow-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 2px; }
+  .flow-tabs button {
+    font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+    border: 1px solid var(--line); background: #fff; color: #475569;
+    border-radius: 999px; padding: 6px 12px;
+  }
+  .flow-tabs button:hover { background: #f1f7ff; border-color: #bfdbfe; }
+  .flow-tabs button.active { background: var(--water); border-color: var(--water); color: #fff; }
+
+  /* Carriles */
+  .lanes { display: grid; gap: 14px; }
+  .lane {
+    border: 1px solid var(--line); border-radius: 13px; overflow: hidden;
+    background: #fff; transition: opacity .2s ease, filter .2s ease;
+  }
+  .lane.dim { opacity: .28; filter: grayscale(.5); }
+  .lane-head {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 11px 14px; border-bottom: 1px solid var(--line);
+    background: #f8fbff;
+  }
+  .lane.water-live .lane-head { background: linear-gradient(90deg, #f0f8ff, #f8fbff); border-left: 4px solid var(--water); }
+  .lane.air .lane-head { background: linear-gradient(90deg, #ecfeff, #f8fbff); border-left: 4px solid var(--air); }
+  .lane.water-baseline .lane-head { background: linear-gradient(90deg, #fefce8, #f8fbff); border-left: 4px solid #ca8a04; }
+  .lane-head h3 { margin: 0; font-size: 14px; }
+  .lane-head .desc { font-size: 11.5px; color: var(--muted); }
+  .wf-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid #bfdbfe; background: #fff; border-radius: 999px;
+    padding: 3px 9px; font-size: 11px; font-weight: 700; color: #0b4a8f;
+    margin-left: auto; white-space: nowrap;
+  }
+  .wf-badge img { width: 16px; height: 16px; }
+  .cron-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 9px;
+    background: #e0f2fe; color: #075985; white-space: nowrap;
+  }
+  .lane.water-baseline .cron-badge { background: #fef3c7; color: #92400e; }
+  .lane-body {
+    display: flex; align-items: stretch; padding: 13px 14px;
+    overflow-x: auto;
+  }
+  .step {
+    flex: 1 1 0; min-width: 176px; border: 1px solid var(--line);
+    border-radius: 10px; background: #fbfdff; padding: 10px 11px;
+  }
+  .step .step-k {
+    font-size: 9.5px; text-transform: uppercase; letter-spacing: .6px;
+    font-weight: 800; color: var(--muted); display: flex; align-items: center; gap: 5px;
+  }
+  .step .step-t { font-size: 12.5px; font-weight: 700; margin: 3px 0 4px; line-height: 1.3; }
+  .step p { margin: 4px 0 0; font-size: 11.5px; color: #475569; line-height: 1.4; }
+  .step code { overflow-wrap: anywhere; }
+  .step .outs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .out-pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10px; background: #eef2f7; border: 1px solid #e2e8f0;
+    border-radius: 5px; padding: 1px 5px; color: #475569; overflow-wrap: anywhere;
+  }
+  .step.commit { background: #f8fafc; border-style: dashed; }
+  .step .duck-inline { height: 18px; width: auto; vertical-align: middle; margin-right: 3px; }
+  .arrow { flex: 0 0 24px; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 16px; }
+
+  /* Tabla de almacenamiento */
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th {
+    text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .6px;
+    color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  td { padding: 8px; border-bottom: 1px solid #eef2f7; vertical-align: top; line-height: 1.45; }
+  tr:last-child td { border-bottom: 0; }
+  td.path { min-width: 235px; }
+  td.path code { white-space: normal; overflow-wrap: anywhere; }
+  .pill {
+    display: inline-block; font-size: 10px; font-weight: 800;
+    border-radius: 999px; padding: 2px 7px; white-space: nowrap;
+  }
+  .pill.yes { background: #dcfce7; color: #166534; }
+  .pill.no { background: #fee2e2; color: #991b1b; }
+  .pill.partial { background: #fef3c7; color: #92400e; }
+  .pill.hourly { background: #dbeafe; color: #1d4ed8; }
+  .pill.monthly { background: #fef3c7; color: #92400e; }
+
+  /* Piezas clave */
+  .tech-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .tech-card {
+    border: 1px solid var(--line); border-radius: 13px; padding: 14px;
+    background: #fbfdff; display: flex; flex-direction: column; gap: 8px;
+  }
+  .tech-card.gha { border-color: #bfdbfe; background: #f7fbff; }
+  .tech-card.duck { border-color: #fde68a; background: #fffdf2; }
+  .tech-logo { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+  .tech-logo.gha img { width: 36px; height: 36px; }
+  .tech-logo.duck img { height: 34px; width: auto; }
+  .tech-logo .name { font-size: 15px; font-weight: 800; }
+  .tech-card h3 { margin: 0; font-size: 13px; }
+  .tech-card p { margin: 0; font-size: 12px; color: #475569; line-height: 1.45; }
+  .tech-card ul { margin: 0; padding-left: 18px; font-size: 12px; color: #475569; line-height: 1.55; }
+  .table-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .table-chips span {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10px; background: #fef9c3; border: 1px solid #fde68a;
+    border-radius: 5px; padding: 1px 5px; color: #713f12;
+  }
+
+  /* Publicación */
+  .pub-flow { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding-bottom: 4px; }
+  .pub-node {
+    flex: 1 1 0; min-width: 170px; border: 1px solid var(--line);
+    border-radius: 11px; padding: 11px 12px; background: #fbfdff;
+  }
+  .pub-node b { display: block; font-size: 12.5px; margin-bottom: 4px; }
+  .pub-node p { margin: 0; font-size: 11.5px; color: #475569; line-height: 1.4; }
+  .pub-node .num {
+    display: inline-flex; width: 20px; height: 20px; align-items: center;
+    justify-content: center; border-radius: 50%; background: var(--water);
+    color: #fff; font-size: 11px; font-weight: 800; margin-bottom: 6px;
+  }
+  .notes-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
+  .note {
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+    background: #fbfdff; font-size: 12px; line-height: 1.45; color: #475569;
+  }
+  .note b { color: var(--ink); display: block; margin-bottom: 2px; font-size: 12px; }
+
+  footer {
+    padding: 18px 24px 26px; text-align: center; color: var(--muted);
+    font-size: 12px; line-height: 1.7;
+  }
+  footer a { color: var(--water); text-decoration: none; font-weight: 600; }
+  footer a:hover { text-decoration: underline; }
+
+  @media (max-width: 900px) {
+    .tech-grid { grid-template-columns: 1fr; }
+    .notes-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 760px) {
+    header { padding: 24px 18px 36px; }
+    header h1 { font-size: 25px; }
+    main { padding: 0 14px 26px; }
+    .panel { padding: 14px; }
+    .lane-body { flex-direction: column; }
+    .arrow { transform: rotate(90deg); flex: 0 0 22px; padding: 1px 0; }
+    .step { min-width: 0; }
+    .pipeline { flex-direction: column; }
+    .parrow { transform: rotate(90deg); flex: 0 0 22px; }
+    .pub-flow { flex-direction: column; }
+    .pub-flow .parrow { transform: rotate(90deg); }
+    .wf-badge { margin-left: 0; }
+  }
+  @media (max-width: 600px) { .credit-bar { font-size: 11.5px; padding: 6px 10px; } }
+</style>
+</head>
+<body>
+<div class="credit-bar" role="banner" aria-label="Crédito">
+  Monitor Agua+Aire creado por <a href="https://quant.cl" target="_blank" rel="noopener">Sergio Lucero (Quant.cl)</a>
+</div>
+
+<header>
+  <div class="wrap">
+    <div class="eyebrow">github.com/sergiolucero/monitores</div>
+    <h1>Flujo de datos</h1>
+    <p>Cómo se refrescan, procesan y almacenan los datos de agua y aire: fuentes abiertas → GitHub Actions → scripts Python → JSON/GeoJSON versionados en git (+ DuckDB local para la línea base) → GitHub Pages → navegador.</p>
+    <div class="nav-links">
+      <a href="../">Inicio</a>
+      <a href="../water_monitor/">Monitor de agua</a>
+      <a href="../air_monitor/">Monitor de aire</a>
+      <a href="../endpoints/">Endpoints</a>
+      <a href="./" aria-current="page">Flujo de datos</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>De la fuente abierta al navegador</h2>
+    <p class="sub">No hay servidor ni base de datos en producción: todo lo que ve el navegador son archivos estáticos generados por GitHub Actions y publicados por GitHub Pages. DuckDB se usa como almacén analítico local/CI en la línea base mensual.</p>
+    <div class="pipeline" aria-label="Flujo general de datos">
+      <div class="pnode">
+        <span class="ico" aria-hidden="true">🌐</span>
+        <b>Fuentes abiertas</b>
+        <small>SINCA · DGA/MOP · Zenodo · OpenAQ · OpenStreetMap</small>
+      </div>
+      <div class="parrow" aria-hidden="true">→</div>
+      <div class="pnode gha">
+        <img class="logo gha" src="github-actions.svg" alt="Logo de GitHub Actions" />
+        <b>GitHub Actions</b>
+        <small>Cron horario (:15 agua, :25 aire) y mensual (día 1, 04:30 UTC)</small>
+      </div>
+      <div class="parrow" aria-hidden="true">→</div>
+      <div class="pnode">
+        <span class="ico" aria-hidden="true">🐍</span>
+        <b>Scripts Python</b>
+        <small>fetch → build → check_alerts</small>
+      </div>
+      <div class="parrow" aria-hidden="true">→</div>
+      <div class="pnode duck">
+        <img class="logo" src="duckdb.svg" alt="Logo de DuckDB" />
+        <b>Almacenamiento</b>
+        <small>DuckDB local (línea base) + JSON/GeoJSON en git</small>
+      </div>
+      <div class="parrow" aria-hidden="true">→</div>
+      <div class="pnode">
+        <span class="ico" aria-hidden="true">🚀</span>
+        <b>GitHub Pages</b>
+        <small>HTML + JSON estáticos servidos al navegador</small>
+      </div>
+    </div>
+    <div class="pipeline-note">
+      <span><b>Filtra los carriles:</b></span>
+      <span class="flow-tabs" role="group" aria-label="Filtrar flujos">
+        <button type="button" class="active" data-lane="all" aria-pressed="true">Todos</button>
+        <button type="button" data-lane="water-live" aria-pressed="false">Agua en vivo</button>
+        <button type="button" data-lane="air" aria-pressed="false">Aire</button>
+        <button type="button" data-lane="water-baseline" aria-pressed="false">Línea base mensual</button>
+      </span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Tres flujos, dos cadencias</h2>
+    <p class="sub">Definidos en <code>.github/workflows/update-water.yml</code> y <code>.github/workflows/update-air.yml</code>. Cada uno corre en un runner de GitHub Actions, hace commit solo si hay cambios y empuja a <code>main</code>.</p>
+
+    <div class="lanes">
+      <article class="lane water-live" data-lane="water-live">
+        <div class="lane-head">
+          <h3>💧 Agua en vivo</h3>
+          <span class="cron-badge">⏱ cada hora · cron 15 * * * *</span>
+          <span class="wf-badge"><img src="github-actions.svg" alt="" aria-hidden="true" /> update-water.yml · job live</span>
+        </div>
+        <div class="lane-body">
+          <div class="step">
+            <div class="step-k">1 · fetch</div>
+            <div class="step-t"><code>scripts/fetch_dga.py</code></div>
+            <p>Consulta ArcGIS de la DGA: catálogo de estaciones de calidad, Red Hidrométrica/ALERTAS y embalses.</p>
+            <div class="outs">
+              <span class="out-pill">data/live/dga_alertas.json</span>
+              <span class="out-pill">dga_embalses.json</span>
+              <span class="out-pill">fetch_meta.json</span>
+              <span class="out-pill">data/stations/*.json</span>
+            </div>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="step">
+            <div class="step-k">2 · build</div>
+            <div class="step-t"><code>scripts/build_static_data.py</code></div>
+            <p>Reconstruye las instantáneas por ciudad. Sin DuckDB en el runner, conserva las lecturas validadas ya confirmadas y refresca la capa hidrométrica.</p>
+            <div class="outs">
+              <span class="out-pill">data/latest/{ciudad}.json</span>
+              <span class="out-pill">stations_geo.json</span>
+            </div>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="step">
+            <div class="step-k">3 · umbrales</div>
+            <div class="step-t"><code>scripts/check_alerts.py</code></div>
+            <p>Compara lecturas contra DS 53/2013 y NCh 1333, calcula ventanas de vigencia y marca alertas/vigilancia y datos fuera de vigencia.</p>
+            <div class="outs">
+              <span class="out-pill">data/alerts.json</span>
+              <span class="out-pill">history/recent_exceedances.json</span>
+            </div>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="step commit">
+            <div class="step-k">4 · commit &amp; push</div>
+            <div class="step-t">Commit condicional a <code>main</code></div>
+            <p>Si <code>git diff --staged</code> tiene cambios, el bot confirma y empuja: <code>chore(agua): actualización horaria de datos en vivo</code>.</p>
+            <div class="outs">
+              <span class="out-pill">GitHub Pages publica</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lane air" data-lane="air">
+        <div class="lane-head">
+          <h3>🌬️ Aire</h3>
+          <span class="cron-badge">⏱ cada hora · cron 25 * * * *</span>
+          <span class="wf-badge"><img src="github-actions.svg" alt="" aria-hidden="true" /> update-air.yml · job fetch-air</span>
+        </div>
+        <div class="lane-body">
+          <div class="step">
+            <div class="step-k">1 · SINCA</div>
+            <div class="step-t"><code>air_monitor/scripts/fetch_air.py</code></div>
+            <p>Obtiene el JSON oficial de SINCA (MMA). Si el runner está geobloqueado (403), no es fatal: el navegador consulta SINCA en vivo y <code>air.json</code> queda como respaldo confirmado.</p>
+            <div class="outs">
+              <span class="out-pill">air_monitor/data/air.json</span>
+            </div>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="step">
+            <div class="step-k">2 · contraste</div>
+            <div class="step-t"><code>air_monitor/scripts/fetch_openaq.py</code></div>
+            <p>Contraste opcional con OpenAQ v3 (radio 25 km, hasta 60 estaciones). Usa el secreto <code>OPENAQ_API_KEY</code>; sin clave publica <code>not_configured</code> o conserva lo anterior.</p>
+            <div class="outs">
+              <span class="out-pill">air_monitor/data/openaq.json</span>
+            </div>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="step commit">
+            <div class="step-k">3 · commit &amp; push</div>
+            <div class="step-t">Commit condicional a <code>main</code></div>
+            <p>Confirma cambios en <code>air.json</code> y <code>openaq.json</code> con <code>chore(aire): actualización horaria SINCA / OpenAQ</code> y dispara la publicación.</p>
+            <div class="outs">
+              <span class="out-pill">GitHub Pages publica</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lane water-baseline" data-lane="water-baseline">
+        <div class="lane-head">
+          <h3>🗄️ Agua · línea base validada</h3>
+          <span class="cron-badge">📅 mensual · día 1, 04:30 UTC</span>
+          <span class="wf-badge"><img src="github-actions.svg" alt="" aria-hidden="true" /> update-water.yml · job baseline</span>
+        </div>
+        <div class="lane-body">
+          <div class="step">
+            <div class="step-k">1 · cuaderno</div>
+            <div class="step-t"><img class="duck-inline" src="duckdb.svg" alt="DuckDB" /><code>openaq_duckdb_santiago.ipynb</code></div>
+            <p>Descarga Zenodo 10.5281/zenodo.25573961 (CC-BY-4.0), SINCA, OpenAQ y catálogo DGA; carga los CSV en <code>santiago.duckdb</code> (tablas <code>wq_*</code>, <code>sinca_*</code>, <code>dga_estaciones_rm</code>).</p>
+            <div class="outs">
+              <span class="out-pill">data/santiago.duckdb (ignorado)</span>
+              <span class="out-pill">data/raw/, data/cache/</span>
+            </div>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="step">
+            <div class="step-k">2 · fuentes</div>
+            <div class="step-t"><code>process_gemstat.py</code> · <code>fetch_dga.py</code> · <code>fetch_geo.py</code></div>
+            <p>GEMStat opcional; refresca catálogo y capas DGA en vivo; descarga polígonos de cuencas DGA/MOP y ríos OSM (Overpass).</p>
+            <div class="outs">
+              <span class="out-pill">data/geo/{ciudad}_basins.geojson</span>
+              <span class="out-pill">_rivers.geojson</span>
+            </div>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="step">
+            <div class="step-k">3 · build + umbrales</div>
+            <div class="step-t"><code>build_static_data.py</code> → <code>check_alerts.py</code></div>
+            <p>Con DuckDB reconstruye laboratorio validado, sensores de 30 min, estándares, hidrología de cuencas y luego alertas e histórico.</p>
+            <div class="outs">
+              <span class="out-pill">latest/*.json</span>
+              <span class="out-pill">hydrology.json</span>
+              <span class="out-pill">standards.json</span>
+              <span class="out-pill">history/</span>
+            </div>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="step commit">
+            <div class="step-k">4 · commit &amp; push</div>
+            <div class="step-t">Commit condicional a <code>main</code></div>
+            <p>Publica <code>latest/</code>, <code>history/</code>, <code>standards.json</code>, <code>live/</code>, <code>stations/</code>, <code>stations_geo.json</code>, <code>alerts.json</code>, <code>cities.json</code>, <code>hydrology.json</code> y <code>geo/</code>.</p>
+            <div class="outs">
+              <span class="out-pill">chore(agua): sincronización mensual…</span>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Dónde queda cada dato</h2>
+    <p class="sub">Los JSON/GeoJSON que consume el navegador viven en el repositorio y se publican vía GitHub Pages. El almacén DuckDB y las cachés crudas quedan fuera de git (<code>.gitignore</code>) y se reconstruyen en el runner o en local.</p>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Ruta</th>
+            <th>Qué guarda</th>
+            <th>Lo escribe</th>
+            <th>Cadencia</th>
+            <th>Publicado</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="path"><code>water_monitor/data/latest/{ciudad}.json</code></td>
+            <td>Instantánea de cada ciudad: KPIs, alertas, lecturas y series por estación.</td>
+            <td><code>build_static_data.py</code></td>
+            <td><span class="pill hourly">Horaria + mensual</span></td>
+            <td><span class="pill yes">Sí</span></td>
+          </tr>
+          <tr>
+            <td class="path"><code>water_monitor/data/live/</code></td>
+            <td>Alertas hidrométricas DGA, embalses y metadatos del último fetch (<code>fetch_meta.json</code>).</td>
+            <td><code>fetch_dga.py</code></td>
+            <td><span class="pill hourly">Horaria</span></td>
+            <td><span class="pill yes">Sí</span></td>
+          </tr>
+          <tr>
+            <td class="path"><code>water_monitor/data/stations/</code> · <code>stations_geo.json</code></td>
+            <td>Catálogo de estaciones por ciudad y colección GeoJSON de puntos para el mapa.</td>
+            <td><code>fetch_dga.py</code>, <code>build_static_data.py</code></td>
+            <td><span class="pill hourly">Horaria + mensual</span></td>
+            <td><span class="pill yes">Sí</span></td>
+          </tr>
+          <tr>
+            <td class="path"><code>water_monitor/data/alerts.json</code> · <code>history/</code></td>
+            <td>Alertas globales, KPIs por ciudad, línea base histórica y superaciones recientes.</td>
+            <td><code>check_alerts.py</code>, <code>build_static_data.py</code></td>
+            <td><span class="pill hourly">Horaria + mensual</span></td>
+            <td><span class="pill yes">Sí</span></td>
+          </tr>
+          <tr>
+            <td class="path"><code>water_monitor/data/standards.json</code> · <code>cities.json</code> · <code>hydrology.json</code></td>
+            <td>Límites DS 53/2013 y NCh 1333, catálogo de ciudades y cadena hidrológica Maipo–Mapocho.</td>
+            <td><code>build_static_data.py</code></td>
+            <td><span class="pill monthly">Mensual</span></td>
+            <td><span class="pill yes">Sí</span></td>
+          </tr>
+          <tr>
+            <td class="path"><code>water_monitor/data/geo/</code></td>
+            <td>Polígonos de cuencas/subcuencas/subsubcuencas DGA y ríos principales OSM por ciudad.</td>
+            <td><code>fetch_geo.py</code></td>
+            <td><span class="pill monthly">Mensual</span></td>
+            <td><span class="pill yes">Sí</span></td>
+          </tr>
+          <tr>
+            <td class="path"><code>air_monitor/data/air.json</code> · <code>openaq.json</code></td>
+            <td>Instantánea SINCA (estaciones, KPIs, alertas WHO/ICAP) y contraste opcional OpenAQ.</td>
+            <td><code>fetch_air.py</code>, <code>fetch_openaq.py</code></td>
+            <td><span class="pill hourly">Horaria</span></td>
+            <td><span class="pill yes">Sí</span></td>
+          </tr>
+          <tr>
+            <td class="path"><code>water_monitor/data/santiago.duckdb</code></td>
+            <td>Almacén analítico DuckDB: tablas <code>wq_sma_2026</code>, <code>wq_sensores_30min</code>, <code>wq_caudal_lluvia</code>, <code>wq_limites</code>, <code>sinca_air</code>, <code>dga_estaciones_rm</code>, entre otras.</td>
+            <td>Cuaderno <code>openaq_duckdb_santiago.ipynb</code></td>
+            <td><span class="pill monthly">Mensual / local</span></td>
+            <td><span class="pill no">No · .gitignore</span></td>
+          </tr>
+          <tr>
+            <td class="path"><code>water_monitor/data/raw/</code> · <code>cache/</code> · <code>air_monitor/data/raw/</code></td>
+            <td>Respuestas crudas, ZIP de Zenodo y archivos descargados usados para reconstruir DuckDB y JSON.</td>
+            <td>Cuaderno y scripts de fetch</td>
+            <td><span class="pill monthly">Según ejecución</span></td>
+            <td><span class="pill no">No · .gitignore</span></td>
+          </tr>
+          <tr>
+            <td class="path"><code>water_monitor/data/out/</code></td>
+            <td>Instantáneas CSV/JSON del cuaderno (snapshot, aire RM, superaciones).</td>
+            <td>Cuaderno</td>
+            <td><span class="pill monthly">Manual / local</span></td>
+            <td><span class="pill partial">Parcial</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Dos piezas clave</h2>
+    <div class="tech-grid">
+      <div class="tech-card gha">
+        <div class="tech-logo gha">
+          <img src="github-actions.svg" alt="Logo de GitHub Actions" />
+          <span class="name">GitHub Actions</span>
+        </div>
+        <h3>Orquestación, cómputo y commit automático</h3>
+        <ul>
+          <li><b>Agua vivo:</b> cron <code>15 * * * *</code> (cada hora a los :15 UTC) y <code>workflow_dispatch</code>.</li>
+          <li><b>Aire:</b> cron <code>25 * * * *</code> (cada hora a los :25 UTC).</li>
+          <li><b>Línea base:</b> cron <code>30 4 1 * *</code> (día 1 a las 04:30 UTC) o dispatch con <code>baseline=true</code>.</li>
+          <li>El bot configura git y solo hace commit si <code>git diff --staged</code> detecta cambios; luego <code>git push</code> a <code>main</code>.</li>
+          <li>Concurrencia: agua no cancela ejecuciones en curso; aire agrupa y cancela la anterior.</li>
+          <li>Secretos: <code>OPENAQ_API_KEY</code> (opcional) para OpenAQ y el cuaderno.</li>
+        </ul>
+      </div>
+      <div class="tech-card duck">
+        <div class="tech-logo duck">
+          <img src="duckdb.svg" alt="Logo de DuckDB" />
+        </div>
+        <h3>Almacén analítico para la línea base</h3>
+        <p>DuckDB es un motor SQL embebido en un solo archivo (<code>water_monitor/data/santiago.duckdb</code>). Se usa en el job mensual y en ejecuciones locales para cargar los CSV curados y agregar laboratorio, sensores, caudales y lluvia; el navegador nunca lo consulta directamente.</p>
+        <div class="table-chips">
+          <span>wq_sma_2026 ≈ 30,5k</span>
+          <span>wq_sensores_30min ≈ 44,5k</span>
+          <span>wq_caudal_lluvia ≈ 21,5k</span>
+          <span>wq_dga_2020_2025 ≈ 5k</span>
+          <span>wq_limites 53</span>
+          <span>wq_estaciones 23</span>
+          <span>sinca_air</span>
+          <span>dga_estaciones_rm</span>
+        </div>
+        <p>Lo consumen <code>build_static_data.py</code> (estándares, lecturas validadas, <code>hydrology.json</code>) y <code>check_alerts.py</code> (a través de los JSON generados). Como <code>*.duckdb</code> está en <code>.gitignore</code>, no se publica ni pesa en el repositorio.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Publicación y lectura en el navegador</h2>
+    <p class="sub">El ciclo se cierra con GitHub Pages: cada push a <code>main</code> reconstruye el sitio estático y los monitores consumen los archivos directamente.</p>
+    <div class="pub-flow">
+      <div class="pub-node">
+        <span class="num">1</span>
+        <b>Commit a <code>main</code></b>
+        <p>GitHub Actions empuja solo los archivos que cambiaron (datos y, en el job mensual, geo/hidrología).</p>
+      </div>
+      <div class="parrow" aria-hidden="true">→</div>
+      <div class="pub-node">
+        <span class="num">2</span>
+        <b>Build de GitHub Pages</b>
+        <p>Pages sirve la rama <code>main</code> desde la raíz: <code>/</code>, <code>/water_monitor/</code>, <code>/air_monitor/</code>, <code>/endpoints/</code> y <code>/dataflow/</code>.</p>
+      </div>
+      <div class="parrow" aria-hidden="true">→</div>
+      <div class="pub-node">
+        <span class="num">3</span>
+        <b>Fetch estático</b>
+        <p>El navegador pide los JSON con <code>cache: no-store</code>: latest, alerts, standards, stations_geo, hydrology, geo, air y openaq.</p>
+      </div>
+      <div class="parrow" aria-hidden="true">→</div>
+      <div class="pub-node">
+        <span class="num">4</span>
+        <b>Render en el cliente</b>
+        <p>Los JS de cada monitor dibujan KPIs, mapas Leaflet, gráficos y tablas. Para aire, además consultan SINCA en vivo desde el navegador.</p>
+      </div>
+    </div>
+    <div class="notes-grid">
+      <div class="note">
+        <b>Conservación de capas validadas</b>
+        Si el job horario no encuentra DuckDB, <code>build_static_data.py</code> mantiene las lecturas de laboratorio/sensores ya confirmadas y solo refresca la capa hidrométrica DGA. Los sensores de 30 min de Santiago avanzan cuando corre la línea base mensual.
+      </div>
+      <div class="note">
+        <b>Lecturas fuera de vigencia</b>
+        <code>check_alerts.py</code> marca cada lectura y alerta con <code>stale</code> según la ventana de vigencia (30 días para laboratorio, 2 días para hidrometría); la UI solo muestra esos flags.
+      </div>
+      <div class="note">
+        <b>Tolerancia a fallos</b>
+        Si SINCA bloquea al runner, la UI usa la consulta en vivo del navegador y <code>air.json</code> como respaldo. GEMStat y las capas geográficas son pasos opcionales (<code>|| true</code>) que conservan los archivos previos.
+      </div>
+      <div class="note">
+        <b>Sin base de datos en producción</b>
+        El sitio es 100 % estático: git es el histórico versionado, GitHub Pages el CDN y el navegador hace las consultas y el render. El único almacén columnar, DuckDB, vive en el runner/local.
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <a href="../">Inicio</a> · <a href="../water_monitor/">Agua</a> · <a href="../air_monitor/">Aire</a> ·
+  <a href="../endpoints/">Endpoints</a> · <a href="https://github.com/sergiolucero/monitores" target="_blank" rel="noopener">GitHub</a><br>
+  Monitor Agua+Aire creado por Sergio Lucero (Quant.cl) · Fuentes: DGA/MOP, SMA/Zenodo, SINCA, OpenAQ, OpenStreetMap (ODbL).
+</footer>
+<script>
+(function () {
+  "use strict";
+  const buttons = Array.prototype.slice.call(document.querySelectorAll(".flow-tabs button"));
+  const lanes = Array.prototype.slice.call(document.querySelectorAll(".lane"));
+  buttons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const target = btn.getAttribute("data-lane");
+      buttons.forEach(function (b) {
+        const active = b === btn;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      lanes.forEach(function (lane) {
+        const match = target === "all" || lane.getAttribute("data-lane") === target;
+        lane.classList.toggle("dim", !match);
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>
