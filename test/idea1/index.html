@@ -178,7 +178,7 @@
       let detail = `  ${a.parameter} = ${fmtNum(a.value, 3)} ${a.unit}`.trim();
       if (a.limit != null) detail += ` (límite ${a.limit})`;
       if (a.times) detail += ` ×${fmtNum(a.times, 1)}`;
-      if (a.pct != null && Number.isFinite(Number(a.pct))) detail += ` (+${fmtNum(a.pct, 2)}% sobre el límite)`;
+      if (a.pct != null && Number.isFinite(Number(a.pct))) detail += ` (+${fmtNum(a.pct, 0)}% sobre el límite)`;
       lines.push(detail);
       if (a.norm) lines.push(`  Norma: ${a.norm}`);
       if (a.timestamp) lines.push(`  Fecha: ${a.timestamp}`);
@@ -208,7 +208,7 @@
         <td><span class="pill ${a.severity === "alert" ? "alert" : "watch"}">${a.severity === "alert" ? "Alerta" : "Vigilancia"}</span></td>
         <td>${esc(a.station)}</td>
         <td>${esc(a.parameter)}</td>
-        <td><b>${esc(fmtNum(a.value, 3))}</b> ${esc(a.unit)}${a.times ? ` <span class="pill alert">×${fmtNum(a.times, 1)}</span>` : ""}${a.pct != null && Number.isFinite(Number(a.pct)) ? ` <span class="pill alert">+${esc(fmtNum(a.pct, 2))}%</span>` : ""}</td>
+        <td><b>${esc(fmtNum(a.value, 3))}</b> ${esc(a.unit)}${a.times ? ` <span class="pill alert">×${fmtNum(a.times, 1)}</span>` : ""}${a.pct != null && Number.isFinite(Number(a.pct)) ? ` <span class="pill alert">+${esc(fmtNum(a.pct, 0))}%</span>` : ""}</td>
         <td>${esc(a.norm)}</td>
         <td>${esc(String(a.timestamp).replace("T", " ").slice(0, 16))}</td>
       </tr>`).join("") || `<tr><td colspan="7" style="text-align:center;color:var(--muted)">Sin alertas con el filtro actual.</td></tr>`;

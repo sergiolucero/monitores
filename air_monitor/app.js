@@ -129,9 +129,8 @@
     const p = pctExcessOf(a);
     if (p == null || !Number.isFinite(p)) return "";
     const abs = Math.abs(p);
-    const digits = abs >= 1000 ? 0 : abs >= 10 ? 1 : 2;
     const n = abs.toLocaleString("es-CL", {
-      minimumFractionDigits: digits, maximumFractionDigits: digits
+      minimumFractionDigits: 0, maximumFractionDigits: 0
     });
     const isMin = a.limit_type === "min" || a.limit_type === "baseline_low";
     return `${p >= 0 ? "+" : "-"}${n}% ${isMin ? "bajo el mínimo" : "sobre el límite"}`;
