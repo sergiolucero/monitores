@@ -97,7 +97,7 @@
       minimumFractionDigits: digits, maximumFractionDigits: digits
     });
     const isMin = a.limit_type === "min" || a.limit_type === "baseline_low";
-    return `${p >= 0 ? "+" : "-"}${n}% ${isMin ? "bajo el mínimo" : "sobre el límite"}`;
+    return `${p >= 0 ? "+" : "-"}${n}% ${isMin ? "bajo el mínimo" : "sobre el límite CR"}`;
   }
   function pctExcessSuffix(a) {
     const t = pctExcessText(a);
