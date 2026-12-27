@@ -2,6 +2,8 @@
 
 Ideas nuevas para seguir mejorando los monitores de agua y aire.
 
+Vista web: `/ideas/` · prototipos documentados: `/test/idea1/` a `/test/idea5/`.
+
 ## 1. Alertas proactivas por Telegram / WhatsApp / correo
 
 Enviar notificaciones cuando aparezca una alerta nueva o cambie el estado de una cuenca

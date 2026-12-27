@@ -11,13 +11,14 @@ base de agua.
 | **`air_monitor/`** | Monitor de aire SINCA (MMA): 121 estaciones, 15 regiones, PM2.5/PM10/NO₂/SO₂/CO/O₃ horarios con ICAP + marcas OMS 24 h y contraste opcional con OpenAQ |
 | **`endpoints/`** | Página con el catálogo de todos los endpoints JSON/GeoJSON publicados y las fuentes externas consultadas por los scripts |
 | **`dataflow/`** | Página con el diagrama del flujo de datos: cadencias de GitHub Actions, scripts, DuckDB local, JSON/GeoJSON versionados y publicación en GitHub Pages |
+| **`ideas/`** | Hoja de ruta con la tabla de las 5 ideas de `IDEAS.md`, endpoint de prueba, implementación y estado |
 | **`test/`** | Prototipos documentados de las 5 ideas de `IDEAS.md` para revisión: `/test/idea1/` a `/test/idea5/` |
 | **`OpenWAQ_Plan.md`** | Plan de registro del repositorio de doble monitor, contratos de datos y flujos |
 | **`GemStat_Plan.md`** | Plan detallado del monitor de agua, adaptaciones a fuentes verificadas y advertencias |
 | **`SOURCES.md`** | Catálogo de fuentes abiertas con endpoints, licencias, frescura y accesibilidad desde scripts |
 | **`water_monitor/openaq_duckdb_santiago.ipynb`** | Flujos DuckDB sobre OpenAQ v3, SINCA, el registro curado Mapocho nov–dic 2026 (Zenodo, CC-BY-4.0) y el catálogo de estaciones DGA |
 
-Estructura desplegada: `/` → inicio, `/water_monitor/` → agua, `/air_monitor/` → aire, `/endpoints/` → catálogo de endpoints, `/dataflow/` → flujo de datos, `/test/` → prototipos de ideas en revisión.
+Estructura desplegada: `/` → inicio, `/water_monitor/` → agua, `/air_monitor/` → aire, `/endpoints/` → catálogo de endpoints, `/dataflow/` → flujo de datos, `/ideas/` → hoja de ruta de ideas, `/test/` → prototipos de ideas en revisión.
 
 ## Inicio rápido (local)
 

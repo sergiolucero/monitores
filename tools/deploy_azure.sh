@@ -143,6 +143,9 @@ copy_file air_monitor/app.js air_monitor/app.js
 copy_file air_monitor/data/air.json air_monitor/data/air.json
 copy_file air_monitor/data/openaq.json air_monitor/data/openaq.json
 
+# Hoja de ruta de ideas (/ideas/)
+copy_file ideas/index.html ideas/index.html
+
 # Prototipos en revisión (/test/)
 copy_file test/index.html test/index.html
 copy_file test/test.css test/test.css

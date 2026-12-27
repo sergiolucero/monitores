@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ideas · OpenWAQ Chile</title>
+<style>
+  :root {
+    --bg: #f4f7fa; --panel: #fff; --ink: #0f172a; --muted: #64748b;
+    --line: #e2e8f0; --water: #0b6bcb; --water-dark: #062b52;
+    --air: #0284c7; --alert: #dc2626; --watch: #d97706; --ok: #16a34a;
+    --idea: #7c3aed; --idea-bg: #f5f3ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
+    display: flex; flex-direction: column;
+  }
+  .credit-bar {
+    position: sticky; top: 0; z-index: 3000;
+    background: linear-gradient(90deg, #062b52, #0b6bcb);
+    color: #fff; text-align: center; font-size: 13px; font-weight: 700;
+    letter-spacing: .2px; padding: 7px 12px; box-shadow: 0 2px 8px rgba(15, 23, 42, .28);
+  }
+  .credit-bar a { color: #fde68a; text-decoration: none; }
+  .credit-bar a:hover { text-decoration: underline; }
+  header {
+    padding: 26px 24px 38px; color: #fff;
+    background: linear-gradient(120deg, #2e1065 0%, #0b6bcb 58%, #0284c7 100%);
+  }
+  header .wrap { max-width: 1120px; margin: 0 auto; }
+  .eyebrow { font-size: 11.5px; text-transform: uppercase; letter-spacing: 1.4px; opacity: .85; font-weight: 700; }
+  header h1 { margin: 6px 0 8px; font-size: 28px; letter-spacing: -.4px; }
+  header p { margin: 0; max-width: 820px; font-size: 14px; line-height: 1.55; opacity: .93; }
+  .nav-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .nav-links a {
+    color: #fff; text-decoration: none; font-size: 12px; font-weight: 600;
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25);
+    border-radius: 999px; padding: 5px 12px;
+  }
+  .nav-links a:hover { background: rgba(255,255,255,.25); }
+  main { flex: 1; width: 100%; max-width: 1120px; margin: -22px auto 0; padding: 0 24px 34px; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; box-shadow: 0 2px 4px rgba(15,23,42,.05), 0 14px 30px rgba(15,23,42,.08);
+    padding: 16px 18px; margin-bottom: 16px;
+  }
+  .panel h2 { margin: 0 0 4px; font-size: 16px; }
+  .panel h3 { margin: 0 0 8px; font-size: 13.5px; }
+  .panel .sub { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px; background: #f1f5f9; border: 1px solid #e2e8f0;
+    border-radius: 5px; padding: 1px 5px; color: #334155; overflow-wrap: anywhere;
+  }
+  .pill { display: inline-block; font-size: 10px; font-weight: 800; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+  .pill.review { background: #ede9fe; color: #5b21b6; }
+  .pill.info { background: #dbeafe; color: #1d4ed8; }
+  .pill.ok { background: #dcfce7; color: #166534; }
+  .table-wrap { overflow-x: auto; }
+  table.data { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.data th {
+    text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .5px;
+    color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  table.data td { padding: 9px 8px; border-bottom: 1px solid #eef2f7; vertical-align: top; line-height: 1.5; }
+  table.data tr:last-child td { border-bottom: 0; }
+  table.data td.idea b { display: block; margin-bottom: 2px; }
+  table.data td.idea small { color: var(--muted); font-size: 11px; line-height: 1.35; display: block; }
+  table.data a { color: var(--water); text-decoration: none; font-weight: 600; }
+  table.data a:hover { text-decoration: underline; }
+  .grid { display: grid; gap: 14px; }
+  .grid.two { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 900px) { .grid.two { grid-template-columns: 1fr; } }
+  .card {
+    border: 1px solid var(--line); border-radius: 12px; padding: 13px;
+    background: #fbfdff; min-width: 0;
+  }
+  .card p { margin: 0 0 9px; font-size: 12px; color: #475569; line-height: 1.55; }
+  .card p:last-child { margin-bottom: 0; }
+  .card .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .card .links a {
+    font-size: 11.5px; font-weight: 700; text-decoration: none; color: var(--water);
+    background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 5px 9px;
+  }
+  .card .links a:hover { background: #dbeafe; }
+  .note { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+  .doc-list { margin: 0; padding-left: 18px; font-size: 12.5px; color: #475569; line-height: 1.6; }
+  .doc-list b { color: var(--ink); }
+  .banner {
+    border-radius: 9px; padding: 9px 11px; font-size: 12px; line-height: 1.45;
+    background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; margin-bottom: 10px;
+  }
+  footer { padding: 18px 24px 26px; text-align: center; color: var(--muted); font-size: 12px; line-height: 1.7; }
+  footer a { color: var(--water); text-decoration: none; font-weight: 600; }
+  footer a:hover { text-decoration: underline; }
+  @media (max-width: 700px) {
+    header { padding: 22px 18px 34px; }
+    header h1 { font-size: 23px; }
+    main { padding: 0 14px 26px; }
+    .panel { padding: 14px; }
+    .credit-bar { font-size: 11.5px; padding: 6px 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="credit-bar" role="banner">Monitor Agua+Aire creado por <a href="https://quant.cl" target="_blank" rel="noopener">Sergio Lucero (Quant.cl)</a></div>
+<header>
+  <div class="wrap">
+    <div class="eyebrow">Hoja de ruta · /ideas/</div>
+    <h1>Ideas para OpenWAQ Chile</h1>
+    <p>Cinco ideas para seguir mejorando los monitores de agua y aire. Cada una ya tiene un prototipo funcional y documentado bajo <code>/test/ideaX/</code>; permanece en revisión hasta su aprobación e integración a producción.</p>
+    <div class="nav-links">
+      <a href="../">← Inicio</a>
+      <a href="../water_monitor/">Monitor de agua</a>
+      <a href="../air_monitor/">Monitor de aire</a>
+      <a href="../endpoints/">Endpoints</a>
+      <a href="../dataflow/">Flujo de datos</a>
+      <a href="../test/">Panel de pruebas</a>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="panel">
+    <h2>Ideas y prototipos</h2>
+    <p class="sub">Estado actual de las cinco ideas de <code>IDEAS.md</code>. Todas están implementadas como prototipos pendientes de aprobación.</p>
+    <div class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr><th>Idea</th><th>Endpoint</th><th>Implementación</th><th>Estado</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="idea"><b>1 · Alertas proactivas</b><small>Telegram / WhatsApp / correo / webhook</small></td>
+            <td><a href="../test/idea1/"><code>/test/idea1/</code></a></td>
+            <td>Vista previa de digest de alertas de agua y aire + script <code>notify_alerts.py</code> para Telegram/webhook/stdout, con estado local y detección de alertas nuevas.</td>
+            <td><span class="pill review">En revisión</span></td>
+          </tr>
+          <tr>
+            <td class="idea"><b>2 · Pronóstico de crecidas y dilución</b><small>Open-Meteo 72 h + modelo lluvia–caudal</small></td>
+            <td><a href="../test/idea2/"><code>/test/idea2/</code></a></td>
+            <td>Pronóstico Open-Meteo en vivo + modelo simple lluvia–caudal y simulador de dilución de derrames sobre la cadena hidrológica Maipo–Mapocho.</td>
+            <td><span class="pill review">En revisión</span></td>
+          </tr>
+          <tr>
+            <td class="idea"><b>3 · Comparativa de aire por comuna</b><small>Ranking y descarga de datos</small></td>
+            <td><a href="../test/idea3/"><code>/test/idea3/</code></a></td>
+            <td>Ranking por comuna/región desde <code>air.json</code> (SINCA), horas sobre guía OMS y descarga CSV/GeoJSON.</td>
+            <td><span class="pill review">En revisión</span></td>
+          </tr>
+          <tr>
+            <td class="idea"><b>4 · Reproducción episodio Los Bronces</b><small>Nov–dic 2026 · Los Bronces / Estero San Francisco</small></td>
+            <td><a href="../test/idea4/"><code>/test/idea4/</code></a></td>
+            <td>Línea de tiempo animada con mapa Leaflet, gráfico de evolución, tabla por estación e hitos SMA; datos generados con <code>build_event_data.py</code>.</td>
+            <td><span class="pill review">En revisión</span></td>
+          </tr>
+          <tr>
+            <td class="idea"><b>5 · Embalses, sequía y reservas</b><small>DGA · decretos de escasez</small></td>
+            <td><a href="../test/idea5/"><code>/test/idea5/</code></a></td>
+            <td>Instantánea DGA de embalses, decretos de escasez históricos y vigentes e inventario de lagos y embalses; brecha histórica documentada.</td>
+            <td><span class="pill review">En revisión</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Detalle de cada idea</h2>
+    <p class="sub">Objetivo, datos y limitaciones de cada prototipo, según <code>IDEAS.md</code> y la documentación de cada página.</p>
+    <div class="grid two">
+      <article class="card">
+        <h3>1 · Alertas proactivas</h3>
+        <p>Notificar cuando aparezca una alerta nueva o cambie el estado de una cuenca (Cobre Total &gt; NCh 1333, PM2.5 &gt; guía OMS 24 h u otras). El prototipo lee <code>alerts.json</code> y <code>air.json</code>, filtra alertas vigentes y arma un digest para Telegram, correo o webhook sin backend.</p>
+        <p><b>Datos:</b> <code>water_monitor/data/alerts.json</code>, <code>air_monitor/data/air.json</code>.</p>
+        <div class="links"><a href="../test/idea1/">Abrir idea 1 →</a></div>
+      </article>
+      <article class="card">
+        <h3>2 · Pronóstico de crecidas y dilución</h3>
+        <p>Anticipar 72 h de lluvia y caudal con Open-Meteo, estimar crecidas con un modelo ilustrativo y mostrar cómo cambia la concentración de un derrame según el caudal proyectado.</p>
+        <p><b>Datos:</b> <code>water_monitor/data/hydrology.json</code> + API Open-Meteo (sin clave).</p>
+        <div class="links"><a href="../test/idea2/">Abrir idea 2 →</a></div>
+      </article>
+      <article class="card">
+        <h3>3 · Vista comparativa de calidad del aire por comuna</h3>
+        <p>Ranking por comuna y región, evolución de parámetros y horas sobre las guías OMS, con botones de descarga CSV/GeoJSON para periodistas, municipios y ciudadanía.</p>
+        <p><b>Datos:</b> <code>air_monitor/data/air.json</code> (SINCA). <b>Límite:</b> solo ~24 h de serie, por lo que se reportan horas sobre guía, no días.</p>
+        <div class="links"><a href="../test/idea3/">Abrir idea 3 →</a></div>
+      </article>
+      <article class="card">
+        <h3>4 · Reproducción animada del episodio Los Bronces</h3>
+        <p>Línea de tiempo del evento de noviembre–diciembre 2026 con mapa, gráficos de cobre/manganeso/pH, hitos de fiscalización SMA y comparación con la línea base previa.</p>
+        <p><b>Datos:</b> <code>wq_sma_2026</code>, <code>wq_event_summary</code> y cadena hidrológica. <b>Límite:</b> solo 5 de 17 puntos SMA tienen coordenadas.</p>
+        <div class="links"><a href="../test/idea4/">Abrir idea 4 →</a></div>
+      </article>
+      <article class="card">
+        <h3>5 · Estado histórico de embalses, sequía y reservas</h3>
+        <p>Vista de embalses relevantes, porcentaje de llenado y contexto de sequía por región usando capas DGA y decretos de escasez.</p>
+        <p><b>Datos:</b> <code>ESTACION_EMBALSE</code>, decretos de escasez DGA, inventario de embalses. <b>Límite:</b> la capa actual entrega una sola instantánea (2019-11-12) sin serie histórica.</p>
+        <div class="links"><a href="../test/idea5/">Abrir idea 5 →</a></div>
+      </article>
+      <article class="card">
+        <h3>Revisión y aprobación</h3>
+        <p>Cada prototipo incluye su sección “Documentación del prototipo” y vive bajo <code>/test/</code> sin modificar los monitores de producción. Al aprobar una idea se integra a la navegación y a los flujos de producción.</p>
+        <div class="links">
+          <a href="../test/">Panel de pruebas →</a>
+          <a href="../endpoints/">Catálogo de endpoints →</a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Estado de revisión</h2>
+    <div class="banner">Las cinco ideas están en estado <span class="pill review">En revisión</span>. Los datos que usan son los mismos JSON públicos del sitio; se puede revisar localmente con <code>python -m http.server 8000</code> y abriendo <code>/ideas/</code> o <code>/test/</code>.</div>
+    <p class="note">Documentación técnica en <code>test/README.md</code>; estado editable en <code>IDEAS.md</code>. Este endpoint resume la hoja de ruta y enlaza cada prototipo.</p>
+  </section>
+</main>
+<footer>
+  <a href="../">Inicio</a> · <a href="../water_monitor/">Agua</a> · <a href="../air_monitor/">Aire</a> ·
+  <a href="../endpoints/">Endpoints</a> · <a href="../dataflow/">Flujo de datos</a> ·
+  <a href="../test/">Ideas en revisión</a> ·
+  Monitor Agua+Aire creado por Sergio Lucero (Quant.cl)
+</footer>
+</body>
+</html>
