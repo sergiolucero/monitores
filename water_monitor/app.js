@@ -66,6 +66,58 @@
     if (Math.abs(n) >= 100) return n.toFixed(Math.min(1, digits));
     return n.toFixed(digits);
   }
+  const WATER_QUALITY_MAX_AGE_DAYS = 5;
+  const WATER_HYDRO_MAX_AGE_DAYS = 2;
+  function parseDataTs(ts) {
+    if (!ts) return NaN;
+    const s = String(ts).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return new Date(s + "T12:00:00Z").getTime();
+    const iso = s.replace(" ", "T");
+    if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(iso)) return new Date(iso).getTime();
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(iso)) {
+      // Los registros sin zona horaria de los CSV/JSON están en hora local chilena.
+      return new Date(iso + "-03:00").getTime();
+    }
+    return new Date(s).getTime();
+  }
+  function ageDays(ts) {
+    const ms = parseDataTs(ts);
+    if (!Number.isFinite(ms)) return null;
+    return (Date.now() - ms) / 86400000;
+  }
+  function fmtAge(days) {
+    if (days == null || !Number.isFinite(days)) return "sin fecha";
+    if (Math.abs(days) < 1) {
+      return `${(days * 24).toLocaleString("es-CL", { maximumFractionDigits: 1 })} h`;
+    }
+    return `${days.toLocaleString("es-CL", { maximumFractionDigits: 1 })} días`;
+  }
+  function waterFreshness(doc) {
+    const k = (doc && doc.kpis) || {};
+    const ref = k.reference_ts || null;
+    const refAge = ageDays(ref);
+    const hydroRef = k.last_reading_ts || null;
+    const hydroAge = ageDays(hydroRef);
+    return {
+      ref, refAge,
+      qualityFresh: refAge != null && refAge <= WATER_QUALITY_MAX_AGE_DAYS,
+      hydroRef, hydroAge,
+      hydroFresh: hydroAge != null && hydroAge <= WATER_HYDRO_MAX_AGE_DAYS,
+      activeWindowStart: k.active_window_start || null
+    };
+  }
+  function waterAlertActiveNow(a, ctx) {
+    if (!a || a.stale || a.severity === "ok") return false;
+    if (a.kind === "hydrometric_alert") {
+      const age = ageDays(a.timestamp);
+      return age == null || age <= WATER_HYDRO_MAX_AGE_DAYS;
+    }
+    if (!ctx || !ctx.qualityFresh) return false;
+    const t = parseDataTs(a.timestamp);
+    const win = parseDataTs(ctx.activeWindowStart);
+    if (Number.isFinite(t) && Number.isFinite(win)) return t >= win;
+    return true;
+  }
   function pctExcessOf(a) {
     if (a && a.pct_over_limit != null && Number.isFinite(Number(a.pct_over_limit))) {
       return Number(a.pct_over_limit);
@@ -312,30 +364,50 @@
 
   function updateKPIs(city, doc) {
     const k = doc.kpis || {};
-    const status = k.basin_status || "nodata";
+    const fresh = waterFreshness(doc);
+    const activeNow = (doc.alerts || []).filter((a) => waterAlertActiveNow(a, fresh));
+    const nAlert = activeNow.filter((a) => a.severity === "alert").length;
+    const nWatch = activeNow.filter((a) => a.severity === "watch").length;
+    let status;
+    if (nAlert > 0) status = "alert";
+    else if (nWatch > 0) status = "watch";
+    else if (!fresh.qualityFresh) status = "stale";
+    else if (k.basin_status) status = k.basin_status;
+    else if ((k.stations_by_status || {}).ok > 0) status = "ok";
+    else status = "nodata";
     $("kpiStatus").innerHTML = pillHtml(status);
-    $("kpiStatusSub").textContent = `${k.stations_total || 0} estaciones en ${city.name}`;
-    $("kpiAlerts").textContent = k.active_alerts ?? 0;
-    $("kpiAlerts").style.color = (k.active_alerts ?? 0) > 0 ? "var(--alert)" : "var(--ink)";
-    $("kpiAlertsSub").textContent = `${k.total_flags ?? 0} marcas dentro de la ventana de vigencia`;
-    $("kpiWatch").textContent = k.active_watch ?? 0;
-    $("kpiWatch").style.color = (k.active_watch ?? 0) > 0 ? "var(--watch)" : "var(--ink)";
-    $("kpiWatchSub").textContent = "anomalías de línea base y cercanas al límite";
+    $("kpiStatusSub").textContent =
+      `${k.stations_total || 0} estaciones en ${city.name}` +
+      (!fresh.qualityFresh ? ` · datos de calidad ${fmtAge(fresh.refAge)} (fuera de vigencia)` : "");
+    $("kpiAlerts").textContent = nAlert;
+    $("kpiAlerts").style.color = nAlert > 0 ? "var(--alert)" :
+      (fresh.qualityFresh ? "var(--ink)" : "var(--muted)");
+    $("kpiAlertsSub").textContent = !fresh.qualityFresh
+      ? `Datos de calidad ${fmtAge(fresh.refAge)}: ${k.total_flags ?? activeNow.length} marcas no cuentan como activas`
+      : `${k.total_flags ?? 0} marcas dentro de la ventana de vigencia`;
+    $("kpiWatch").textContent = nWatch;
+    $("kpiWatch").style.color = nWatch > 0 ? "var(--watch)" :
+      (fresh.qualityFresh ? "var(--ink)" : "var(--muted)");
+    $("kpiWatchSub").textContent = fresh.qualityFresh
+      ? "anomalías de línea base y cercanas al límite"
+      : "anomalías de calidad fuera de vigencia";
     $("kpiStations").textContent = k.stations_live ?? 0;
     $("kpiStationsSub").textContent =
       `${k.stations_lab ?? 0} laboratorio validado · ${k.stations_total ?? 0} en total`;
     $("kpiLatest").textContent = fmtReadingTs(k.last_reading_ts || doc.generated_utc);
-    $("kpiLatestSub").textContent =
-      "instantánea estática · refresco en update-water.yml (cada hora a los :15 UTC)";
+    $("kpiLatestSub").textContent = fresh.qualityFresh
+      ? "instantánea estática · refresco en update-water.yml (cada hora a los :15 UTC)"
+      : `lectura más reciente · calidad al ${fmtTs(fresh.ref)} (hace ${fmtAge(fresh.refAge)})`;
     $("syncInfo").innerHTML =
       `Última actualización de datos: ${esc(fmtChile(doc.generated_utc))} (hora de Chile)<br>` +
       `Ciudad: ${esc(city.name)}`;
 
-    // Aviso visible cuando la instantánea estática lleva horas sin refrescarse.
+    // Avisos visibles: instantánea estática antigua y/o registro de calidad fuera de vigencia.
     const genMs = doc.generated_utc ? new Date(doc.generated_utc).getTime() : NaN;
     const ageH = Number.isNaN(genMs) ? null : (Date.now() - genMs) / 3600000;
+    const banners = [];
     if (ageH != null && ageH > 2.5) {
-      showBanner(
+      banners.push(
         `Datos desactualizados: la instantánea se generó hace ${ageH.toFixed(1)} h ` +
         `(${fmtChile(doc.generated_utc)} hora de Chile). ` +
         `El refresco está definido en .github/workflows/update-water.yml ` +
@@ -344,9 +416,15 @@
         `Revisa la pestaña Actions del repositorio o ejecuta el flujo manualmente; ` +
         `si estás viendo una copia local, actualiza con «git pull».`
       );
-    } else {
-      showBanner("");
     }
+    if (!fresh.qualityFresh) {
+      banners.push(
+        `Datos de calidad desactualizados: la última lectura de laboratorio/sensor es del ` +
+        `${fmtTs(fresh.ref)} (hace ${fmtAge(fresh.refAge)}, más de ${WATER_QUALITY_MAX_AGE_DAYS} días). ` +
+        `Las alertas de calidad no se cuentan como activas; solo siguen vigentes las alertas hidrométricas recientes.`
+      );
+    }
+    showBanner(banners.join(" "));
   }
 
   function updateCityNote(city, doc) {
@@ -427,12 +505,23 @@
   }
 
   function renderAlertsTab(doc, body) {
-    const alerts = doc.alerts || [];
+    const fresh = waterFreshness(doc);
+    const allAlerts = doc.alerts || [];
+    const alerts = allAlerts.filter((a) => waterAlertActiveNow(a, fresh));
+    const hidden = allAlerts.filter((a) =>
+      !a.stale && a.severity !== "ok" && !waterAlertActiveNow(a, fresh));
+    const note = hidden.length
+      ? `<div class="empty" style="padding:6px 8px 10px;text-align:left">` +
+        (fresh.qualityFresh
+          ? `Se ocultaron ${hidden.length} marcas fuera de la ventana activa.`
+          : `Se ocultaron ${hidden.length} marcas de calidad: los datos de calidad tienen ${esc(fmtAge(fresh.refAge))} (más de ${WATER_QUALITY_MAX_AGE_DAYS} días).`) +
+        `</div>`
+      : "";
     if (!alerts.length) {
-      body.innerHTML = `<div class="empty">Sin marcas frescas de umbral o línea base en la ventana de datos actual de esta ciudad.</div>`;
+      body.innerHTML = `<div class="empty">Sin alertas activas con datos vigentes en esta ciudad.</div>` + note;
       return;
     }
-    body.innerHTML = alerts.map((a) => {
+    body.innerHTML = note + alerts.map((a) => {
       const sev = a.severity === "watch" ? "watch" : "alert";
       const badge = a.times_limit ? `<span class="badge">×${fmtNum(a.times_limit, 1)}</span>` : "";
       const pct = pctExcessSuffix(a);

@@ -67,8 +67,9 @@
   .stat .v.alert { color: var(--alert); }
   .stat .v.ok { color: var(--ok); }
   .stat .v.watch { color: var(--watch); }
+  .stat .v.stale { color: var(--muted); }
   .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 5px; }
-  .dot.ok { background: var(--ok); } .dot.alert { background: var(--alert); } .dot.watch { background: var(--watch); }
+  .dot.ok { background: var(--ok); } .dot.alert { background: var(--alert); } .dot.watch { background: var(--watch); } .dot.stale { background: var(--muted); }
   .card-body .desc { font-size: 12.5px; color: #475569; line-height: 1.5; margin: 0; }
   .go {
     margin-top: auto; display: inline-flex; align-items: center; gap: 6px;
@@ -228,7 +229,7 @@
   <div class="err" id="err"></div>
 
   <h2 class="section-title">Mayores alertas activas</h2>
-  <p class="section-sub">Ordenadas por severidad y veces sobre el límite · resumen de las instantáneas de ambos monitores.</p>
+  <p class="section-sub">Ordenadas por severidad y veces sobre el límite · solo se cuentan como activas las alertas con datos vigentes (calidad ≤ 5 días, hidrometría ≤ 2 días, aire ≤ 24 h).</p>
   <div class="alerts-grid">
     <div class="alerts-col">
       <h3>💧 Agua <span class="count" id="waterAlertsMeta">cargando…</span></h3>
@@ -297,6 +298,71 @@
     if (Math.abs(n) >= 10) return n.toFixed(1);
     return n.toFixed(2);
   }
+  const WATER_QUALITY_MAX_AGE_DAYS = 5;
+  const WATER_HYDRO_MAX_AGE_DAYS = 2;
+  const AIR_MAX_AGE_HOURS = 24;
+  function parseDataTs(ts) {
+    if (!ts) return NaN;
+    const s = String(ts).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return new Date(s + "T12:00:00Z").getTime();
+    const iso = s.replace(" ", "T");
+    if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(iso)) return new Date(iso).getTime();
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(iso)) {
+      // Las lecturas sin zona horaria de los CSV/JSON se interpretan como hora de Chile (UTC-3 en verano).
+      return new Date(iso + "-03:00").getTime();
+    }
+    return new Date(s).getTime();
+  }
+  function ageDays(ts) {
+    const ms = parseDataTs(ts);
+    if (!Number.isFinite(ms)) return null;
+    return (Date.now() - ms) / 86400000;
+  }
+  function fmtAge(days) {
+    if (days == null || !Number.isFinite(days)) return "sin fecha";
+    if (Math.abs(days) < 1) {
+      return `${(days * 24).toLocaleString("es-CL", { maximumFractionDigits: 1 })} h`;
+    }
+    return `${days.toLocaleString("es-CL", { maximumFractionDigits: 1 })} días`;
+  }
+  function waterFreshness(doc) {
+    const k = (doc && doc.kpis) || {};
+    const ref = k.reference_ts || null;
+    const refAge = ageDays(ref);
+    const hydroRef = k.last_reading_ts || null;
+    const hydroAge = ageDays(hydroRef);
+    return {
+      ref, refAge,
+      qualityFresh: refAge != null && refAge <= WATER_QUALITY_MAX_AGE_DAYS,
+      hydroRef, hydroAge,
+      hydroFresh: hydroAge != null && hydroAge <= WATER_HYDRO_MAX_AGE_DAYS,
+      activeWindowStart: k.active_window_start || null
+    };
+  }
+  function waterAlertActiveNow(a, ctx) {
+    if (!a || a.stale || a.severity === "ok") return false;
+    if (a.kind === "hydrometric_alert") {
+      const age = ageDays(a.timestamp);
+      return age == null || age <= WATER_HYDRO_MAX_AGE_DAYS;
+    }
+    if (!ctx || !ctx.qualityFresh) return false;
+    const t = parseDataTs(a.timestamp);
+    const win = parseDataTs(ctx.activeWindowStart);
+    if (Number.isFinite(t) && Number.isFinite(win)) return t >= win;
+    return true;
+  }
+  function airFreshness(doc) {
+    const k = (doc && doc.kpis) || {};
+    const ref = k.latest_ts || (doc && doc.generated_utc) || null;
+    const age = ageDays(ref);
+    return { ref, age, fresh: age != null && age * 24 <= AIR_MAX_AGE_HOURS };
+  }
+  function airAlertActiveNow(a, ctx) {
+    if (!a || a.stale || a.severity === "ok") return false;
+    if (!ctx || !ctx.fresh) return false;
+    const age = ageDays(a.timestamp);
+    return age == null || age * 24 <= AIR_MAX_AGE_HOURS;
+  }
   function pctExcessOf(a) {
     if (a && a.pct_over_limit != null && Number.isFinite(Number(a.pct_over_limit))) {
       return Number(a.pct_over_limit);
@@ -358,19 +424,24 @@
       box.innerHTML = `<div class="empty">Instantánea ${opts.domain} no disponible.</div>`;
       return;
     }
-    const all = (doc.alerts || []).filter((a) => !a.stale && a.severity !== "ok");
+    const all = (doc.alerts || []).filter((a) => {
+      if (a.stale || a.severity === "ok") return false;
+      return typeof opts.isActive === "function" ? opts.isActive(a) : true;
+    });
     const nAlert = all.filter((a) => a.severity === "alert").length;
     const nWatch = all.filter((a) => a.severity === "watch").length;
-    meta.textContent = `${all.length} activas · ${nAlert} alertas · ${nWatch} vigilancia`;
+    meta.textContent = `${all.length} activas · ${nAlert} alertas · ${nWatch} vigilancia` +
+      (opts.metaSuffix ? ` · ${opts.metaSuffix}` : "");
     const rank = { alert: 2, watch: 1 };
     const top = all.slice().sort((x, y) => {
       const d = (rank[y.severity] || 0) - (rank[x.severity] || 0);
       if (d !== 0) return d;
       return (y.times_limit || 0) - (x.times_limit || 0);
     }).slice(0, opts.limit);
-    box.innerHTML = top.length
+    box.innerHTML = (top.length
       ? top.map(alertItemHtml).join("")
-      : `<div class="empty">Sin alertas activas en la última instantánea.</div>`;
+      : `<div class="empty">${esc(opts.emptyMsg || "Sin alertas activas en la última instantánea.")}</div>`) +
+      (opts.footNote ? `<div class="empty">${esc(opts.footNote)}</div>` : "");
   }
 
   (async () => {
@@ -381,35 +452,97 @@
       load("air_monitor/data/openaq.json").catch(() => null)
     ]);
     const [w, wa, a, oa] = results;
-    if (w.status === "fulfilled") {
-      const d = w.value, k = d.kpis || {};
-      const status = k.basin_status || "nodata";
+    const waterDoc = w.status === "fulfilled" ? w.value : null;
+    const waterAlertsDoc = wa.status === "fulfilled" ? wa.value : null;
+    let waterF = null;
+    if (waterDoc) {
+      const d = waterDoc, k = d.kpis || {};
+      waterF = waterFreshness(d);
+      const activeNow = (d.alerts || []).filter((x) => waterAlertActiveNow(x, waterF));
+      const nAlert = activeNow.filter((x) => x.severity === "alert").length;
+      const nWatch = activeNow.filter((x) => x.severity === "watch").length;
+      const status = nAlert > 0 ? "alert" : nWatch > 0 ? "watch" :
+        (!waterF.qualityFresh ? "stale" :
+          ((k.stations_by_status || {}).ok > 0 ? "ok" : (k.basin_status === "stale" ? "stale" : "nodata")));
       document.getElementById("waterStats").innerHTML =
         stat("Estado Santiago", STATUS_ES[status] || status.toUpperCase(), status, status) +
-        stat("Alertas activas", k.active_alerts ?? 0, (k.active_alerts ?? 0) > 0 ? "alert" : "ok") +
+        stat("Alertas activas", nAlert, nAlert > 0 ? "alert" : (waterF.qualityFresh ? "ok" : "stale")) +
         stat("Estaciones", k.stations_total ?? (d.stations || []).length);
+      const qNote = !waterF.qualityFresh
+        ? ` · datos de calidad al ${fmtAnyTs(waterF.ref)} (hace ${fmtAge(waterF.refAge)}, fuera de vigencia: ${k.total_flags ?? (d.alerts || []).length} marcas no cuentan como activas)`
+        : (waterF.ref ? ` · datos de calidad al ${fmtAnyTs(waterF.ref)} (hace ${fmtAge(waterF.refAge)})` : "");
       document.getElementById("waterMeta").textContent =
-        `Última actualización: ${fmtChile(d.generated_utc)} (hora de Chile) · ${k.stations_live ?? 0} en vivo · ${k.stations_lab ?? 0} laboratorio validado`;
+        `Última actualización: ${fmtChile(d.generated_utc)} (hora de Chile) · ${k.stations_live ?? 0} en vivo · ${k.stations_lab ?? 0} laboratorio validado${qNote}`;
     } else {
       document.getElementById("waterMeta").textContent = "instantánea de agua no disponible";
     }
+    let airF = null;
     if (a.status === "fulfilled") {
       const d = a.value, k = d.kpis || {};
+      airF = airFreshness(d);
+      const activeNow = (d.alerts || []).filter((x) => airAlertActiveNow(x, airF));
+      const nAlert = activeNow.filter((x) => x.severity === "alert").length;
+      const nWatch = activeNow.filter((x) => x.severity === "watch").length;
+      const staleCls = airF.fresh ? "" : "stale";
       document.getElementById("airStats").innerHTML =
-        stat("Estaciones", k.stations_reporting ?? 0) +
+        stat("Estaciones", k.stations_reporting ?? (d.stations || []).length) +
         stat("Peor ICAP", k.worst_icap != null ? Math.round(k.worst_icap) : "—",
-             (k.worst_icap || 0) >= 150 ? "alert" : (k.worst_icap || 0) >= 100 ? "watch" : "ok") +
+             staleCls || ((k.worst_icap || 0) >= 150 ? "alert" : (k.worst_icap || 0) >= 100 ? "watch" : "ok")) +
         stat("PM2.5 24 h", (k.pm25_mean_24h != null ? k.pm25_mean_24h : "—") + " µg/m³",
-             (k.pm25_mean_24h || 0) > 15 ? "alert" : "ok");
+             staleCls || ((k.pm25_mean_24h || 0) > 15 ? "alert" : "ok"));
+      const aNote = airF.fresh
+        ? ` · datos al ${fmtAnyTs(airF.ref)} (hace ${fmtAge(airF.age)})`
+        : ` · datos al ${fmtAnyTs(airF.ref)} (hace ${fmtAge(airF.age)}, fuera de vigencia: las alertas no se cuentan como activas)`;
       document.getElementById("airMeta").textContent =
-        `Última actualización: ${fmtChile(d.generated_utc)} (hora de Chile) · ${k.active_alerts ?? 0} alertas · ${k.active_watch ?? 0} vigilancia · ${k.regions ?? 0} regiones`;
+        `Última actualización: ${fmtChile(d.generated_utc)} (hora de Chile) · ${nAlert} alertas · ${nWatch} vigilancia · ${k.regions ?? 0} regiones${aNote}`;
     } else {
       document.getElementById("airMeta").textContent = "instantánea de aire no disponible";
     }
-    renderTopAlerts(wa.status === "fulfilled" ? wa.value : null, "waterAlerts", "waterAlertsMeta",
-      { domain: "de agua", limit: 5 });
-    renderTopAlerts(a.status === "fulfilled" ? a.value : null, "airAlerts", "airAlertsMeta",
-      { domain: "de aire", limit: 5 });
+
+    const waterAlertCtx = (x) => {
+      const cid = x && x.city;
+      const ck = cid && waterAlertsDoc && waterAlertsDoc.cities ? waterAlertsDoc.cities[cid] : null;
+      if (ck) {
+        const refAge = ageDays(ck.reference_ts);
+        const hydroAge = ageDays(ck.last_reading_ts);
+        return {
+          qualityFresh: refAge != null && refAge <= WATER_QUALITY_MAX_AGE_DAYS,
+          hydroFresh: hydroAge != null && hydroAge <= WATER_HYDRO_MAX_AGE_DAYS,
+          activeWindowStart: ck.active_window_start || null
+        };
+      }
+      return waterF || { qualityFresh: false, hydroFresh: false, activeWindowStart: null };
+    };
+    const waterIsActive = (x) => waterAlertActiveNow(x, waterAlertCtx(x));
+    const freshWaterList = ((waterAlertsDoc && waterAlertsDoc.alerts) || [])
+      .filter((x) => !x.stale && x.severity !== "ok");
+    const activeWaterCount = freshWaterList.filter(waterIsActive).length;
+    const excludedWater = freshWaterList.length - activeWaterCount;
+    renderTopAlerts(waterAlertsDoc, "waterAlerts", "waterAlertsMeta", {
+      domain: "de agua", limit: 5, isActive: waterIsActive,
+      metaSuffix: waterF && !waterF.qualityFresh ? `datos de calidad de hace ${fmtAge(waterF.refAge)}` : "",
+      footNote: excludedWater > 0 && waterF && !waterF.qualityFresh
+        ? `Se excluyeron ${excludedWater} alertas de calidad porque el registro de calidad tiene ${fmtAge(waterF.refAge)} (más de ${WATER_QUALITY_MAX_AGE_DAYS} días).`
+        : "",
+      emptyMsg: waterF && !waterF.qualityFresh
+        ? `Sin alertas activas con datos vigentes: el registro de calidad tiene ${fmtAge(waterF.refAge)} y no se muestran sus marcas como activas.`
+        : undefined
+    });
+    const airAlertsDoc = a.status === "fulfilled" ? a.value : null;
+    const airIsActive = (x) => airAlertActiveNow(x, airF || { fresh: false });
+    const airAlertList = ((airAlertsDoc && airAlertsDoc.alerts) || [])
+      .filter((x) => !x.stale && x.severity !== "ok");
+    const excludedAir = airAlertList.length - airAlertList.filter(airIsActive).length;
+    renderTopAlerts(airAlertsDoc, "airAlerts", "airAlertsMeta", {
+      domain: "de aire", limit: 5, isActive: airIsActive,
+      metaSuffix: airF && !airF.fresh ? `datos de aire de hace ${fmtAge(airF.age)}` : "",
+      footNote: excludedAir > 0 && airF && !airF.fresh
+        ? `Se excluyeron ${excludedAir} alertas porque los datos de aire tienen ${fmtAge(airF.age)} (más de ${AIR_MAX_AGE_HOURS} h).`
+        : "",
+      emptyMsg: airF && !airF.fresh
+        ? `Datos de aire de hace ${fmtAge(airF.age)} (más de ${AIR_MAX_AGE_HOURS} h): no se muestran alertas como activas.`
+        : undefined
+    });
 
     const stamps = [w, a, oa]
       .filter((r) => r.status === "fulfilled" && r.value && r.value.generated_utc)

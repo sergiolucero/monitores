@@ -272,6 +272,7 @@ def evaluate_city(doc: dict, idx, baseline: dict) -> tuple[dict, list[dict]]:
                 rd["stale"] = stale
                 if sev in ("alert", "watch") and alert:
                     alert["stale"] = stale
+                    alert["city"] = city.get("id")
                     st_alerts.append(alert)
                     all_alerts.append(alert)
                 if not stale:

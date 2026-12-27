@@ -78,6 +78,43 @@
     if (Math.abs(n) >= 100) return n.toFixed(Math.min(1, digits));
     return n.toFixed(digits);
   }
+  const AIR_MAX_AGE_HOURS = 24;
+  function parseDataTs(ts) {
+    if (!ts) return NaN;
+    const s = String(ts).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return new Date(s + "T12:00:00Z").getTime();
+    const iso = s.replace(" ", "T");
+    if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(iso)) return new Date(iso).getTime();
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(iso)) {
+      // Las horas SINCA sin zona se interpretan como hora local de Chile.
+      return new Date(iso + "-03:00").getTime();
+    }
+    return new Date(s).getTime();
+  }
+  function ageDays(ts) {
+    const ms = parseDataTs(ts);
+    if (!Number.isFinite(ms)) return null;
+    return (Date.now() - ms) / 86400000;
+  }
+  function fmtAge(days) {
+    if (days == null || !Number.isFinite(days)) return "sin fecha";
+    if (Math.abs(days) < 1) {
+      return `${(days * 24).toLocaleString("es-CL", { maximumFractionDigits: 1 })} h`;
+    }
+    return `${days.toLocaleString("es-CL", { maximumFractionDigits: 1 })} días`;
+  }
+  function airFreshness(doc) {
+    const k = (doc && doc.kpis) || {};
+    const ref = k.latest_ts || (doc && doc.generated_utc) || null;
+    const age = ageDays(ref);
+    return { ref, age, fresh: age != null && age * 24 <= AIR_MAX_AGE_HOURS };
+  }
+  function airAlertActiveNow(a, ctx) {
+    if (!a || a.stale || a.severity === "ok") return false;
+    if (!ctx || !ctx.fresh) return false;
+    const age = ageDays(a.timestamp);
+    return age == null || age * 24 <= AIR_MAX_AGE_HOURS;
+  }
   function pctExcessOf(a) {
     if (a && a.pct_over_limit != null && Number.isFinite(Number(a.pct_over_limit))) {
       return Number(a.pct_over_limit);
@@ -484,8 +521,13 @@
 
   function updateFilterNote() {
     const vis = state.visible;
-    const alerts = vis.reduce((n, s) => n + (s.alerts || []).filter((a) => a.severity === "alert").length, 0);
-    const watch = vis.reduce((n, s) => n + (s.alerts || []).filter((a) => a.severity === "watch").length, 0);
+    const fresh = airFreshness(state.doc);
+    let alerts = 0, watch = 0;
+    vis.forEach((s) => (s.alerts || []).forEach((a) => {
+      if (!airAlertActiveNow(a, fresh)) return;
+      if (a.severity === "alert") alerts += 1;
+      else if (a.severity === "watch") watch += 1;
+    }));
     const params = new Set();
     vis.forEach((s) => Object.keys(s.parameters || {}).forEach((p) => params.add(p)));
     $("cityNote").innerHTML =
@@ -503,9 +545,21 @@
     const srcLabel = state.liveSource === "live"
       ? `En vivo: SINCA directo (navegador) · última actualización ${fmtChile(state.doc.generated_utc)} (hora de Chile)`
       : `Instantánea confirmada · última actualización ${fmtChile(state.doc.generated_utc)} (hora de Chile)`;
+    const freshNote = fresh.fresh
+      ? ` · datos al ${fmtTs(fresh.ref)} (hace ${fmtAge(fresh.age)})`
+      : ` · datos al ${fmtTs(fresh.ref)} (hace ${fmtAge(fresh.age)}, fuera de vigencia)`;
     $("syncInfo").innerHTML =
-      `${esc(srcLabel)}<br>` +
+      `${esc(srcLabel)}${esc(freshNote)}<br>` +
       `Vista: ${esc(filterTitle())}`;
+    if (fresh.fresh) {
+      showBanner("");
+    } else {
+      showBanner(
+        `Datos de aire desactualizados: la última observación es del ${fmtTs(fresh.ref)} ` +
+        `(hace ${fmtAge(fresh.age)}, más de ${AIR_MAX_AGE_HOURS} h). ` +
+        `Los indicadores de resumen se muestran atenuados y las alertas no se cuentan como activas.`
+      );
+    }
   }
 
   function updateKPIs() {
@@ -513,6 +567,13 @@
     const doc = state.doc;
     const k = doc.kpis || {};
     const isNational = state.filter === "all";
+    const fresh = airFreshness(doc);
+    let activeAlertsView = 0, activeWatchView = 0;
+    vis.forEach((s) => (s.alerts || []).forEach((a) => {
+      if (!airAlertActiveNow(a, fresh)) return;
+      if (a.severity === "alert") activeAlertsView += 1;
+      else if (a.severity === "watch") activeWatchView += 1;
+    }));
 
     $("kpiStations").textContent = vis.length;
     $("kpiStationsSub").textContent = isNational
@@ -526,6 +587,7 @@
     const worstIcap = isNational ? k.worst_icap : (worst ? worst.worst_icap : null);
     const worstName = isNational ? k.worst_icap_station : (worst ? worst.name : null);
     $("kpiIcap").textContent = worstIcap != null ? fmtNum(worstIcap, 0) : "—";
+    $("kpiIcap").style.color = fresh.fresh ? "" : "var(--muted)";
     $("kpiIcapSub").textContent = worstName ? `ICAP en ${worstName}` :
       (worstIcap != null ? "índice ICAP" : "sin ICAP reportado");
 
@@ -534,7 +596,8 @@
     const pmMean = isNational ? k.pm25_mean_24h
       : (pmMeans.length ? pmMeans.reduce((a, b) => a + b, 0) / pmMeans.length : null);
     $("kpiPm25").textContent = pmMean != null ? fmtNum(pmMean, 1) : "—";
-    $("kpiPm25").style.color = pmMean != null && pmMean > 15 ? "var(--alert)" : "";
+    $("kpiPm25").style.color = !fresh.fresh ? "var(--muted)" :
+      (pmMean != null && pmMean > 15 ? "var(--alert)" : "");
     $("kpiPm25Sub").textContent = `${pmMeans.length || k.pm25_stations || 0} estaciones · OMS 15 µg/m³`;
 
     const above = vis.filter((s) => {
@@ -546,7 +609,8 @@
       });
     }).length;
     $("kpiWho").textContent = isNational ? k.above_who_pm25 : above;
-    $("kpiWho").style.color = (isNational ? k.above_who_pm25 : above) > 0 ? "var(--watch)" : "";
+    $("kpiWho").style.color = !fresh.fresh ? "var(--muted)" :
+      ((isNational ? k.above_who_pm25 : above) > 0 ? "var(--watch)" : "");
     $("kpiWhoSub").textContent = isNational
       ? `estaciones de PM2.5 sobre la guía OMS 24 h`
       : `estaciones sobre alguna guía OMS 24 h`;
@@ -554,7 +618,9 @@
     let latest = null;
     vis.forEach((s) => { if (s.latest_ts && (!latest || s.latest_ts > latest)) latest = s.latest_ts; });
     $("kpiLatest").textContent = fmtTs(isNational ? k.latest_ts : latest || k.latest_ts);
-    $("kpiLatestSub").textContent = `${k.active_alerts || 0} alertas · ${k.active_watch || 0} vigilancia (nacional)`;
+    $("kpiLatestSub").textContent = fresh.fresh
+      ? `${activeAlertsView} alertas · ${activeWatchView} vigilancia en la vista`
+      : `Datos de aire de hace ${fmtAge(fresh.age)}: alertas no vigentes`;
   }
 
   function drawMap() {
@@ -662,14 +728,19 @@
 
   function regionAlerts() {
     const ids = new Set(state.visible.map((s) => String(s.id)));
-    return (state.doc.alerts || []).filter((a) => ids.has(String(a.station_id)));
+    const fresh = airFreshness(state.doc);
+    return (state.doc.alerts || []).filter((a) =>
+      ids.has(String(a.station_id)) && airAlertActiveNow(a, fresh));
   }
 
   function renderExceedTab() {
     const body = $("tabBody");
     const alerts = regionAlerts();
+    const fresh = airFreshness(state.doc);
     if (!alerts.length) {
-      body.innerHTML = `<div class="empty">Sin marcas de promedio OMS ni ICAP SINCA en esta vista.</div>`;
+      body.innerHTML = !fresh.fresh
+        ? `<div class="empty">Datos de aire de hace ${esc(fmtAge(fresh.age))} (más de ${AIR_MAX_AGE_HOURS} h): no se muestran alertas como activas.</div>`
+        : `<div class="empty">Sin marcas de promedio OMS ni ICAP SINCA en esta vista.</div>`;
       return;
     }
     body.innerHTML = alerts.map((a) => {
