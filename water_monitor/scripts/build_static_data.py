@@ -254,6 +254,200 @@ def build_recent_exceedances(con, has_duck: bool) -> dict:
     }
 
 
+def _haversine_km(lat1, lon1, lat2, lon2) -> float:
+    if None in (lat1, lon1, lat2, lon2):
+        return 0.0
+    r = 6371.0088
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = p2 - p1
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(min(1.0, math.sqrt(a)))
+
+
+# Cadena esquemática aguas arriba -> aguas abajo de la cuenca Maipo-Mapocho.
+# Los nodos con station_id usan la estación DGA real; CTR es un punto aproximado
+# del tramo urbano (Santiago centro) para ilustrar el impacto de un derrame urbano.
+HYDRO_CHAIN_SPEC = [
+    {"id": "SF", "short": "San Francisco", "label": "Estero San Francisco (aguas arriba, sector Los Bronces)", "station_id": "05721016", "river": "Estero San Francisco"},
+    {"id": "YL", "short": "Yerba Loca", "label": "Estero Yerba Loca antes de la junta", "station_id": "05721001", "river": "Estero Yerba Loca"},
+    {"id": "MOL", "short": "Molina", "label": "Río Molina antes de la junta", "station_id": "05720001", "river": "Río Molina"},
+    {"id": "ALM", "short": "Los Almendros", "label": "Río Mapocho en Los Almendros (entrada oriente a Santiago)", "station_id": "05722002", "river": "Río Mapocho"},
+    {"id": "LHT", "short": "Las Hualtatas", "label": "Río Mapocho después de la junta de Estero Las Hualtatas", "station_id": "05730060", "river": "Río Mapocho"},
+    {"id": "CTR", "short": "Santiago centro", "label": "Río Mapocho en Santiago centro (tramo urbano, aprox.)", "station_id": None,
+     "lat": -33.4320, "lon": -70.6600, "elev_m": 560.0, "river": "Río Mapocho"},
+    {"id": "ZAN", "short": "Zanjón de la Aguada", "label": "Río Mapocho después de la junta del Zanjón de la Aguada", "station_id": "05737020", "river": "Río Mapocho"},
+    {"id": "TRE", "short": "El Trebal", "label": "Río Mapocho en El Trebal", "station_id": "05737019", "river": "Río Mapocho"},
+    {"id": "MON", "short": "El Monte", "label": "Río Mapocho en El Monte (cuenca baja)", "station_id": "05737005", "river": "Río Mapocho", "elev_m": 350.0},
+]
+
+
+def build_hydrology(con, has_duck: bool) -> dict:
+    """Resumen hidrológico de la cuenca Maipo-Mapocho para escenarios de derrame."""
+    if not has_duck:
+        return {}
+    stats_rows = q_dicts(con, """
+        SELECT codigo, estacion, variable, COUNT(*) AS n,
+               quantile_cont(valor, 0.10) AS p10,
+               median(valor) AS p50,
+               quantile_cont(valor, 0.90) AS p90,
+               MIN(fecha) AS first_date, MAX(fecha) AS last_date
+        FROM wq_caudal_lluvia
+        WHERE variable IN ('caudal', 'prep')
+        GROUP BY 1,2,3
+    """)
+    flow: dict[str, dict] = {}
+    for r in stats_rows:
+        if r["variable"] != "caudal":
+            continue
+        flow[str(r["codigo"])] = {
+            "name": r["estacion"],
+            "n": int(r["n"]),
+            "p10": clean_num(r["p10"]),
+            "p50": clean_num(r["p50"]),
+            "p90": clean_num(r["p90"]),
+            "first_date": str(r["first_date"]),
+            "last_date": str(r["last_date"]),
+        }
+    rain_rows = q_dicts(con, """
+        WITH m AS (SELECT MAX(fecha) AS fmax FROM wq_caudal_lluvia WHERE variable = 'prep')
+        SELECT codigo, SUM(valor) AS rain30, MAX(fecha) AS last_rain
+        FROM wq_caudal_lluvia, m
+        WHERE variable = 'prep' AND fecha > m.fmax - INTERVAL 30 DAY
+        GROUP BY 1
+    """)
+    rain = {str(r["codigo"]): r for r in rain_rows}
+
+    coords: dict[str, dict] = {}
+    for r in q_dicts(con, """
+        SELECT codigo AS cod_bna, nombre AS estacion, lat, lon, altitud_m
+        FROM wq_estaciones
+    """):
+        coords[str(r["cod_bna"])] = r
+    for r in q_dicts(con, """
+        SELECT cod_bna, estacion, lat, lon, altitud_m FROM dga_estaciones_rm
+    """):
+        base = str(r["cod_bna"]).split("-")[0]
+        coords.setdefault(base, r)
+        coords.setdefault(str(r["cod_bna"]), r)
+
+    def lookup_coord(code: str | None):
+        if not code:
+            return None
+        base = code.split("-")[0]
+        return coords.get(code) or coords.get(base)
+
+    def stats_for(code: str | None):
+        if not code:
+            return None
+        base = code.split("-")[0]
+        return flow.get(code) or flow.get(base)
+
+    stations = []
+    for code, s in flow.items():
+        c = lookup_coord(code) or {}
+        r = rain.get(code) or {}
+        pts = q_dicts(con, f"""
+            SELECT fecha, valor FROM wq_caudal_lluvia
+            WHERE codigo = '{code}' AND variable = 'caudal' AND valor IS NOT NULL
+            ORDER BY fecha DESC LIMIT 60
+        """)
+        stations.append({
+            "id": code,
+            "name": s["name"],
+            "lat": clean_num(c.get("lat")),
+            "lon": clean_num(c.get("lon")),
+            "elev_m": clean_num(c.get("altitud_m")),
+            "p10": s["p10"], "p50": s["p50"], "p90": s["p90"],
+            "n": s["n"],
+            "first_date": s["first_date"], "last_date": s["last_date"],
+            "rain30": clean_num(r.get("rain30")),
+            "rain_last_date": str(r["last_rain"]) if r.get("last_rain") else None,
+            "spark": [[str(x["fecha"]), clean_num(x["valor"])]
+                      for x in reversed(pts)],
+        })
+    stations.sort(key=lambda x: -(x.get("elev_m") or 0))
+
+    # Nodos de la cadena con coordenadas reales (o aproximadas en el tramo urbano)
+    chain = []
+    for spec in HYDRO_CHAIN_SPEC:
+        c = lookup_coord(spec.get("station_id")) or {}
+        lat = spec.get("lat", clean_num(c.get("lat")))
+        lon = spec.get("lon", clean_num(c.get("lon")))
+        elev = spec.get("elev_m", clean_num(c.get("altitud_m")))
+        s = stats_for(spec.get("station_id"))
+        chain.append({
+            "id": spec["id"],
+            "short": spec["short"],
+            "label": spec["label"],
+            "river": spec["river"],
+            "station_id": spec.get("station_id"),
+            "lat": lat, "lon": lon, "elev_m": elev,
+            "p10": s["p10"] if s else None,
+            "p50": s["p50"] if s else None,
+            "p90": s["p90"] if s else None,
+            "flow_estimated": s is None,
+        })
+
+    # Caudales faltantes: interpolar entre la última estación medida aguas arriba
+    # (Los Almendros) y El Trebal; El Monte hereda El Trebal como cota inferior.
+    alm_idx = next(i for i, n in enumerate(chain) if n["id"] == "ALM")
+    tre_idx = next(i for i, n in enumerate(chain) if n["id"] == "TRE")
+    alm, tre = chain[alm_idx], chain[tre_idx]
+    leg_km = []
+    for a, b in zip(chain[alm_idx:tre_idx], chain[alm_idx + 1:tre_idx + 1]):
+        leg_km.append(_haversine_km(a["lat"], a["lon"], b["lat"], b["lon"]) * 1.3)
+    total_km = sum(leg_km) or 1.0
+    acc = 0.0
+    for i in range(alm_idx + 1, tre_idx):
+        acc += leg_km[i - (alm_idx + 1)]
+        f = acc / total_km
+        node = chain[i]
+        for sc in ("p10", "p50", "p90"):
+            node[sc] = clean_num(alm[sc] + f * (tre[sc] - alm[sc])) if (alm[sc] is not None and tre[sc] is not None) else None
+        node["flow_estimated"] = True
+        node["flow_basis"] = "interpolado entre Los Almendros y El Trebal"
+    for node in chain[tre_idx + 1:]:
+        for sc in ("p10", "p50", "p90"):
+            node[sc] = tre[sc]
+        node["flow_estimated"] = True
+        node["flow_basis"] = "cota inferior: caudal de El Trebal"
+
+    # Distancia acumulada aproximada (línea recta x 1,3 de sinuosidad)
+    acc_km = 0.0
+    for i, node in enumerate(chain):
+        if i > 0:
+            prev = chain[i - 1]
+            acc_km += _haversine_km(prev["lat"], prev["lon"], node["lat"], node["lon"]) * 1.3
+        node["km"] = round(acc_km, 1)
+
+    return {
+        "generated_utc": now_utc(),
+        "basin": "Maipo–Mapocho",
+        "sources": [
+            "DGA – caudal y lluvia diarios 2020–2026 (registro curado Mapocho, Zenodo 10.5281/zenodo.25573961, CC-BY-4.0)",
+            "DGA – catálogo de estaciones de calidad de aguas (ArcGIS)",
+        ],
+        "notes": [
+            "Los caudales son estadísticas históricas diarias (p10, mediana, p90) del registro curado; la fecha de la última observación varía por estación (ver columna «última»).",
+            "El perfil longitudinal, las distancias (línea recta × 1,3) y los tiempos de viaje son un esquema ilustrativo (v ≈ 0,35·Q^0,4 m/s), no un modelo hidráulico de transporte.",
+            "La concentración añadida supone mezcla completa del derrame durante la duración indicada, sin decaimiento, adsorción ni sedimentación, y sin concentración basal; es educativo y no reemplaza una evaluación oficial.",
+        ],
+        "stations": stations,
+        "chain": chain,
+        "substances": [
+            {"key": "cobre", "label": "Cobre total", "unit": "mg/L", "limit": 0.2,
+             "norm": "NCh 1333 riego", "default_mass_kg": 100},
+            {"key": "zinc", "label": "Zinc disuelto", "unit": "mg/L", "limit": 0.03,
+             "norm": "DS 53/2013", "default_mass_kg": 50},
+            {"key": "sulfato", "label": "Sulfato", "unit": "mg/L", "limit": 380.0,
+             "norm": "DS 53/2013 MP-2", "default_mass_kg": 1000},
+            {"key": "generico", "label": "Sustancia genérica", "unit": "mg/L",
+             "limit": 1.0, "norm": "límite personalizado", "default_mass_kg": 100},
+        ],
+    }
+
+
 def load_hydrometric():
     alertas = read_json(LIVE_DIR / "dga_alertas.json", {}) or {}
     embalses = read_json(LIVE_DIR / "dga_embalses.json", {}) or {}
@@ -706,6 +900,12 @@ def main() -> int:
     if has_duck or not (HISTORY_DIR / "recent_exceedances.json").exists():
         recent = build_recent_exceedances(con, has_duck)
         write_json(HISTORY_DIR / "recent_exceedances.json", recent)
+
+    if has_duck or not (DATA / "hydrology.json").exists():
+        hydro = build_hydrology(con, has_duck)
+        if hydro:
+            write_json(DATA / "hydrology.json", hydro)
+            print("[build] hidrología -> data/hydrology.json")
 
     wanted = None if args.cities == "all" else set(args.cities.split(","))
     docs = []

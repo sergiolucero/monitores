@@ -246,13 +246,94 @@
   }
   .alert-box .a.watch { background: #fffbeb; border-color: #fde68a; color: #78350f; }
   .alert-box .a.stale { opacity: .65; }
+  .hydro { padding: 0 20px 18px; }
+  .hydro-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; margin: 2px 0 10px; }
+  .hydro-head h2 { margin: 0; font-size: 16px; }
+  .hydro-head p { margin: 3px 0 0; font-size: 12px; color: var(--muted); max-width: 780px; line-height: 1.45; }
+  .hydro-grid { display: grid; grid-template-columns: 1.08fr 1fr; gap: 12px; }
+  .hydro-card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 14px; min-width: 0; margin-bottom: 12px;
+  }
+  .hydro-card h3 {
+    margin: 0 0 10px; font-size: 11.5px; text-transform: uppercase;
+    letter-spacing: .6px; color: var(--muted);
+  }
+  .hydro-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .hydro-controls label {
+    display: flex; flex-direction: column; gap: 3px; font-size: 10px;
+    text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 700;
+  }
+  .hydro-controls select, .hydro-controls input {
+    padding: 6px 8px; font-size: 12.5px; border: 1px solid var(--line);
+    border-radius: 7px; font-family: inherit; background: #fff; color: var(--ink);
+  }
+  .spill-summary {
+    font-size: 12px; color: #334155; background: #f8fbff;
+    border: 1px solid #dbeafe; border-radius: 8px; padding: 8px 10px;
+    margin-bottom: 8px; line-height: 1.45;
+  }
+  table.hydro-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  table.hydro-table th {
+    text-align: left; color: var(--muted); font-size: 10px; text-transform: uppercase;
+    letter-spacing: .5px; padding: 4px 5px; border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  table.hydro-table td { padding: 4px 5px; border-bottom: 1px solid #eef2f7; vertical-align: middle; }
+  table.hydro-table tr:last-child td { border-bottom: 0; }
+  table.hydro-table tr.row-alert td { background: #fff5f5; }
+  .hydro-tbl-wrap { overflow-x: auto; }
+  .hydro-pill { display: inline-block; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px; white-space: nowrap; }
+  .hydro-pill.alert { background: #fee2e2; color: #991b1b; }
+  .hydro-pill.watch { background: #fef3c7; color: #92400e; }
+  .hydro-pill.ok { background: #dcfce7; color: #166534; }
+  .hydro-note { font-size: 10.5px; color: var(--muted); line-height: 1.45; margin-top: 8px; }
+  .hydro-profile svg { width: 100%; height: auto; display: block; }
+  .hydro-profile .node { cursor: pointer; }
+  .hydro-legend { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .hydro-legend button {
+    font-family: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer;
+    border: 1px solid #cbd5e1; background: #f8fafc; color: #334155;
+    border-radius: 999px; padding: 2px 8px;
+  }
+  .hydro-legend button.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+  @media (max-width: 1050px) { .hydro-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 600px) {
+    .hydro { padding: 0 12px 12px; }
+    .hydro-controls { grid-template-columns: 1fr; }
+  }
   .footnote {
     font-size: 11px; color: var(--muted); padding: 0 20px 14px; line-height: 1.45;
   }
   .banner {
     margin: 10px 20px 0; padding: 10px 14px; border-radius: 10px;
     background: #fff7ed; border: 1px solid #fdba74; color: #7c2d12;
-    font-size: 12.5px; display: none;
+    font-size: 12.5px; display: none; line-height: 1.45;
+  }
+  .glossary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 12px 20px 0;
+  }
+  .gloss {
+    display: flex; align-items: flex-start; gap: 11px;
+    background: #eff6ff; border: 1px solid #bfdbfe;
+    border-left: 6px solid var(--brand); border-radius: var(--radius);
+    padding: 11px 13px; box-shadow: var(--shadow);
+    font-size: 13px; line-height: 1.45; color: #0f172a;
+  }
+  .gloss .term {
+    flex: none; font-size: 17px; font-weight: 800; color: #fff;
+    background: var(--brand); border-radius: 8px; padding: 4px 10px;
+    letter-spacing: .3px; line-height: 1.2;
+  }
+  .gloss b { color: var(--brand-dark); }
+  .gloss .term.nch { background: #0f766e; }
+  .gloss.nch { border-color: #99f6e4; border-left-color: #0f766e; background: #f0fdfa; }
+  .gloss.nch b { color: #115e59; }
+  @media (max-width: 1050px) {
+    .glossary { grid-template-columns: 1fr; }
   }
   @media (max-width: 1050px) {
     .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -262,12 +343,27 @@
   }
   @media (max-width: 600px) {
     .kpis { grid-template-columns: 1fr 1fr; padding: 10px 12px 2px; }
+    .glossary { padding: 10px 12px 0; }
     .layout, .footnote { padding-left: 12px; padding-right: 12px; }
     header.topbar { padding: 10px 12px; }
   }
+
+  /* Franja de crédito visible y fija en la parte superior */
+  .credit-bar {
+    position: sticky; top: 0; z-index: 3000;
+    background: linear-gradient(90deg, #062b52, #0b6bcb);
+    color: #fff; text-align: center;
+    font-size: 13px; font-weight: 700; letter-spacing: .2px;
+    padding: 7px 12px; box-shadow: 0 2px 8px rgba(15, 23, 42, .28);
+  }
+  .credit-bar a { color: #fde68a; text-decoration: none; }
+  .credit-bar a:hover { text-decoration: underline; }
+  @media (max-width: 600px) { .credit-bar { font-size: 11.5px; padding: 6px 10px; } }
 </style>
 </head>
 <body>
+<div class="credit-bar" role="banner" aria-label="Crédito">Monitor Agua+Aire creado por Sergio Lucero (<a href="https://quant.cl" target="_blank" rel="noopener">Quant.cl</a>)</div>
+
 <header class="topbar">
   <div class="brand">
     <div class="drop" aria-hidden="true"></div>
@@ -284,6 +380,22 @@
   </div>
   <div class="sync" id="syncInfo">cargando…</div>
 </header>
+
+<section class="glossary" aria-label="Definiciones de unidades y normas">
+  <div class="gloss">
+    <span class="term">ppm</span>
+    <div><b>Partes por millón.</b> Unidad de concentración: 1 ppm = 1 parte de sustancia por cada millón de partes de agua.
+      En agua dulce equivale prácticamente a <b>1 mg/L</b> (1 ppm = 1 mg/L = 1.000 µg/L).
+      Ejemplo: 0,2 mg/L de cobre = 0,2 ppm.</div>
+  </div>
+  <div class="gloss nch">
+    <span class="term nch">NCh</span>
+    <div><b>Norma Chilena</b> (norma técnica oficial de Chile, Instituto Nacional de Normalización).
+      En este monitor <b>NCh 1333</b> fija los límites máximos de calidad de agua para <b>riego</b>;
+      los umbrales rotulados «NCh 1333 máx/mín» comparan cada lectura contra esa norma.
+      <b>DS 53/2013</b> es el decreto supremo de calidad de agua de ríos y lagos.</div>
+  </div>
+</section>
 
 <div class="banner" id="banner"></div>
 
@@ -355,10 +467,66 @@
   </aside>
 </main>
 
+<section class="hydro" id="hydroSection" aria-label="Hidrología de cuencas y escenarios de derrame">
+  <div class="hydro-head">
+    <div>
+      <h2>Hidrología de cuencas · escenarios de derrame</h2>
+      <p>Cuenca Maipo–Mapocho: perfil longitudinal de estaciones, caudales históricos DGA 2020–2026 y simulador ilustrativo
+        de dilución y tiempos de viaje para estimar el posible impacto de un derrame en Santiago.</p>
+    </div>
+    <span class="pill nodata" id="hydroStamp" style="margin-left:auto">cargando…</span>
+  </div>
+  <div id="hydroOther" class="hydro-card" style="display:none;font-size:12.5px;color:#334155"></div>
+  <div id="hydroBody" class="hydro-grid">
+    <div>
+      <div class="hydro-card">
+        <h3>Perfil longitudinal y cadena de estaciones</h3>
+        <div id="hydroProfile" class="hydro-profile"></div>
+        <div id="hydroLegend" class="hydro-legend"></div>
+        <div class="hydro-note">Haz clic en un nodo o estación para fijar el punto de derrame. Elevación en metros; distancia aproximada en km (línea recta × 1,3).</div>
+        <div class="hydro-tbl-wrap" style="margin-top:10px">
+          <table class="hydro-table" id="hydroStations"></table>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="hydro-card">
+        <h3>Simulador de derrame (ilustrativo)</h3>
+        <div class="hydro-controls">
+          <label>Punto de derrame<select id="spillOrigin"></select></label>
+          <label>Sustancia<select id="spillSubstance"></select></label>
+          <label>Masa derramada (kg)<input id="spillMass" type="number" min="0.01" step="1" value="100" /></label>
+          <label>Duración del aporte (h)<input id="spillDuration" type="number" min="0.1" step="1" value="24" /></label>
+          <label>Escenario de caudal
+            <select id="spillScenario">
+              <option value="p10">Estiaje (p10)</option>
+              <option value="p50" selected>Mediana histórica (p50)</option>
+              <option value="p90">Creciente (p90)</option>
+            </select>
+          </label>
+          <label>Límite de referencia (mg/L)<input id="spillLimit" type="number" min="0.001" step="0.01" value="0.2" /></label>
+        </div>
+        <div class="spill-summary" id="spillSummary">—</div>
+        <div class="hydro-tbl-wrap">
+          <table class="hydro-table" id="spillTable"></table>
+        </div>
+        <div class="hydro-note" id="spillNote"></div>
+      </div>
+      <div class="hydro-card" style="margin-bottom:0">
+        <h3>Notas y fuentes</h3>
+        <div class="hydro-note" id="hydroNotes" style="margin-top:0"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <p class="footnote">
   Niveles de datos: <b>en vivo</b> = alertas y telemetría de la Red Hidrométrica DGA y sensores de pH/CE/turbidez cada 30 min;
   <b>validado</b> = registro de laboratorio de fiscalización SMA 2026 y red nacional DGA 2020–2025
   (registro curado Mapocho, Zenodo 10.5281/zenodo.25573961, CC-BY-4.0); umbrales = DS 53/2013 y NCh 1333.
+  <b>ppm</b> = partes por millón (1 ppm ≈ 1 mg/L en agua dulce); <b>NCh</b> = Norma Chilena (NCh 1333 = calidad de agua para riego).
+  Los sensores de pH/CE/turbidez de 30 min provienen del registro curado y se refrescan en la corrida mensual de línea base.
+  Módulo de hidrología: caudales y lluvia diarios DGA 2020–2026 del registro curado; los tiempos de viaje y concentraciones de derrame son estimaciones ilustrativas, no un modelo oficial de transporte.
   Los valores de laboratorio censurados (<code>bajo_ld</code>) son límites de reporte, no mediciones.
   Las vistas de otras ciudades muestran por ahora el catálogo de estaciones de calidad de agua DGA más la telemetría hidrométrica en vivo.
 </p>

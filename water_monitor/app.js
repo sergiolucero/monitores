@@ -38,6 +38,8 @@
     standards: null,
     alertsGlobal: null,
     recentExceedances: null,
+    hydrology: null,
+    hydroReady: false,
     map: null,
     layer: null,
     markers: new Map(),
@@ -59,6 +61,14 @@
   function fmtTs(ts) {
     if (!ts) return "—";
     return String(ts).replace("T", " ").slice(0, 16);
+  }
+  // Timestamps con zona horaria (Z / ±hh:mm) se convierten a hora de Chile;
+  // los registros de laboratorio sin zona ya están en hora local chilena.
+  function fmtReadingTs(ts) {
+    if (!ts) return "—";
+    const s = String(ts);
+    if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(s)) return fmtChile(s) + " (Chile)";
+    return fmtTs(s);
   }
   function fmtChile(ts) {
     if (!ts) return "—";
@@ -90,13 +100,14 @@
 
   async function init() {
     try {
-      const [registry, geo, baseline, standards, alertsGlobal, recent] = await Promise.all([
+      const [registry, geo, baseline, standards, alertsGlobal, recent, hydrology] = await Promise.all([
         loadJSON("data/cities.json"),
         loadJSON("data/stations_geo.json"),
         loadJSON("data/history/baseline_stats.json").catch(() => ({ parameters: {}, by_station: {} })),
         loadJSON("data/standards.json").catch(() => ({ limits: [] })),
         loadJSON("data/alerts.json").catch(() => ({ cities: {} })),
-        loadJSON("data/history/recent_exceedances.json").catch(() => ({ items: [] }))
+        loadJSON("data/history/recent_exceedances.json").catch(() => ({ items: [] })),
+        loadJSON("data/hydrology.json").catch(() => null)
       ]);
       state.registry = registry;
       state.geo = geo;
@@ -104,6 +115,7 @@
       state.standards = standards;
       state.alertsGlobal = alertsGlobal;
       state.recentExceedances = recent;
+      state.hydrology = hydrology;
 
       registry.cities.forEach((c) => { state.cities[c.id] = c; });
       const sel = $("citySelect");
@@ -150,6 +162,7 @@
     drawStations(city, doc);
     renderTab();
     renderEventLog();
+    renderHydrology(city);
     $("stationSearch").value = "";
     $("statusFilter").value = "";
   }
@@ -168,11 +181,29 @@
     $("kpiStations").textContent = k.stations_live ?? 0;
     $("kpiStationsSub").textContent =
       `${k.stations_lab ?? 0} laboratorio validado · ${k.stations_total ?? 0} en total`;
-    $("kpiLatest").textContent = fmtTs(k.last_reading_ts || doc.generated_utc);
-    $("kpiLatestSub").textContent = "lectura más reciente de la instantánea estática";
+    $("kpiLatest").textContent = fmtReadingTs(k.last_reading_ts || doc.generated_utc);
+    $("kpiLatestSub").textContent =
+      "instantánea estática · refresco en update-water.yml (cada hora a los :15 UTC)";
     $("syncInfo").innerHTML =
       `Última actualización de datos: ${esc(fmtChile(doc.generated_utc))} (hora de Chile)<br>` +
       `Ciudad: ${esc(city.name)}`;
+
+    // Aviso visible cuando la instantánea estática lleva horas sin refrescarse.
+    const genMs = doc.generated_utc ? new Date(doc.generated_utc).getTime() : NaN;
+    const ageH = Number.isNaN(genMs) ? null : (Date.now() - genMs) / 3600000;
+    if (ageH != null && ageH > 2.5) {
+      showBanner(
+        `Datos desactualizados: la instantánea se generó hace ${ageH.toFixed(1)} h ` +
+        `(${fmtChile(doc.generated_utc)} hora de Chile). ` +
+        `El refresco está definido en .github/workflows/update-water.yml ` +
+        `(cron «15 * * * *», cada hora a los :15 UTC) y ejecuta ` +
+        `scripts/fetch_dga.py → scripts/build_static_data.py → scripts/check_alerts.py. ` +
+        `Revisa la pestaña Actions del repositorio o ejecuta el flujo manualmente; ` +
+        `si estás viendo una copia local, actualiza con «git pull».`
+      );
+    } else {
+      showBanner("");
+    }
   }
 
   function updateCityNote(city, doc) {
@@ -204,7 +235,7 @@
       marker.bindTooltip(
         `<b>${esc(st.name)}</b><br>` +
         `${esc(STATUS_LABEL[status] || status)} · ${esc(sourceLabel(st.source))}<br>` +
-        (st.latest_ts ? `Última: ${esc(fmtTs(st.latest_ts))}` : "Sin lectura en vivo"),
+        (st.latest_ts ? `Última: ${esc(fmtReadingTs(st.latest_ts))}` : "Sin lectura en vivo"),
         { direction: "top", offset: [0, -6] }
       );
       marker.on("click", () => openStation(st, doc));
@@ -391,7 +422,7 @@
     $("modalMeta").innerHTML =
       `${pillHtml(status)} <span class="tag">${esc(String(st.id))}</span><br>` +
       `${esc(flags.join(" · "))}<br>` +
-      `Última lectura: ${esc(fmtTs(st.latest_ts))}` +
+      `Última lectura: ${esc(fmtReadingTs(st.latest_ts))}` +
       (st.parameters_raw ? `<br>${esc(String(st.parameters_raw).replace(/\n/g, " ").slice(0, 220))}` : "");
 
     const readings = st.readings || [];
@@ -412,7 +443,7 @@
             <td>${esc(r.parameter)}</td>
             <td><b>${esc(fmtNum(r.value, 4))}</b> ${esc(r.unit || "")}${r.censored ? ' <span class="tag">LD</span>' : ""}</td>
             <td><span class="tag">${esc(sourceLabel(r.source))}</span>${r.historical ? ' <span class="tag stale">hist</span>' : ""}</td>
-            <td>${esc(fmtTs(r.timestamp))}</td>
+            <td>${esc(fmtReadingTs(r.timestamp))}</td>
             <td><span class="tag ${statusClass(stt)}${stale}">${esc(STATUS_LABEL[stt] || stt)}</span></td>
           </tr>`;
         }).join("")}</tbody>
@@ -594,6 +625,248 @@
       },
       plugins: [bandPlugin, limitPlugin]
     });
+  }
+
+
+  // ---------------------------------------------------------------------------
+  // Hidrología de cuencas y escenarios de derrame (cuenca Maipo-Mapocho)
+  // ---------------------------------------------------------------------------
+  const HYDRO_SCENARIO_LABEL = {
+    p10: "estiaje (p10)", p50: "mediana histórica (p50)", p90: "creciente (p90)"
+  };
+  const HYDRO_SINUOSITY_NOTE = "v ≈ 0,35·Q^0,4 m/s";
+
+  function renderHydrology(city) {
+    const wrap = $("hydroSection");
+    if (!wrap) return;
+    const h = state.hydrology;
+    if (!h || !h.chain || !h.chain.length) { wrap.style.display = "none"; return; }
+    wrap.style.display = "";
+    const isSantiago = city.id === "santiago";
+    $("hydroBody").style.display = isSantiago ? "" : "none";
+    $("hydroOther").style.display = isSantiago ? "none" : "block";
+    if (!isSantiago) {
+      $("hydroOther").innerHTML =
+        `El módulo de hidrología y escenarios de derrame está disponible para la cuenca ` +
+        `<b>Maipo–Mapocho (Santiago)</b>. Ciudad seleccionada: <b>${esc(city.name)}</b>.`;
+      $("hydroStamp").textContent = "Solo Santiago";
+      $("hydroStamp").className = "pill nodata";
+      return;
+    }
+    $("hydroOther").style.display = "none";
+    if (!state.hydroReady) { initHydroUI(h); state.hydroReady = true; }
+    $("hydroStamp").textContent =
+      `Cuenca ${h.basin} · actualizado ${fmtChile(h.generated_utc)} (Chile)`;
+    $("hydroStamp").className = "pill ok";
+    updateSpillSim();
+  }
+
+  function initHydroUI(h) {
+    const originSel = $("spillOrigin");
+    originSel.innerHTML = h.chain.map((n) =>
+      `<option value="${esc(n.id)}">${esc(n.short)} — ${n.km} km · ${n.flow_estimated ? "caudal est." : "caudal medido"}</option>`
+    ).join("");
+    const defaultOrigin = h.chain.some((n) => n.id === "ALM") ? "ALM" : h.chain[0].id;
+    originSel.value = defaultOrigin;
+
+    const subSel = $("spillSubstance");
+    subSel.innerHTML = h.substances.map((s) =>
+      `<option value="${esc(s.key)}">${esc(s.label)} · límite ${s.limit} mg/L (${esc(s.norm)})</option>`
+    ).join("");
+    subSel.value = h.substances[0].key;
+    $("spillLimit").value = h.substances[0].limit;
+
+    $("spillMass").value = h.substances[0].default_mass_kg ?? 100;
+    $("spillDuration").value = 24;
+
+    renderHydroProfile(h);
+    renderHydroStations(h);
+    $("hydroNotes").innerHTML = (h.notes || []).map((n) => `• ${esc(n)}`).join("<br>") +
+      `<br>• Fuentes: ${(h.sources || []).map(esc).join(" · ")}`;
+
+    subSel.addEventListener("change", () => {
+      const s = h.substances.find((x) => x.key === subSel.value);
+      if (!s) return;
+      $("spillLimit").value = s.limit;
+      if (s.default_mass_kg != null && !$("spillMass").dataset.touched) {
+        $("spillMass").value = s.default_mass_kg;
+      }
+      updateSpillSim();
+    });
+    $("spillMass").addEventListener("input", () => { $("spillMass").dataset.touched = "1"; });
+    ["spillOrigin", "spillMass", "spillDuration", "spillScenario", "spillLimit"]
+      .forEach((id) => {
+        const el = $(id);
+        el.addEventListener("input", updateSpillSim);
+        el.addEventListener("change", updateSpillSim);
+      });
+  }
+
+  function renderHydroProfile(h) {
+    const chain = h.chain;
+    const W = 900, H = 280, padL = 52, padR = 18, padT = 22, padB = 40;
+    const maxKm = Math.max(...chain.map((n) => n.km), 1);
+    const elevs = chain.map((n, i) => n.elev_m != null ? n.elev_m : (chain[i - 1]?.elev_m ?? 0));
+    const minE = Math.min(...elevs), maxE = Math.max(...elevs);
+    const loE = Math.floor((minE - 100) / 200) * 200;
+    const hiE = Math.ceil((maxE + 100) / 200) * 200;
+    const x = (km) => padL + (km / maxKm) * (W - padL - padR);
+    const y = (e) => padT + (1 - (e - loE) / Math.max(1, hiE - loE)) * (H - padT - padB);
+    const pts = chain.map((n, i) => [x(n.km), y(elevs[i])]);
+    const line = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+    const area = line + ` L${x(maxKm).toFixed(1)},${(H - padB).toFixed(1)} L${x(0).toFixed(1)},${(H - padB).toFixed(1)} Z`;
+
+    let ticks = "";
+    for (let e = loE; e <= hiE; e += 200) {
+      ticks += `<line x1="${padL}" y1="${y(e).toFixed(1)}" x2="${W - padR}" y2="${y(e).toFixed(1)}" stroke="#eef2f7" />` +
+        `<text x="${padL - 6}" y="${(y(e) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#94a3b8">${e}</text>`;
+    }
+    let xTicks = "";
+    const stepKm = maxKm > 80 ? 20 : 10;
+    for (let km = 0; km <= maxKm; km += stepKm) {
+      xTicks += `<text x="${x(km).toFixed(1)}" y="${H - padB + 16}" text-anchor="middle" font-size="9.5" fill="#94a3b8">${km} km</text>`;
+    }
+    const iLht = chain.findIndex((n) => n.id === "LHT");
+    const iZan = chain.findIndex((n) => n.id === "ZAN");
+    let urban = "";
+    if (iLht >= 0 && iZan > iLht) {
+      const x1 = x(chain[iLht].km), x2 = x(chain[iZan].km);
+      urban = `<rect x="${x1.toFixed(1)}" y="${padT}" width="${(x2 - x1).toFixed(1)}" height="${(H - padT - padB).toFixed(1)}" fill="rgba(11,107,203,0.07)" />` +
+        `<text x="${((x1 + x2) / 2).toFixed(1)}" y="${padT + 12}" text-anchor="middle" font-size="9.5" fill="#0b6bcb" font-weight="700">Santiago urbano (aprox.)</text>`;
+    }
+    const nodes = chain.map((n, i) => {
+      const [px, py] = pts[i];
+      return `<g class="node" data-node="${esc(n.id)}">` +
+        `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="9" fill="#0b6bcb" stroke="#fff" stroke-width="2" />` +
+        `<text x="${px.toFixed(1)}" y="${(py + 3.2).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">${i + 1}</text>` +
+        `<title>${esc(n.label)} · ${n.km} km · ${elevs[i]} m · caudal p50 ${n.p50} m³/s (${n.flow_estimated ? "estimado" : "medido"})</title>` +
+        `</g>`;
+    }).join("");
+    $("hydroProfile").innerHTML =
+      `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Perfil longitudinal de estaciones de la cuenca Maipo-Mapocho">` +
+      ticks + urban +
+      `<path d="${area}" fill="rgba(11,107,203,0.10)" />` +
+      `<path d="${line}" fill="none" stroke="#0b6bcb" stroke-width="2.2" stroke-linejoin="round" />` +
+      nodes + xTicks +
+      `<text x="${padL}" y="${H - 6}" font-size="9.5" fill="#94a3b8">Aguas arriba</text>` +
+      `<text x="${W - padR}" y="${H - 6}" text-anchor="end" font-size="9.5" fill="#94a3b8">Aguas abajo (hacia Río Maipo)</text>` +
+      `</svg>`;
+
+    $("hydroLegend").innerHTML = chain.map((n, i) =>
+      `<button type="button" data-node="${esc(n.id)}">${i + 1} · ${esc(n.short)}</button>`
+    ).join("");
+    const choose = (id) => {
+      $("spillOrigin").value = id;
+      syncHydroOriginButtons();
+      updateSpillSim();
+    };
+    $("hydroProfile").querySelectorAll(".node").forEach((el) =>
+      el.addEventListener("click", () => choose(el.dataset.node)));
+    $("hydroLegend").querySelectorAll("button").forEach((el) =>
+      el.addEventListener("click", () => choose(el.dataset.node)));
+    syncHydroOriginButtons();
+  }
+
+  function syncHydroOriginButtons() {
+    const cur = $("spillOrigin").value;
+    document.querySelectorAll("#hydroLegend button").forEach((b) =>
+      b.classList.toggle("active", b.dataset.node === cur));
+  }
+
+  function sparklineSvg(pts) {
+    const vals = (pts || []).map((p) => Number(p[1])).filter((v) => !Number.isNaN(v));
+    if (vals.length < 2) return `<span style="color:#94a3b8">—</span>`;
+    const w = 72, h = 18, min = Math.min(...vals), max = Math.max(...vals);
+    const span = max - min || 1;
+    const d = vals.map((v, i) =>
+      `${((i / (vals.length - 1)) * w).toFixed(1)},${(h - 2 - ((v - min) / span) * (h - 4)).toFixed(1)}`
+    ).join(" ");
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">` +
+      `<polyline points="${d}" fill="none" stroke="#0b6bcb" stroke-width="1.4" /></svg>`;
+  }
+
+  function renderHydroStations(h) {
+    const rows = (h.stations || []).map((s) => `<tr>
+      <td>${esc(s.name)}<div style="font-size:10px;color:#94a3b8">${esc(s.id)}</div></td>
+      <td>${s.elev_m != null ? Math.round(s.elev_m) : "—"}</td>
+      <td>${fmtNum(s.p10, 2)} / <b>${fmtNum(s.p50, 2)}</b> / ${fmtNum(s.p90, 2)}</td>
+      <td>${s.rain30 != null ? fmtNum(s.rain30, 1) : "—"}</td>
+      <td>${esc(s.last_date || "—")}</td>
+      <td>${sparklineSvg(s.spark)}</td>
+    </tr>`).join("");
+    $("hydroStations").innerHTML =
+      `<thead><tr><th>Estación de caudal</th><th>Elev. m</th>` +
+      `<th>Caudal p10 / p50 / p90 (m³/s)</th><th>Lluvia 30 d (mm)</th>` +
+      `<th>Última</th><th>Serie 60 d</th></tr></thead><tbody>${rows}</tbody>`;
+  }
+
+  function updateSpillSim() {
+    const h = state.hydrology;
+    if (!h || !h.chain) return;
+    syncHydroOriginButtons();
+    const originId = $("spillOrigin").value;
+    const originIdx = Math.max(0, h.chain.findIndex((n) => n.id === originId));
+    const subKey = $("spillSubstance").value;
+    const sub = (h.substances || []).find((s) => s.key === subKey) || h.substances[0];
+    const scenario = $("spillScenario").value;
+    const massKg = parseFloat($("spillMass").value) || 0;
+    const durH = parseFloat($("spillDuration").value) || 0;
+    const limit = parseFloat($("spillLimit").value) || sub.limit;
+    if (massKg <= 0 || durH <= 0) {
+      $("spillSummary").textContent = "Ingresa masa y duración positivas para simular el derrame.";
+      $("spillTable").innerHTML = "";
+      return;
+    }
+    const rows = [];
+    let travelH = 0;
+    let prevNode = null, prevQ = null;
+    h.chain.slice(originIdx).forEach((node) => {
+      const Q = node[scenario] ?? node.p50;
+      if (Q == null || Q <= 0) return;
+      if (prevNode) {
+        const distKm = Math.max(0, node.km - prevNode.km);
+        const qAvg = (prevQ + Q) / 2;
+        const v = 0.35 * Math.pow(qAvg, 0.4); // m/s (aprox.)
+        const kmh = Math.max(0.2, v * 3.6);
+        travelH += distKm / kmh;
+      }
+      const cAdded = massKg / (3.6 * Q * durH); // mg/L
+      const ratio = cAdded / limit;
+      const sev = ratio >= 1 ? "alert" : ratio >= 0.5 ? "watch" : "ok";
+      rows.push({ node, Q, travelH, cAdded, ratio, sev });
+      prevNode = node; prevQ = Q;
+    });
+    const o = h.chain[originIdx];
+    const Qo = o[scenario] ?? o.p50;
+    $("spillSummary").innerHTML =
+      `Derrame de <b>${fmtNum(massKg, 1)} kg</b> de <b>${esc(sub.label)}</b> durante ` +
+      `<b>${fmtNum(durH, 1)} h</b> en <b>${esc(o.label)}</b> · escenario ` +
+      `<b>${esc(HYDRO_SCENARIO_LABEL[scenario] || scenario)}</b> · caudal en el punto ` +
+      `<b>${fmtNum(Qo, 2)} m³/s</b> ${o.flow_estimated ? "(estimado)" : "(histórico DGA)"} · ` +
+      `límite <b>${fmtNum(limit, 3)} mg/L</b> (${esc(sub.norm)}).`;
+
+    $("spillTable").innerHTML =
+      `<thead><tr><th>Estación / nodo</th><th>km</th><th>Q (m³/s)</th>` +
+      `<th>Llegada (h)</th><th>C añadida (mg/L)</th><th>×límite</th><th>Nivel</th></tr></thead><tbody>` +
+      rows.map((r) => {
+        const label = `${esc(r.node.short)}${r.node.flow_estimated ? " <span style='color:#94a3b8'>(est.)</span>" : ""}`;
+        const pill = r.sev === "alert" ? "Alerta" : r.sev === "watch" ? "Vigilancia" : "Bajo";
+        return `<tr class="${r.sev === "alert" ? "row-alert" : ""}">
+          <td>${label}</td>
+          <td>${fmtNum(r.node.km, 1)}</td>
+          <td>${fmtNum(r.Q, 2)}</td>
+          <td>${r.travelH < 0.1 ? "0" : fmtNum(r.travelH, 1)}</td>
+          <td><b>${fmtNum(r.cAdded, 3)}</b></td>
+          <td>${r.ratio >= 0.01 ? "×" + fmtNum(r.ratio, 2) : "<0,01"}</td>
+          <td><span class="hydro-pill ${r.sev}">${pill}</span></td>
+        </tr>`;
+      }).join("") + `</tbody>`;
+
+    $("spillNote").innerHTML =
+      `Fórmula: C añadida (mg/L) = M(kg) / (3,6 × Q(m³/s) × duración(h)). ` +
+      `Tiempo de viaje acumulado con ${HYDRO_SINUOSITY_NOTE} y distancia aproximada (línea recta × 1,3). ` +
+      `No incluye decaimiento, adsorción, sedimentación ni concentración basal; el tramo urbano ` +
+      `«Santiago centro» es un punto aproximado.`;
   }
 
   init();

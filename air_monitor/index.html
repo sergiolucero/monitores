@@ -244,9 +244,23 @@
     .layout, .footnote { padding-left: 12px; padding-right: 12px; }
     header.topbar { padding: 10px 12px; }
   }
+
+  /* Franja de crédito visible y fija en la parte superior */
+  .credit-bar {
+    position: sticky; top: 0; z-index: 3000;
+    background: linear-gradient(90deg, #062b52, #0b6bcb);
+    color: #fff; text-align: center;
+    font-size: 13px; font-weight: 700; letter-spacing: .2px;
+    padding: 7px 12px; box-shadow: 0 2px 8px rgba(15, 23, 42, .28);
+  }
+  .credit-bar a { color: #fde68a; text-decoration: none; }
+  .credit-bar a:hover { text-decoration: underline; }
+  @media (max-width: 600px) { .credit-bar { font-size: 11.5px; padding: 6px 10px; } }
 </style>
 </head>
 <body>
+<div class="credit-bar" role="banner" aria-label="Crédito">Monitor Agua+Aire creado por Sergio Lucero (<a href="https://quant.cl" target="_blank" rel="noopener">Quant.cl</a>)</div>
+
 <header class="topbar">
   <div class="brand">
     <div class="mark" aria-hidden="true"></div>

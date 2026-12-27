@@ -1,7 +1,7 @@
 # OpenWAQ Chile — Plan del monorepositorio de doble monitor
 
 ```text
-github.com/sergiolucero/monitors
+github.com/sergiolucero/monitores
 ├── .github/
 │   └── workflows/
 │       ├── update-water.yml      # Cada hora (+ trabajo mensual de línea base), solo toca water_monitor/data/
@@ -25,7 +25,7 @@ github.com/sergiolucero/monitors
 > **Estado: estructura y ambos monitores implementados y publicados.** El trabajo
 > de agua se movió a `water_monitor/`; el monitor de aire, la página de inicio y
 > los flujos separados se construyeron según este plan. El sitio está desplegado
-> en `https://sergiolucero.github.io/monitors/`. Este archivo es el plan de
+> en `https://sergiolucero.github.io/monitores/`. Este archivo es el plan de
 > registro del repositorio de doble monitor.
 
 ---
@@ -48,7 +48,7 @@ pequeños; GitHub Pages sirve solo HTML/JS/JSON.
 ## 2. Estructura del repositorio (implementada)
 
 ```text
-monitors/
+monitores/
 ├── .github/workflows/
 │   ├── update-water.yml          # cron :15 cada hora (en vivo) + 04:30 día 1 (línea base)
 │   └── update-air.yml            # cron :25 cada hora (SINCA + contraste OpenAQ)
@@ -236,7 +236,7 @@ carpeta `data/` de su monitor, así los dos ciclos nunca chocan.
 * **Solo hospedaje estático:** cada descarga es relativa (`data/...` dentro de
   cada monitor, `water_monitor/data/...` en la página de inicio), así el
   repositorio funciona bajo cualquier ruta de Pages
-  (`https://<usuario>.github.io/monitors/`) y en local con
+  (`https://<usuario>.github.io/monitores/`) y en local con
   `python -m http.server 8000`.
 * **Vocabulario de estado** compartido por ambas interfaces:
   `alert` (#dc2626) > `watch` (#d97706) > `ok` (#16a34a) > `stale` (#64748b) >
@@ -271,7 +271,7 @@ por HTTP.
 - [x] Construir el monitor de aire SINCA (`fetch_air.py`, `data/air.json`,
       `index.html`, `app.js`) y su consulta en vivo desde el navegador.
 - [x] Página de inicio + flujos separados (`update-water.yml`, `update-air.yml`).
-- [x] Crear el repositorio `github.com/sergiolucero/monitors`, publicar en Pages
+- [x] Crear el repositorio `github.com/sergiolucero/monitores`, publicar en Pages
       (rama `main`, raíz) y verificar los flujos.
 - [x] Traducir todo el repositorio al español y agregar OpenAQ como fuente de
       contraste opcional (`fetch_openaq.py`, `data/openaq.json`, pestaña y capa).

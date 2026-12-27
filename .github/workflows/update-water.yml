@@ -107,7 +107,8 @@ jobs:
           git add water_monitor/data/latest/ water_monitor/data/history/ \
                   water_monitor/data/standards.json water_monitor/data/live/ \
                   water_monitor/data/stations/ water_monitor/data/stations_geo.json \
-                  water_monitor/data/alerts.json water_monitor/data/cities.json
+                  water_monitor/data/alerts.json water_monitor/data/cities.json \
+                  water_monitor/data/hydrology.json
           git diff --staged --quiet || \
             git commit -m "chore(agua): sincronización mensual de línea base validada"
           git push

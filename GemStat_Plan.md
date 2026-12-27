@@ -56,7 +56,7 @@ interfaz puramente estática.
 ## 2. Estructura del repositorio (real)
 
 ```text
-monitors/                          # repositorio de doble monitor (ver OpenWAQ_Plan.md)
+monitores/                         # repositorio de doble monitor (ver OpenWAQ_Plan.md)
 ├── .github/
 │   └── workflows/
 │       ├── update-water.yml       # Trabajos horario en vivo + mensual de línea base
