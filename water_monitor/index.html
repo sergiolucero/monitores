@@ -138,6 +138,23 @@
   .dot.ok { background: var(--ok); }
   .dot.stale { background: var(--stale); }
   .dot.nodata { background: var(--nodata); }
+  .map-layers {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 7px 14px; border-bottom: 1px solid var(--line);
+    background: #f8fbff; font-size: 11.5px; color: #334155;
+  }
+  .map-layers .ml-title {
+    font-weight: 700; color: var(--muted); font-size: 10.5px;
+    text-transform: uppercase; letter-spacing: .5px;
+  }
+  .map-layers label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; }
+  .map-layers input { margin: 0; accent-color: var(--brand); }
+  .map-layers .sw { width: 11px; height: 11px; border-radius: 3px; display: inline-block; border: 1px solid; }
+  .map-layers .sw.cuenca { border-color: #1d4ed8; background: rgba(59,130,246,.25); border-style: dashed; }
+  .map-layers .sw.subcuenca { border-color: #0b6bcb; background: rgba(14,165,233,.25); }
+  .map-layers .sw.subsubcuenca { border-color: #64748b; background: rgba(148,163,184,.25); }
+  .map-layers .sw.river { border-color: #0284c7; background: #0284c7; height: 2px; width: 14px; border-radius: 1px; border-width: 1px 0 0 0; }
+  .map-layers .ml-note { margin-left: auto; font-size: 10.5px; color: var(--muted); }
 
   .side { display: flex; flex-direction: column; min-height: 0; }
   .city-note {
@@ -442,6 +459,14 @@
         <span><i class="dot nodata"></i>Solo catálogo</span>
       </div>
     </div>
+    <div class="map-layers" id="mapLayers" aria-label="Capas geográficas">
+      <span class="ml-title">Capas geográficas:</span>
+      <label><input type="checkbox" id="layerSubcuenca" checked /> <i class="sw subcuenca"></i> Subcuencas</label>
+      <label><input type="checkbox" id="layerCuenca" /> <i class="sw cuenca"></i> Cuencas</label>
+      <label><input type="checkbox" id="layerSubsubcuenca" /> <i class="sw subsubcuenca"></i> Subsubcuencas</label>
+      <label><input type="checkbox" id="layerRivers" checked /> <i class="sw river"></i> Ríos</label>
+      <span class="ml-note" id="geoNote">Cuencas DGA · Ríos © OpenStreetMap (ODbL)</span>
+    </div>
     <div id="map"></div>
   </section>
 
@@ -527,6 +552,7 @@
   <b>ppm</b> = partes por millón (1 ppm ≈ 1 mg/L en agua dulce); <b>NCh</b> = Norma Chilena (NCh 1333 = calidad de agua para riego).
   Los sensores de pH/CE/turbidez de 30 min provienen del registro curado y se refrescan en la corrida mensual de línea base.
   Módulo de hidrología: caudales y lluvia diarios DGA 2020–2026 del registro curado; los tiempos de viaje y concentraciones de derrame son estimaciones ilustrativas, no un modelo oficial de transporte.
+  Capas geográficas del mapa: polígonos de cuencas, subcuencas y subsubcuencas DGA/MOP («Cuencas de Chile») y ríos principales © colaboradores de OpenStreetMap (ODbL).
   Los valores de laboratorio censurados (<code>bajo_ld</code>) son límites de reporte, no mediciones.
   Las vistas de otras ciudades muestran por ahora el catálogo de estaciones de calidad de agua DGA más la telemetría hidrométrica en vivo.
 </p>

@@ -255,6 +255,18 @@
             <td><span class="pill monthly">Mensual</span></td>
             <td><span class="pill static">JSON</span></td>
           </tr>
+          <tr data-search="geo cuencas subcuencas subsubcuencas poligonos dga mapas">
+            <td class="ep"><a href="../water_monitor/data/geo/santiago_basins.geojson"><code>water_monitor/data/geo/{ciudad}_basins.geojson</code></a><button class="copy" data-copy="water_monitor/data/geo/santiago_basins.geojson">Copiar</button></td>
+            <td class="desc">Polígonos de cuencas, subcuencas y subsubcuencas DGA/MOP («Cuencas de Chile») recortados al recuadro de cada ciudad, simplificados para el mapa Leaflet.</td>
+            <td><span class="pill monthly">Mensual</span></td>
+            <td><span class="pill static">GeoJSON</span></td>
+          </tr>
+          <tr data-search="geo rios red hidrografica osm overpass">
+            <td class="ep"><a href="../water_monitor/data/geo/santiago_rivers.geojson"><code>water_monitor/data/geo/{ciudad}_rivers.geojson</code></a><button class="copy" data-copy="water_monitor/data/geo/santiago_rivers.geojson">Copiar</button></td>
+            <td class="desc">Ríos principales (waterway=river) por ciudad desde OpenStreetMap/Overpass, simplificados (© colaboradores de OpenStreetMap, ODbL).</td>
+            <td><span class="pill monthly">Mensual</span></td>
+            <td><span class="pill static">GeoJSON</span></td>
+          </tr>
         </tbody>
       </table>
     </div>
@@ -330,6 +342,18 @@
             <td><span class="pill dga">Sin clave</span> <span class="pill ok">Verificado</span></td>
             <td><span class="pill static">Periódica</span></td>
           </tr>
+          <tr data-search="dga cuencas chile poligonos subcuencas arcgis">
+            <td class="ep"><span class="mono">https://services.arcgis.com/r7t1P5pnkoOLRdhr/arcgis/rest/services/Cuencas/FeatureServer</span></td>
+            <td class="desc">DGA / MOP — «Cuencas de Chile»: capas de cuencas (139), subcuencas (489) y subsubcuencas (1.672) a nivel nacional.</td>
+            <td><span class="pill dga">Sin clave</span> <span class="pill ok">Verificado</span></td>
+            <td><span class="pill static">Catálogo</span></td>
+          </tr>
+          <tr data-search="openstreetmap overpass osm rios">
+            <td class="ep"><span class="mono">https://overpass-api.de/api/interpreter</span></td>
+            <td class="desc">OpenStreetMap vía Overpass API: ríos principales (waterway=river) para el recuadro de cada ciudad (© colaboradores de OpenStreetMap, ODbL).</td>
+            <td><span class="pill dga">Sin clave</span> <span class="pill ok">Verificado</span></td>
+            <td><span class="pill monthly">Mensual</span></td>
+          </tr>
           <tr data-search="zenodo mapocho registro curado sma 2026">
             <td class="ep"><span class="mono">https://zenodo.org/api/records/25573961/files/mapocho_datos_y_codigo.zip/content</span></td>
             <td class="desc">Zenodo 10.5281/zenodo.25573961 (CC-BY-4.0): registro curado Mapocho 2026 (SMA), red DGA 2020–2025, sensores 30 min, caudal/lluvia y límites.</td>
@@ -366,7 +390,7 @@
         <li>Todos los endpoints estáticos son <b>GET</b> y se sirven con <code>Content-Type: application/json</code> desde GitHub Pages. Los navegadores los consultan con <code>cache: "no-store"</code>.</li>
         <li>Las rutas son relativas a la raíz del sitio; en local funcionan con <code>python -m http.server 8000</code> desde la raíz del repositorio (no uses <code>file://</code>).</li>
         <li>Frecuencia de actualización: <code>update-water.yml</code> corre cada hora a los <code>:15 UTC</code> (trabajo en vivo) y el día 1 a las <code>04:30 UTC</code> (línea base mensual); <code>update-air.yml</code> corre cada hora a los <code>:25 UTC</code>.</li>
-        <li>Licencias y atribución: Zenodo 10.5281/zenodo.25573961 es CC-BY-4.0 (Galbán-Malagón, Pozo, Pérez-Matus, Chiang, Bahamonde, Rodríguez-Jorquera 2026); capas DGA/MOP son datos abiertos del Estado de Chile; OpenAQ es CC-BY 4.0 por fuente. Ver <a href="../SOURCES.md">SOURCES.md</a>.</li>
+        <li>Licencias y atribución: Zenodo 10.5281/zenodo.25573961 es CC-BY-4.0 (Galbán-Malagón, Pozo, Pérez-Matus, Chiang, Bahamonde, Rodríguez-Jorquera 2026); capas DGA/MOP (incluida «Cuencas de Chile») son datos abiertos del Estado de Chile; los ríos provienen de OpenStreetMap (© colaboradores de OpenStreetMap, ODbL); OpenAQ es CC-BY 4.0 por fuente. Ver <a href="../SOURCES.md">SOURCES.md</a>.</li>
         <li>Los valores censurados (<code>bajo_ld = 1</code>) son límites de reporte del laboratorio, no mediciones; el monitor los trata como vigilancia, no alerta.</li>
       </ul>
     </div>

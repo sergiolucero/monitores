@@ -92,6 +92,10 @@ jobs:
         working-directory: water_monitor
         run: python scripts/fetch_dga.py
 
+      - name: Obtener capas geográficas (cuencas DGA y ríos OSM)
+        working-directory: water_monitor
+        run: python scripts/fetch_geo.py || true
+
       - name: Reconstruir línea base, estaciones y JSON latest
         working-directory: water_monitor
         run: python scripts/build_static_data.py
@@ -108,7 +112,7 @@ jobs:
                   water_monitor/data/standards.json water_monitor/data/live/ \
                   water_monitor/data/stations/ water_monitor/data/stations_geo.json \
                   water_monitor/data/alerts.json water_monitor/data/cities.json \
-                  water_monitor/data/hydrology.json
+                  water_monitor/data/hydrology.json water_monitor/data/geo/
           git diff --staged --quiet || \
             git commit -m "chore(agua): sincronización mensual de línea base validada"
           git push

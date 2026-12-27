@@ -49,6 +49,9 @@ archivos `data/` de su monitor.
 
 * **Nivel en vivo:** alertas de la Red Hidrométrica DGA, embalses (ArcGIS MOP sin
   clave) y sensores de calidad de agua cada 30 min (pH, conductividad, turbidez).
+* **Cuencas y ríos en el mapa:** polígonos de cuencas, subcuencas y subsubcuencas
+  DGA/MOP («Cuencas de Chile») y ríos principales OpenStreetMap por ciudad, con
+  capas activables en el mapa (`scripts/fetch_geo.py` → `data/geo/`).
 * **Nivel validado:** registro de laboratorio de fiscalización SMA 2026 + red
   nacional DGA 2020–2025 del registro Mapocho de Zenodo, con límites DS 53/2013
   (MP-1, MP-2, LA-1) y NCh 1333 de riego.

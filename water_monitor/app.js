@@ -42,6 +42,8 @@
     hydroReady: false,
     map: null,
     layer: null,
+    geoCache: {},
+    geoGroups: null,
     markers: new Map(),
     activeTab: "alerts",
     chart: null
@@ -146,7 +148,113 @@
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
       attribution: "", maxZoom: 16
     }).addTo(state.map);
+    state.geoGroups = {
+      cuenca: L.layerGroup(),
+      subcuenca: L.layerGroup(),
+      subsubcuenca: L.layerGroup(),
+      river: L.layerGroup()
+    };
+    if ($("layerSubcuenca").checked) state.geoGroups.subcuenca.addTo(state.map);
+    if ($("layerRivers").checked) state.geoGroups.river.addTo(state.map);
     state.layer = L.layerGroup().addTo(state.map);
+    const controls = [
+      ["layerCuenca", "cuenca"],
+      ["layerSubcuenca", "subcuenca"],
+      ["layerSubsubcuenca", "subsubcuenca"],
+      ["layerRivers", "river"]
+    ];
+    controls.forEach(([id, key]) => {
+      const cb = $(id);
+      if (!cb) return;
+      cb.addEventListener("change", () => {
+        const grp = state.geoGroups && state.geoGroups[key];
+        if (!grp) return;
+        if (cb.checked) grp.addTo(state.map);
+        else state.map.removeLayer(grp);
+        sendGeoToBack();
+      });
+    });
+  }
+
+  function sendGeoToBack() {
+    if (!state.geoGroups) return;
+    Object.values(state.geoGroups).forEach((grp) => {
+      grp.eachLayer((lyr) => {
+        if (lyr.eachLayer) {
+          lyr.eachLayer((sub) => { if (sub.bringToBack) sub.bringToBack(); });
+        }
+        if (lyr.bringToBack) lyr.bringToBack();
+      });
+    });
+  }
+
+  async function loadCityGeo(cityId) {
+    if (!state.geoCache[cityId]) {
+      state.geoCache[cityId] = Promise.all([
+        loadJSON(`data/geo/${cityId}_basins.geojson`).catch(() => null),
+        loadJSON(`data/geo/${cityId}_rivers.geojson`).catch(() => null)
+      ]);
+    }
+    return state.geoCache[cityId];
+  }
+
+  async function renderGeo(cityId) {
+    if (!state.geoGroups) return;
+    Object.values(state.geoGroups).forEach((g) => g.clearLayers());
+    const note = $("geoNote");
+    note.textContent = "Cargando cuencas y ríos…";
+    const pair = await loadCityGeo(cityId);
+    if (!state.currentCity || state.currentCity.id !== cityId) return;
+    const [basins, rivers] = pair;
+    if (!basins && !rivers) {
+      note.textContent = "Sin capas geográficas para esta ciudad";
+      return;
+    }
+    const styles = {
+      cuenca: { color: "#1d4ed8", weight: 1.6, opacity: 0.75, fillColor: "#3b82f6", fillOpacity: 0.04, dashArray: "5 3" },
+      subcuenca: { color: "#0b6bcb", weight: 1.4, opacity: 0.8, fillColor: "#0ea5e9", fillOpacity: 0.07 },
+      subsubcuenca: { color: "#64748b", weight: 1, opacity: 0.65, fillColor: "#94a3b8", fillOpacity: 0.05, dashArray: "2 3" }
+    };
+    const levelLabel = { cuenca: "Cuenca", subcuenca: "Subcuenca", subsubcuenca: "Subsubcuenca" };
+    if (basins && basins.features && basins.features.length) {
+      const byLevel = { cuenca: [], subcuenca: [], subsubcuenca: [] };
+      basins.features.forEach((f) => {
+        const lv = f.properties && f.properties.level;
+        if (byLevel[lv]) byLevel[lv].push(f);
+      });
+      Object.keys(byLevel).forEach((lv) => {
+        const feats = byLevel[lv];
+        if (!feats.length) return;
+        L.geoJSON({ type: "FeatureCollection", features: feats }, {
+          style: () => styles[lv],
+          onEachFeature: (f, lyr) => {
+            const p = f.properties || {};
+            const tip = `<b>${esc(p.name || p.code || levelLabel[lv])}</b><br>` +
+              `${levelLabel[lv]} · código ${esc(p.code || "—")}` +
+              (p.area_km2 ? `<br>${fmtNum(p.area_km2, 0)} km²` : "");
+            lyr.bindTooltip(tip, { sticky: true });
+            lyr.on("click", () => {
+              if (lyr.getBounds && lyr.getBounds().isValid()) {
+                state.map.fitBounds(lyr.getBounds(), { padding: [20, 20], maxZoom: 12 });
+              }
+            });
+          }
+        }).addTo(state.geoGroups[lv]);
+      });
+    }
+    if (rivers && rivers.features && rivers.features.length) {
+      L.geoJSON(rivers, {
+        style: () => ({ color: "#0284c7", weight: 2, opacity: 0.75 }),
+        onEachFeature: (f, lyr) => {
+          const name = f.properties && f.properties.name;
+          if (name) lyr.bindTooltip(esc(name), { sticky: true });
+        }
+      }).addTo(state.geoGroups.river);
+    }
+    const nb = basins && basins.features ? basins.features.length : 0;
+    const nr = rivers && rivers.features ? rivers.features.length : 0;
+    note.textContent = `DGA: ${nb} polígonos · OSM: ${nr} ríos · © OpenStreetMap (ODbL)`;
+    sendGeoToBack();
   }
 
   async function selectCity(cityId) {
@@ -163,6 +271,7 @@
     renderTab();
     renderEventLog();
     renderHydrology(city);
+    renderGeo(cityId);
     $("stationSearch").value = "";
     $("statusFilter").value = "";
   }
