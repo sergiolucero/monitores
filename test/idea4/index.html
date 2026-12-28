@@ -39,9 +39,9 @@
       <span class="raya-kicker">Raya pa'la suma</span>
       <span class="pill watch">Pitch comercial</span>
     </div>
-    <p class="raya-lead">Reconstruimos un episodio completo en 30 segundos: mapa, estaciones, concentraciones e hitos, listo para fiscalización, peritajes o asambleas comunitarias.</p>
+    <p class="raya-lead">Reconstruimos un episodio completo con su contexto pre-evento: mapa, estaciones, concentraciones e hitos, listo para fiscalización, peritajes o asambleas comunitarias.</p>
     <div class="raya-grid">
-      <div><h3>Qué es</h3><p>Línea de tiempo animada de 26 días (25 nov–20 dic 2026) con estaciones SMA, metales, pH y sulfato, hitos de informes y comparación contra límites NCh 1333 y DS 53.</p></div>
+      <div><h3>Qué es</h3><p>Línea de tiempo con la serie SMA 2026 completa (ene–dic) y foco en el episodio de 26 días (25 nov–20 dic): estaciones, metales, pH, sulfato, hitos de informes y límites NCh 1333 / DS 53.</p></div>
       <div><h3>A quién se lo vendemos</h3><p>SMA, DGA, municipios, fiscalías y áreas legales, consultoras ambientales y empresas que deben explicar un incidente a la autoridad o a la comunidad.</p></div>
       <div><h3>Dolor que resuelve</h3><p>Reconstruir un evento ambiental desde planillas y CSV es lento, difícil de auditar y casi imposible de comunicar con claridad; se pierde el relato temporal del episodio.</p></div>
       <div><h3>Cómo se vende</h3><p>Servicio de reconstrucción visual de episodios (cobro por evento) y licencia anual del visor para equipos de fiscalización o comunicación; reportes exportables.</p></div>
@@ -50,9 +50,9 @@
   <div class="panel">
     <span class="pill review">Pendiente de aprobación</span>
     <span class="pill info">SMA 2026 · wq_sma_2026</span>
-    <span class="pill mute">25 nov – 20 dic 2026</span>
+    <span class="pill mute">Serie 2026 · foco 25 nov – 20 dic</span>
     <h2 style="margin-top:10px">Reproducción del episodio</h2>
-    <p class="sub">Cada punto es una determinación de laboratorio de la fiscalización SMA. Usa el selector de parámetro, reproduce la línea de tiempo o mueve el control para ver estaciones, mapa y gráfico en cada fecha.</p>
+    <p class="sub">Cada punto es una determinación de laboratorio de la fiscalización SMA. La serie incluye todas las mediciones 2026 desde el 9 de enero (contexto pre-evento) y el episodio del 25 nov al 20 dic. Usa el selector de parámetro, mueve el control hacia atrás para revisar el pre-evento o reproduce el episodio.</p>
     <div class="controls">
       <label>Parámetro<select id="param"></select></label>
       <label>Velocidad<select id="speed">
@@ -76,7 +76,7 @@
         <div class="note" id="mapNote" style="margin-top:8px"></div>
       </div>
       <div class="card">
-        <h3 id="chartTitle">Evolución del parámetro en la ventana del evento</h3>
+        <h3 id="chartTitle">Evolución del parámetro · contexto 2026 y episodio</h3>
         <div class="chart-wrap"><canvas id="eventChart"></canvas></div>
         <div class="note" id="chartNote"></div>
       </div>
@@ -118,16 +118,17 @@
       <div class="card">
         <h3>Qué implementa</h3>
         <ul class="doc-list">
-          <li><b>Datos:</b> <code>test/idea4/data/event.json</code>, generado por <code>build_event_data.py</code> desde <code>wq_sma_2026</code>, <code>wq_event_summary</code> y la cadena de <code>hydrology.json</code>.</li>
-          <li><b>Interfaz:</b> mapa Leaflet (5 puntos SMA con coordenadas), gráfico Chart.js con mediana y máximo de estaciones por fecha, línea de fecha seleccionada y tabla por estación.</li>
-          <li><b>Línea de tiempo:</b> 26 días entre el 25 nov y el 20 dic 2026; reproduce, pausa y permite saltar por hitos.</li>
-          <li><b>Trazabilidad:</b> mantiene fuente, ventana pre-evento (1 sep–24 nov) y valores censurados del registro original.</li>
+          <li><b>Datos:</b> <code>test/idea4/data/event.json</code>, generado por <code>build_event_data.py</code> desde <code>wq_sma_2026</code>, <code>wq_event_summary</code> y la cadena de <code>hydrology.json</code>; incluye 5.198 puntos pre-evento (ene–nov) y 2.861 del episodio.</li>
+          <li><b>Interfaz:</b> mapa Leaflet (5 puntos SMA con coordenadas), gráfico Chart.js con mediana y máximo por fecha para toda la serie 2026, zona sombreada del episodio, línea de fecha seleccionada y tabla por estación.</li>
+          <li><b>Línea de tiempo:</b> serie 2026 completa (2026-01-09 → 2026-12-20, 346 días); abre en el inicio del episodio (25 nov), permite retroceder al pre-evento y reproduce los 26 días del evento.</li>
+          <li><b>Trazabilidad:</b> mantiene fuente, ventanas pre-evento (resumen 1 sep–24 nov), serie completa y valores censurados del registro original.</li>
         </ul>
       </div>
       <div class="card">
         <h3>Limitaciones y decisión</h3>
         <ul class="doc-list">
           <li>Solo 5 de 17 estaciones SMA tienen lat/lon en la fuente; las demás aparecen en gráfico y tabla, no en el mapa.</li>
+          <li>El pre-evento corresponde a muestreos SMA 2026 (13 estaciones antes del evento); no es un monitoreo continuo y algunas fechas no tienen muestras de todos los parámetros.</li>
           <li>Los hitos de informe son códigos de informe SMA, no una cronología oficial de resoluciones.</li>
           <li>Para aprobar: definir si se incorpora como pestaña “Episodio” en el monitor de agua y si se agregan polígonos/capas de la cuenca.</li>
         </ul>
@@ -158,7 +159,7 @@
     "sulfato": { max: 380.0, norm: "DS 53/2013 MP-2" }
   };
   let ev = null, dates = [], idx = 0, timer = null, map = null, markers = {}, chart = null;
-  let currentParam = null;
+  let currentParam = null, eventStartIdx = 0;
 
   function dateRange(start, end) {
     const out = [];
@@ -256,12 +257,12 @@
 
   function renderChart(param) {
     const agg = aggregate(param.key);
-    const labels = agg.map((x) => x.date.slice(5));
-    const curIndex = dates.indexOf($("currentDate").textContent);
-    if (chart) chart.destroy();
+    const aggMap = new Map(agg.map((x) => [x.date, x]));
+    const labels = dates.map((d) => d.slice(5));
+    const curIndex = idx;
     const linePlugin = {
       id: "selectedDateLine",
-      afterDatasetsDraw(c, args, opts) {
+      afterDatasetsDraw(c) {
         const ix = c.options.plugins.selectedDateLine ? c.options.plugins.selectedDateLine.index : -1;
         if (ix < 0) return;
         const x = c.scales.x.getPixelForValue(ix);
@@ -272,14 +273,27 @@
         ctx.restore();
       }
     };
+    const eventBandPlugin = {
+      id: "eventBand",
+      beforeDatasetsDraw(c) {
+        const ix = c.options.plugins.eventBand ? c.options.plugins.eventBand.index : -1;
+        if (ix < 0 || !c.chartArea) return;
+        const x = c.scales.x.getPixelForValue(ix);
+        const { ctx, chartArea } = c;
+        ctx.save();
+        ctx.fillStyle = "rgba(220,38,38,.06)";
+        ctx.fillRect(x, chartArea.top, chartArea.right - x, chartArea.bottom - chartArea.top);
+        ctx.restore();
+      }
+    };
     const limit = LIMITS[param.key];
     chart = new Chart($("eventChart"), {
       type: "line",
       data: {
         labels,
         datasets: [
-          { label: "Mediana estaciones", data: agg.map((x) => Number(x.median.toFixed(4))), borderColor: "#0b6bcb", backgroundColor: "rgba(11,107,203,.10)", borderWidth: 2, pointRadius: 1.5, tension: 0.2, fill: true },
-          { label: "Máximo estaciones", data: agg.map((x) => Number(x.max.toFixed(4))), borderColor: "#dc2626", backgroundColor: "transparent", borderWidth: 1.6, borderDash: [5, 3], pointRadius: 0, tension: 0.2 }
+          { label: "Mediana estaciones", data: dates.map((d) => aggMap.has(d) ? Number(aggMap.get(d).median.toFixed(4)) : null), borderColor: "#0b6bcb", backgroundColor: "rgba(11,107,203,.10)", borderWidth: 2, pointRadius: 1.5, tension: 0.2, spanGaps: true, fill: true },
+          { label: "Máximo estaciones", data: dates.map((d) => aggMap.has(d) ? Number(aggMap.get(d).max.toFixed(4)) : null), borderColor: "#dc2626", backgroundColor: "transparent", borderWidth: 1.6, borderDash: [5, 3], pointRadius: 0, tension: 0.2, spanGaps: true }
         ]
       },
       options: {
@@ -288,21 +302,22 @@
         plugins: {
           legend: { labels: { font: { size: 10 } } },
           selectedDateLine: { index: curIndex },
+          eventBand: { index: eventStartIdx },
           tooltip: { callbacks: { afterBody: (items) => {
-            const a = agg[items[0].dataIndex];
+            const a = aggMap.get(dates[items[0].dataIndex]);
             return a ? `Estaciones: ${a.n}` : "";
           } } }
         },
         scales: {
-          x: { ticks: { maxTicksLimit: 8, font: { size: 10 } }, grid: { display: false } },
+          x: { ticks: { maxTicksLimit: 10, font: { size: 10 } }, grid: { display: false } },
           y: { beginAtZero: true, title: { display: true, text: param.unit || "", font: { size: 10 } }, ticks: { font: { size: 10 } } }
         }
       },
-      plugins: [linePlugin]
+      plugins: [eventBandPlugin, linePlugin]
     });
-    $("chartTitle").textContent = `${param.label} · mediana y máximo de estaciones por fecha`;
-    $("chartNote").textContent = `Línea punteada morada = fecha seleccionada (${$("currentDate").textContent}). ` +
-      `${agg.length} fechas con muestreo · ${seriesForParam(param.key).length} series estación-parámetro.`;
+    $("chartTitle").textContent = `${param.label} · mediana y máximo por fecha (contexto 2026 + episodio)`;
+    $("chartNote").textContent = `Línea punteada morada = fecha seleccionada (${$("currentDate").textContent}); zona rosada = episodio (${ev.event_window.start} → ${ev.event_window.end}). ` +
+      `${agg.length} fechas con muestreo en ${dates.length} días · ${seriesForParam(param.key).length} series estación-parámetro.`;
   }
 
   function renderDate() {
@@ -356,7 +371,7 @@
 
   function play() {
     if (timer) { stop(); return; }
-    if (idx >= dates.length - 1) idx = 0;
+    if (idx >= dates.length - 1) idx = eventStartIdx;
     $("playBtn").textContent = "⏸ Pausar";
     timer = setInterval(() => {
       if (idx >= dates.length - 1) { stop(); return; }
@@ -366,9 +381,12 @@
   }
 
   function init() {
-    dates = dateRange(ev.event_window.start, ev.event_window.end);
+    const sWin = ev.series_window || ev.event_window;
+    dates = dateRange(sWin.start, ev.event_window.end);
+    eventStartIdx = Math.max(0, dates.indexOf(ev.event_window.start));
+    idx = eventStartIdx;
     $("dateSlider").max = dates.length - 1;
-    $("dateRange").textContent = `${ev.event_window.start} → ${ev.event_window.end}`;
+    $("dateRange").textContent = `${sWin.start} → ${ev.event_window.end} · ${dates.length} días · episodio desde ${ev.event_window.start}`;
     $("param").innerHTML = (ev.parameters || []).map((p) =>
       `<option value="${esc(p.key)}">${esc(p.label)} (${p.n_points} puntos)</option>`).join("");
     const def = (ev.parameters || []).find((p) => p.key === "cobre total") || ev.parameters[0];
@@ -387,7 +405,7 @@
     initMap();
     $("param").addEventListener("change", () => setParam($("param").value));
     $("playBtn").addEventListener("click", play);
-    $("resetBtn").addEventListener("click", () => { stop(); idx = 0; renderDate(); });
+    $("resetBtn").addEventListener("click", () => { stop(); idx = eventStartIdx; renderDate(); });
     $("speed").addEventListener("change", () => { if (timer) { stop(); play(); } });
     $("dateSlider").addEventListener("input", (e) => { stop(); idx = Number(e.target.value); renderDate(); });
     $("milestones").addEventListener("click", (e) => {

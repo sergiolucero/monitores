@@ -103,7 +103,7 @@ revisión y aprobación:
 | 1 · Alertas proactivas | `/test/idea1/` | Digest de alertas de agua y aire + script `notify_alerts.py` para Telegram/webhook |
 | 2 · Pronóstico de crecidas y dilución | `/test/idea2/` | Open-Meteo lluvia 108 días + GloFAS 184 días escalado a DGA y simulador de derrame |
 | 3 · Comparativa de aire por comuna | `/test/idea3/` | Ranking por comuna/región y descarga CSV/GeoJSON |
-| 4 · Reproducción episodio Los Bronces | `/test/idea4/` | Línea de tiempo 25 nov–20 dic 2026 con mapa, gráfico e hitos SMA |
+| 4 · Reproducción episodio Los Bronces | `/test/idea4/` | Serie SMA 2026 completa (contexto pre-evento + 25 nov–20 dic) con mapa, gráfico e hitos |
 | 5 · Embalses, sequía y reservas | `/test/idea5/` | Instantánea DGA, decretos de escasez e inventario; brecha histórica documentada |
 
 Ver detalle en `test/README.md` y en la sección “Documentación del prototipo” de

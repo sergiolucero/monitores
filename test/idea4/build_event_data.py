@@ -65,10 +65,13 @@ def main() -> int:
         cols = [c if isinstance(c, str) else c[0] for c in rel.columns]
         return [dict(zip(cols, r)) for r in rel.fetchall()]
 
+    start_row = rows("SELECT min(fecha) AS d FROM wq_sma_2026")[0]
+    DATA_START = str(start_row["d"])[:10] if start_row and start_row["d"] is not None else "2026-01-09"
+
     all_sma = rows(f"""
         SELECT codigo, punto, max(lat) AS lat, max(lon) AS lon, count(*) AS n
         FROM wq_sma_2026
-        WHERE fecha BETWEEN DATE '{EVENT_START}' AND DATE '{EVENT_END}'
+        WHERE fecha BETWEEN DATE '{DATA_START}' AND DATE '{EVENT_END}'
         GROUP BY 1,2 ORDER BY n DESC
     """)
     stations = []
@@ -88,7 +91,7 @@ def main() -> int:
         SELECT codigo, punto, fecha, hora, parametro, unidad,
                TRY_CAST(valor AS DOUBLE) AS v, COALESCE(bajo_ld, 0) AS censored
         FROM wq_sma_2026
-        WHERE fecha BETWEEN DATE '{EVENT_START}' AND DATE '{EVENT_END}'
+        WHERE fecha BETWEEN DATE '{DATA_START}' AND DATE '{EVENT_END}'
           AND TRY_CAST(valor AS DOUBLE) IS NOT NULL
         ORDER BY codigo, parametro, fecha, hora
     """)
@@ -123,14 +126,21 @@ def main() -> int:
         s["points"].sort(key=lambda p: p[0])
     series.sort(key=lambda s: (s["label"], s["station_id"]))
 
-    # hitos del episodio
-    milestones = [{
-        "date": EVENT_START, "label": "Inicio ventana del evento",
-        "detail": f"Registro de fiscalización SMA ({EVENT_START} → {EVENT_END}).",
-    }]
-    cu_rows = [r for r in raw if (r["parametro"] or "").strip().lower() == "cobre total" and r["v"] is not None]
-    mn_rows = [r for r in raw if (r["parametro"] or "").strip().lower() == "manganeso total" and r["v"] is not None]
-    ph_rows = [r for r in raw if norm_name(r["parametro"] or "") in ("ph laboratorio", "ph terreno") and r["v"] is not None]
+    # hitos del episodio (los hitos de evento usan solo la ventana del evento)
+    event_raw = [r for r in raw if str(r["fecha"]) >= EVENT_START]
+    milestones = [
+        {
+            "date": DATA_START, "label": "Inicio de la serie 2026",
+            "detail": f"Primer registro SMA 2026 disponible en wq_sma_2026; contexto pre-evento hasta {BASELINE_END}.",
+        },
+        {
+            "date": EVENT_START, "label": "Inicio ventana del evento",
+            "detail": f"Registro de fiscalización SMA ({EVENT_START} → {EVENT_END}).",
+        },
+    ]
+    cu_rows = [r for r in event_raw if (r["parametro"] or "").strip().lower() == "cobre total" and r["v"] is not None]
+    mn_rows = [r for r in event_raw if (r["parametro"] or "").strip().lower() == "manganeso total" and r["v"] is not None]
+    ph_rows = [r for r in event_raw if norm_name(r["parametro"] or "") in ("ph laboratorio", "ph terreno") and r["v"] is not None]
 
     def first_over(rs, limit):
         ov = [r for r in rs if float(r["v"]) > limit]
@@ -141,6 +151,14 @@ def main() -> int:
     def peak(rs):
         return max(rs, key=lambda r: float(r["v"])) if rs else None
 
+    pre_cu_rows = [r for r in raw if str(r["fecha"]) < EVENT_START and (r["parametro"] or "").strip().lower() == "cobre total" and r["v"] is not None]
+    pcu_pre = peak(pre_cu_rows)
+    if pcu_pre:
+        milestones.append({
+            "date": str(pcu_pre["fecha"]),
+            "label": "Máximo pre-evento de cobre total",
+            "detail": f"{pcu_pre['punto']}: {pcu_pre['v']} mg/L ({float(pcu_pre['v'])/0.2:.0f}× NCh 1333)",
+        })
     fo = first_over(cu_rows, 0.2)
     if fo:
         milestones.append({
@@ -206,14 +224,23 @@ def main() -> int:
                 "pct_censored_event": r["pct_censored_event"],
             })
 
+    coverage = {
+        "pre_points": sum(1 for s in series for pt in s["points"] if str(pt[0])[:10] < EVENT_START),
+        "event_points": sum(1 for s in series for pt in s["points"] if str(pt[0])[:10] >= EVENT_START),
+        "pre_stations": len({s["station_id"] for s in series if any(str(pt[0])[:10] < EVENT_START for pt in s["points"])}),
+        "event_stations": len({s["station_id"] for s in series if any(str(pt[0])[:10] >= EVENT_START for pt in s["points"])}),
+    }
     hydro = json.loads(HYDRO.read_text(encoding="utf-8")) if HYDRO.exists() else {}
     doc = {
         "generated_utc": now_utc(),
         "title": "Episodio Los Bronces / Estero San Francisco — noviembre–diciembre 2026",
         "event_window": {"start": EVENT_START, "end": EVENT_END},
         "baseline_window": {"start": BASELINE_START, "end": BASELINE_END},
+        "series_window": {"start": DATA_START, "end": EVENT_END},
+        "coverage": coverage,
         "source": "Registro curado Mapocho, tabla wq_sma_2026 (Zenodo 10.5281/zenodo.25573961, CC-BY-4.0)",
         "notes": [
+            "La serie incluye todas las mediciones SMA 2026 disponibles de los parámetros seleccionados, desde el primer registro (2026-01-09) hasta la ventana del evento; la ventana pre-evento del resumen es 2026-09-01 a 2026-11-24.",
             "Cada punto es una determinación de laboratorio; los valores con censored=1 son límites de reporte (bajo_ld).",
             "Solo 5 puntos SMA tienen coordenadas en la tabla original; el resto se muestra en tablas/gráficos.",
             "Los hitos de informe SMA se derivan del campo informe de wq_sma_2026; no reemplazan la ficha oficial de fiscalización.",
@@ -232,7 +259,8 @@ def main() -> int:
     OUT.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")),
                    encoding="utf-8")
     print(f"[idea4] {len(series)} series, {len(stations)} estaciones, "
-          f"{len(milestones)} hitos -> {OUT.relative_to(ROOT)} "
+          f"{len(milestones)} hitos, {doc['coverage']['pre_points']} puntos pre-evento + "
+          f"{doc['coverage']['event_points']} del evento -> {OUT.relative_to(ROOT)} "
           f"({OUT.stat().st_size/1024:.0f} KB)")
     return 0
 
