@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Gráficos y mapas de cosechas · OpenWAQ Chile</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f7fa; --panel: #fff; --ink: #0f172a; --muted: #64748b;
+    --line: #e2e8f0; --brand: #157f4b; --brand-dark: #0c5a34;
+    --alert: #dc2626; --watch: #d97706; --ok: #16a34a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
+    display: flex; flex-direction: column;
+  }
+  .credit-bar {
+    position: sticky; top: 0; z-index: 3000;
+    background: linear-gradient(90deg, #0c3b24, #157f4b);
+    color: #fff; text-align: center;
+    font-size: 13px; font-weight: 700; letter-spacing: .2px;
+    padding: 7px 12px; box-shadow: 0 2px 8px rgba(15, 23, 42, .28);
+  }
+  .credit-bar a { color: #fde68a; text-decoration: none; }
+  .credit-bar a:hover { text-decoration: underline; }
+  header {
+    padding: 30px 24px 42px; color: #fff;
+    background: linear-gradient(120deg, #0c3b24 0%, #157f4b 55%, #16a34a 100%);
+  }
+  header .wrap { max-width: 1120px; margin: 0 auto; }
+  .eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: 1.4px; opacity: .85; font-weight: 700; }
+  header h1 { margin: 6px 0 8px; font-size: 30px; letter-spacing: -.4px; }
+  header p { margin: 0; max-width: 780px; font-size: 14px; line-height: 1.55; opacity: .92; }
+  .nav-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .nav-links a {
+    color: #fff; text-decoration: none; font-size: 12px; font-weight: 600;
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25);
+    border-radius: 999px; padding: 5px 12px;
+  }
+  .nav-links a:hover { background: rgba(255,255,255,.24); }
+  main { flex: 1; width: 100%; max-width: 1120px; margin: -24px auto 0; padding: 0 24px 34px; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; box-shadow: 0 2px 4px rgba(15,23,42,.05), 0 14px 30px rgba(15,23,42,.08);
+    padding: 16px 18px; margin-bottom: 16px;
+  }
+  .panel h2 { margin: 0 0 4px; font-size: 16px; }
+  .panel .sub { margin: 0 0 12px; font-size: 12px; color: var(--muted); line-height: 1.45; }
+  .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+  .kpi {
+    background: #fff; border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 13px; box-shadow: 0 1px 2px rgba(15,23,42,.04);
+  }
+  .kpi .l { font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 700; }
+  .kpi .v { font-size: 21px; font-weight: 800; margin-top: 4px; color: var(--brand-dark); }
+  .kpi .s { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+  .kpi.alert .v { color: var(--alert); }
+  .grid-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .chart-card {
+    background: #fff; border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 16px; box-shadow: 0 1px 2px rgba(15,23,42,.04);
+  }
+  .chart-card h3 { margin: 0 0 2px; font-size: 14px; }
+  .chart-card .hint { font-size: 11.5px; color: var(--muted); margin: 0 0 10px; line-height: 1.4; }
+  .chart-wrap { position: relative; height: 300px; }
+  .chart-wrap.tall { height: 340px; }
+  #map { height: 500px; border-radius: 10px; border: 1px solid var(--line); }
+  .map-toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+    margin-bottom: 10px; font-size: 12px; color: #334155;
+  }
+  .map-toolbar label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; font-size: 11.5px; color: var(--muted); }
+  .legend .ramp {
+    width: 150px; height: 10px; border-radius: 999px;
+    background: linear-gradient(90deg, #fef08a, #fb923c, #b91c1c);
+    border: 1px solid var(--line);
+  }
+  .legend .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; border: 1px solid #fff; box-shadow: 0 0 0 1px #cbd5e1; }
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th {
+    text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .6px;
+    color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  td { padding: 8px; border-bottom: 1px solid #eef2f7; vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td.ep code { color: #0c5a34; }
+  td.ep a { color: inherit; text-decoration: none; }
+  td.ep a:hover code { text-decoration: underline; }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; }
+  .desc { color: #475569; font-size: 12px; line-height: 1.45; }
+  .pill { display: inline-block; font-size: 10px; font-weight: 800; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+  .pill.json { background: #dcfce7; color: #166534; }
+  .pill.geo { background: #dbeafe; color: #1e40af; }
+  .pill.html { background: #e2e8f0; color: #475569; }
+  button.copy {
+    margin-left: 6px; border: 1px solid #cbd5e1; background: #f8fafc;
+    color: #334155; font-family: inherit; font-size: 10px; font-weight: 700;
+    border-radius: 6px; padding: 2px 6px; cursor: pointer; white-space: nowrap;
+  }
+  button.copy:hover { background: #e2e8f0; }
+  button.copy.done { background: #dcfce7; border-color: #86efac; color: #166534; }
+  .notes { font-size: 12px; color: #475569; line-height: 1.55; }
+  .notes ul { margin: 6px 0 0; padding-left: 18px; }
+  .notes li { margin-bottom: 4px; }
+  footer { padding: 10px 24px 26px; text-align: center; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+  footer a { color: #0369a1; }
+  .err { color: var(--alert); font-size: 12.5px; }
+  @media (max-width: 960px) {
+    .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-two { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 620px) {
+    header { padding: 24px 16px 36px; }
+    header h1 { font-size: 24px; }
+    main { padding: 0 14px 24px; }
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .credit-bar { font-size: 11.5px; padding: 6px 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="credit-bar" role="banner" aria-label="Crédito">Monitor Agua+Aire+Cosechas creado por Sergio Lucero (<a href="https://quant.cl" target="_blank" rel="noopener">Quant.cl</a>)</div>
+
+<header>
+  <div class="wrap">
+    <div class="eyebrow">OpenWAQ Chile · github.com/sergiolucero/monitores</div>
+    <h1>Gráficos y mapas de cosechas</h1>
+    <p>
+      Endpoint de visualización del impacto de la minería en la inocuidad de las cosechas del
+      Valle Central (cuencas Aconcagua, Maipo-Mapocho y Cachapoal): comunas hortícolas 2021
+      CIREN/ODEPA, riesgo por tipo de cultivo, infraestructura de riego y superaciones NCh 1333
+      del registro SMA/DGA. Datos estáticos GET sin clave en <code>/cosechas/data/</code>.
+    </p>
+    <div class="nav-links">
+      <a href="../../">← Inicio</a>
+      <a href="../../cosechas/">Tablero de Cosechas</a>
+      <a href="../../water_monitor/">Monitor de Agua</a>
+      <a href="../../air_monitor/">Monitor de Aire</a>
+      <a href="../">Catálogo de Endpoints</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="kpis" id="kpis">
+    <div class="kpi"><div class="l">Hortalizas 2021</div><div class="v" id="kHa">…</div><div class="s" id="kHaSub"></div></div>
+    <div class="kpi"><div class="l">Riesgo alto</div><div class="v" id="kAlto">…</div><div class="s" id="kAltoSub"></div></div>
+    <div class="kpi"><div class="l">Comunas</div><div class="v" id="kCom">…</div><div class="s">Valparaíso · Metropolitana · O'Higgins</div></div>
+    <div class="kpi"><div class="l">Superficie bajo riego</div><div class="v" id="kRiego">…</div><div class="s">Censo Agropecuario 2021</div></div>
+    <div class="kpi"><div class="l">Estaciones DGA</div><div class="v" id="kEst">…</div><div class="s">Calidad de aguas en las 3 cuencas</div></div>
+    <div class="kpi alert"><div class="l">Superaciones NCh 1333</div><div class="v" id="kSup">…</div><div class="s" id="kSupSub"></div></div>
+  </div>
+
+  <div class="err" id="err" style="display:none;margin:10px 2px"></div>
+
+  <div class="panel" style="margin-top:16px">
+    <h2>Mapa de comunas hortícolas y amenaza hídrica</h2>
+    <p class="sub">
+      Polígonos comunales coloreados por riesgo ponderado (Σ ha × peso de clase), cuencas del
+      estudio, superaciones SMA 2026 y red DGA 2020–2025. Fuente:
+      <code>cosechas/data/mapas.geojson</code> + <code>estaciones_agua.json</code> + <code>cuencas.geojson</code>.
+    </p>
+    <div class="map-toolbar">
+      <label><input type="checkbox" id="chkComunas" checked /> Comunas hortícolas</label>
+      <label><input type="checkbox" id="chkCuencas" checked /> Cuencas</label>
+      <label><input type="checkbox" id="chkEvento" checked /> Superaciones SMA 2026</label>
+      <label><input type="checkbox" id="chkDga" /> Red DGA 2020–2025</label>
+    </div>
+    <div id="map"></div>
+    <div class="legend">
+      <span>Riesgo</span>
+      <span>bajo</span><span class="ramp"></span><span>alto</span>
+      <span style="margin-left:12px"><span class="dot" style="background:#dc2626"></span> superación SMA</span>
+      <span><span class="dot" style="background:#f59e0b"></span> DGA supera NCh 1333</span>
+      <span><span class="dot" style="background:#0ea5e9"></span> DGA bajo límite</span>
+    </div>
+  </div>
+
+  <div class="grid-two">
+    <div class="chart-card">
+      <h3>Top comunas por riesgo hortícola</h3>
+      <p class="hint">Riesgo ponderado (ha-equivalente) = Σ ha × peso de clase de riesgo.</p>
+      <div class="chart-wrap tall"><canvas id="chartComunas"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Distribución por clase de riesgo</h3>
+      <p class="hint">Hectáreas de hortalizas 2021 según parte cosechada (alto = hoja/raíz/bulbo).</p>
+      <div class="chart-wrap tall"><canvas id="chartClases"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Superficie hortícola por cuenca</h3>
+      <p class="hint">Hectáreas por clase de riesgo en Aconcagua, Maipo-Mapocho y Cachapoal (y comunas costeras).</p>
+      <div class="chart-wrap"><canvas id="chartCuencas"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Top especies por superficie</h3>
+      <p class="hint">Principales hortalizas de las tres regiones según clase de riesgo.</p>
+      <div class="chart-wrap"><canvas id="chartEspecies"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Superaciones por parámetro</h3>
+      <p class="hint">N.º de resultados sobre el límite NCh 1333 (ventana SMA 14–20 dic 2026).</p>
+      <div class="chart-wrap"><canvas id="chartParametros"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Estaciones con mayor excedencia</h3>
+      <p class="hint">Veces sobre el límite NCh 1333 del peor parámetro (escala logarítmica).</p>
+      <div class="chart-wrap"><canvas id="chartEstaciones"></canvas></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h2>Endpoints de datos de cosechas</h2>
+    <p class="sub">Todos son GET, sin clave, y se sirven desde este mismo sitio.</p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Endpoint</th><th>Descripción</th><th>Formato</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="ep"><a href="../../cosechas/data/graficos.json"><code>cosechas/data/graficos.json</code></a><button class="copy" data-copy="cosechas/data/graficos.json">Copiar</button></td>
+            <td class="desc">Series agregadas para gráficos: KPIs, comunas top, especies, clases de riesgo, cuencas, superaciones y normativa.</td>
+            <td><span class="pill json">JSON</span></td>
+          </tr>
+          <tr>
+            <td class="ep"><a href="../../cosechas/data/mapas.geojson"><code>cosechas/data/mapas.geojson</code></a><button class="copy" data-copy="cosechas/data/mapas.geojson">Copiar</button></td>
+            <td class="desc">FeatureCollection de las 100 comunas hortícolas 2021 con superficie, riesgo y cuenca para Leaflet/QGIS.</td>
+            <td><span class="pill geo">GeoJSON</span></td>
+          </tr>
+          <tr>
+            <td class="ep"><a href="../../cosechas/data/cultivos.json"><code>cosechas/data/cultivos.json</code></a><button class="copy" data-copy="cosechas/data/cultivos.json">Copiar</button></td>
+            <td class="desc">Catastro hortícola 2021 completo por comuna (ha por especie, clasificación, riego y anillos simplificados).</td>
+            <td><span class="pill json">JSON</span></td>
+          </tr>
+          <tr>
+            <td class="ep"><a href="../../cosechas/data/estaciones_agua.json"><code>cosechas/data/estaciones_agua.json</code></a><button class="copy" data-copy="cosechas/data/estaciones_agua.json">Copiar</button></td>
+            <td class="desc">Catálogo DGA de estaciones de calidad, superaciones NCh 1333 (SMA/DGA) y red DGA 2020–2025.</td>
+            <td><span class="pill json">JSON</span></td>
+          </tr>
+          <tr>
+            <td class="ep"><a href="../../cosechas/data/normativa.json"><code>cosechas/data/normativa.json</code></a><button class="copy" data-copy="cosechas/data/normativa.json">Copiar</button></td>
+            <td class="desc">Umbrales NCh 1333 (riego), DS 977/96 Art. 160 (alimentos, con vacío en hortalizas frescas) y Codex/UE.</td>
+            <td><span class="pill json">JSON</span></td>
+          </tr>
+          <tr>
+            <td class="ep"><a href="../../cosechas/data/cuencas.geojson"><code>cosechas/data/cuencas.geojson</code></a><button class="copy" data-copy="cosechas/data/cuencas.geojson">Copiar</button></td>
+            <td class="desc">Cuencas y subcuencas DGA/MOP de Aconcagua, Maipo-Mapocho y Rapel/Cachapoal.</td>
+            <td><span class="pill geo">GeoJSON</span></td>
+          </tr>
+          <tr>
+            <td class="ep"><a href="../../cosechas/data/red_riego.json"><code>cosechas/data/red_riego.json</code></a><button class="copy" data-copy="cosechas/data/red_riego.json">Copiar</button></td>
+            <td class="desc">Canales (15.962) y bocatomas (1.574) CIREN para las tres regiones, geometría simplificada.</td>
+            <td><span class="pill json">JSON</span></td>
+          </tr>
+          <tr>
+            <td class="ep"><a href="../../cosechas/"><code>/cosechas/</code></a><button class="copy" data-copy="cosechas/">Copiar</button></td>
+            <td class="desc">Tablero interactivo completo de cosechas (mapa, pestañas de cultivos, agua, normativa y método).</td>
+            <td><span class="pill html">HTML</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Notas de uso</h2>
+    <div class="notes">
+      <ul>
+        <li>Los archivos se regeneran con <code>python cosechas/scripts/build_graficos.py</code> (requiere haber corrido antes normativa, cultivos y agua).</li>
+        <li>El catastro 2021 entrega <b>hectáreas por comuna</b>, no polígonos de predios: el mapa sirve para priorizar comunas, no para diagnosticar un campo.</li>
+        <li>La química de agua abierta y reciente se concentra en Maipo–Mapocho (episodio 2026 + serie DGA 2020–2025); Aconcagua y Cachapoal tienen catálogo de estaciones.</li>
+        <li>Atribución: CIREN/ODEPA (Censo Agropecuario 2021), DGA/MOP (datos abiertos del Estado de Chile), Zenodo 10.5281/zenodo.25573961 (CC-BY-4.0, Galbán-Malagón et al. 2026), BCN Ley Chile. Ver <a href="../../SOURCES.md">SOURCES.md</a>.</li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<footer>
+  Monitor Agua+Aire+Cosechas creado por Sergio Lucero (Quant.cl) ·
+  <a href="../../">Inicio</a> · <a href="../../cosechas/">Cosechas</a> ·
+  <a href="../../water_monitor/">Agua</a> · <a href="../../air_monitor/">Aire</a> ·
+  <a href="https://github.com/sergiolucero/monitores">GitHub</a>
+</footer>
+
+<script>
+(() => {
+  const BASE = "https://sergiolucero.github.io/monitores/";
+  const nf = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 });
+  const nf1 = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
+  const DATA = "../../cosechas/data/";
+  const CLASE_COLOR = { alto: "#b91c1c", medio: "#f59e0b", bajo: "#15803d" };
+
+  const $ = (id) => document.getElementById(id);
+  const showErr = (msg) => {
+    const el = $("err");
+    el.style.display = "block";
+    el.textContent = msg;
+  };
+
+  function colorEscala(t) {
+    t = Math.max(0, Math.min(1, t));
+    const stops = [[254, 240, 138], [251, 146, 60], [185, 28, 28]];
+    const seg = t < 0.5 ? 0 : 1;
+    const u = t < 0.5 ? t / 0.5 : (t - 0.5) / 0.5;
+    const a = stops[seg], b = stops[seg + 1];
+    const c = a.map((v, i) => Math.round(v + (b[i] - v) * u));
+    return `rgb(${c[0]},${c[1]},${c[2]})`;
+  }
+
+  const charts = [];
+  function makeChart(id, cfg) {
+    const el = $(id);
+    if (!el) return;
+    charts.push(new Chart(el, cfg));
+  }
+
+  function fillKpis(g) {
+    const k = g.kpis;
+    $("kHa").textContent = `${nf.format(k.ha_hortalizas)} ha`;
+    $("kHaSub").textContent = "Censo Agropecuario 2021";
+    $("kAlto").textContent = `${nf.format(k.ha_alto)} ha`;
+    $("kAltoSub").textContent = `${nf1.format(k.pct_alto)}% del total · hoja/raíz/bulbo`;
+    $("kCom").textContent = nf.format(k.comunas);
+    $("kRiego").textContent = `${nf.format(k.ha_riego)} ha`;
+    $("kEst").textContent = nf.format(k.estaciones_dga);
+    $("kSup").textContent = nf.format(k.n_superaciones || 0);
+    if (k.max_times_limit) {
+      $("kSupSub").textContent =
+        `máx. ${nf.format(k.max_times_limit)}× ${k.peor_parametro} · ${k.n_estaciones_evento} estaciones`;
+    } else {
+      $("kSupSub").textContent = "ventana reciente sin superaciones";
+    }
+  }
+
+  function makeComunasChart(g) {
+    const rows = (g.top_comunas || []).slice(0, 12);
+    makeChart("chartComunas", {
+      type: "bar",
+      data: {
+        labels: rows.map((c) => c.comuna),
+        datasets: [{
+          label: "Riesgo ponderado (ha-eq)",
+          data: rows.map((c) => c.riesgo_ponderado_ha),
+          backgroundColor: rows.map((c) => colorEscala(Math.min(1, c.share_alto || 0))),
+          borderRadius: 4,
+        }],
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const c = rows[ctx.dataIndex];
+                return [
+                  `Riesgo ponderado: ${nf.format(c.riesgo_ponderado_ha)} ha-eq`,
+                  `Hortalizas: ${nf.format(c.ha_hortalizas)} ha · Alto: ${nf.format(c.ha_alto)} ha (${nf1.format(c.pct_alto)}%)`,
+                  `Cuenca: ${c.cuenca}`,
+                ];
+              },
+            },
+          },
+        },
+        scales: {
+          x: { grid: { color: "#eef2f7" }, ticks: { callback: (v) => nf.format(v) } },
+          y: { grid: { display: false } },
+        },
+      },
+    });
+  }
+
+  function makeClasesChart(g) {
+    const rows = g.clases_riesgo || [];
+    makeChart("chartClases", {
+      type: "doughnut",
+      data: {
+        labels: rows.map((r) => r.label),
+        datasets: [{
+          data: rows.map((r) => r.ha),
+          backgroundColor: rows.map((r) => CLASE_COLOR[r.clase]),
+          borderWidth: 2,
+          borderColor: "#fff",
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "58%",
+        plugins: {
+          legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const r = rows[ctx.dataIndex];
+                return `${r.label}: ${nf.format(r.ha)} ha (${nf1.format(r.pct)}%) · peso ${r.peso}`;
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  function makeCuencasChart(g) {
+    const rows = g.por_cuenca || [];
+    makeChart("chartCuencas", {
+      type: "bar",
+      data: {
+        labels: rows.map((r) => r.cuenca),
+        datasets: [
+          { label: "Alto", data: rows.map((r) => r.ha_alto), backgroundColor: CLASE_COLOR.alto, borderRadius: 3 },
+          { label: "Medio", data: rows.map((r) => r.ha_medio), backgroundColor: CLASE_COLOR.medio, borderRadius: 3 },
+          { label: "Bajo", data: rows.map((r) => r.ha_bajo), backgroundColor: CLASE_COLOR.bajo, borderRadius: 3 },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
+        scales: {
+          x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } },
+          y: { stacked: true, grid: { color: "#eef2f7" }, ticks: { callback: (v) => nf.format(v) } },
+        },
+      },
+    });
+  }
+
+  function makeEspeciesChart(g) {
+    const rows = (g.top_especies || []).slice(0, 10);
+    makeChart("chartEspecies", {
+      type: "bar",
+      data: {
+        labels: rows.map((r) => r.label),
+        datasets: [{
+          label: "Superficie (ha)",
+          data: rows.map((r) => r.ha),
+          backgroundColor: rows.map((r) => CLASE_COLOR[r.clase] || CLASE_COLOR.medio),
+          borderRadius: 4,
+        }],
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const r = rows[ctx.dataIndex];
+                return `${nf.format(r.ha)} ha · clase ${r.clase} (peso ${r.peso})`;
+              },
+            },
+          },
+        },
+        scales: {
+          x: { grid: { color: "#eef2f7" }, ticks: { callback: (v) => nf.format(v) } },
+          y: { grid: { display: false } },
+        },
+      },
+    });
+  }
+
+  function makeParametrosChart(g) {
+    const rows = (g.superaciones_por_parametro || []).slice(0, 10);
+    makeChart("chartParametros", {
+      type: "bar",
+      data: {
+        labels: rows.map((r) => r.parametro),
+        datasets: [{
+          label: "N.º superaciones",
+          data: rows.map((r) => r.n),
+          backgroundColor: rows.map((r) => colorEscala(Math.min(1, Math.log10(Math.max(1, r.max_times || 1)) / Math.log10(3210)))),
+          borderRadius: 4,
+        }],
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const r = rows[ctx.dataIndex];
+                return [
+                  `${r.n} resultados sobre límite`,
+                  `Máx. ${nf.format(r.max_times)}× el límite`,
+                ];
+              },
+            },
+          },
+        },
+        scales: {
+          x: { grid: { color: "#eef2f7" }, ticks: { precision: 0 } },
+          y: { grid: { display: false } },
+        },
+      },
+    });
+  }
+
+  function makeEstacionesChart(g) {
+    const rows = (g.superaciones_por_estacion || []).slice(0, 10);
+    makeChart("chartEstaciones", {
+      type: "bar",
+      data: {
+        labels: rows.map((r) => r.station.length > 34 ? r.station.slice(0, 32) + "…" : r.station),
+        datasets: [{
+          label: "Veces límite (log)",
+          data: rows.map((r) => Math.max(1, r.max_times_limit)),
+          backgroundColor: "#dc2626",
+          borderRadius: 4,
+        }],
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const r = rows[ctx.dataIndex];
+                return [
+                  `${r.peor_parametro}: ${nf1.format(r.peor_valor)} mg/L vs ${r.peor_limite} mg/L`,
+                  `${nf.format(r.max_times_limit)}× el límite · ${r.n_excedencias} superaciones`,
+                ];
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            type: "logarithmic",
+            grid: { color: "#eef2f7" },
+            ticks: { callback: (v) => `${nf.format(v)}×` },
+          },
+          y: { grid: { display: false }, ticks: { font: { size: 10 } } },
+        },
+      },
+    });
+  }
+
+  function initMap(g, mapas) {
+    const map = L.map("map", { preferCanvas: true }).setView([-33.6, -70.9], 8);
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap &copy; CARTO",
+    }).addTo(map);
+    L.control.scale({ imperial: false }).addTo(map);
+
+    const layers = {};
+    const maxR = Math.max(...mapas.features.map((f) => f.properties.riesgo_ponderado_ha || 0), 1);
+
+    layers.comunas = L.geoJSON(mapas, {
+      style: (ft) => {
+        const p = ft.properties;
+        const t = Math.sqrt((p.riesgo_ponderado_ha || 0) / maxR);
+        return {
+          color: "#475569", weight: 0.7, opacity: 0.6,
+          fillColor: colorEscala(t), fillOpacity: 0.6,
+        };
+      },
+      onEachFeature: (ft, layer) => {
+        const p = ft.properties;
+        layer.bindTooltip(
+          `<b>${p.comuna}</b> (${p.region})<br>` +
+          `Hortalizas ${nf.format(p.ha_hortalizas)} ha · alto ${nf.format(p.ha_alto)} ha (${nf1.format(p.pct_alto || 0)}%)`,
+          { sticky: true }
+        );
+        layer.bindPopup(
+          `<b>${p.comuna}</b> · ${p.region}<br>Cuenca: ${p.cuenca}<br>` +
+          `Hortalizas 2021: <b>${nf.format(p.ha_hortalizas)} ha</b><br>` +
+          `Riesgo alto: ${nf.format(p.ha_alto)} ha (${nf1.format(p.pct_alto || 0)}%)<br>` +
+          `Riesgo ponderado: ${nf1.format(p.riesgo_ponderado_ha)} ha-eq<br>` +
+          `Bajo riego: ${nf.format(p.ha_riego)} ha` +
+          (p.especies_top ? `<br><span style="font-size:11px">${p.especies_top}</span>` : "")
+        );
+      },
+    }).addTo(map);
+
+    layers.cuencas = L.layerGroup().addTo(map);
+    fetch(`${DATA}cuencas.geojson`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((cu) => {
+        L.geoJSON(cu, {
+          style: (ft) => ({
+            color: ft.properties.level === "cuenca" ? "#0f766e" : "#94a3b8",
+            weight: ft.properties.level === "cuenca" ? 2 : 1,
+            dashArray: ft.properties.level === "cuenca" ? null : "4 4",
+            fillOpacity: 0.02,
+            fillColor: "#0f766e",
+            interactive: false,
+          }),
+        }).addTo(layers.cuencas);
+      })
+      .catch(() => {});
+
+    layers.evento = L.layerGroup();
+    (g.superaciones_por_estacion || []).forEach((s) => {
+      if (s.lat == null || s.lon == null) return;
+      const r = 6 + 3.4 * Math.log10(Math.max(1, s.max_times_limit || 1));
+      L.circleMarker([s.lat, s.lon], {
+        radius: Math.min(26, r), color: "#7f1d1d", weight: 1.4,
+        fillColor: "#dc2626", fillOpacity: 0.62,
+      }).bindPopup(
+        `<b>${s.station}</b><br>Fuente: ${s.source || "—"}<br>` +
+        `Superaciones: <b>${s.n_excedencias}</b><br>` +
+        `Peor: ${s.peor_parametro} = ${nf1.format(s.peor_valor)} mg/L ` +
+        `(límite ${s.peor_limite} mg/L) → <b>${nf.format(s.max_times_limit)}×</b>`
+      ).addTo(layers.evento);
+    });
+    layers.evento.addTo(map);
+
+    layers.dga = L.layerGroup();
+    (g.red_dga_2020_2025 || []).forEach((s) => {
+      if (s.lat == null || s.lon == null) return;
+      L.circleMarker([s.lat, s.lon], {
+        radius: 6, color: "#fff", weight: 1.5,
+        fillColor: s.supera_nch ? "#f59e0b" : "#0ea5e9", fillOpacity: 0.9,
+      }).bindPopup(
+        `<b>${s.nombre}</b><br>DGA 2020–2025 · ${s.n_muestras} muestras<br>` +
+        `Máx. ratio NCh 1333: <b>${nf1.format(s.max_ratio)}×</b> (${s.peor_parametro || "—"})`
+      ).addTo(layers.dga);
+    });
+
+    $("chkComunas").addEventListener("change", (e) => {
+      e.target.checked ? layers.comunas.addTo(map) : map.removeLayer(layers.comunas);
+    });
+    $("chkCuencas").addEventListener("change", (e) => {
+      e.target.checked ? layers.cuencas.addTo(map) : map.removeLayer(layers.cuencas);
+    });
+    $("chkEvento").addEventListener("change", (e) => {
+      e.target.checked ? layers.evento.addTo(map) : map.removeLayer(layers.evento);
+    });
+    $("chkDga").addEventListener("change", (e) => {
+      e.target.checked ? layers.dga.addTo(map) : map.removeLayer(layers.dga);
+    });
+
+    const pts = mapas.features
+      .map((f) => [f.properties.lat, f.properties.lon])
+      .filter((p) => p[0] != null && p[1] != null);
+    if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [16, 16] });
+  }
+
+  document.querySelectorAll("button.copy").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const url = BASE + btn.dataset.copy;
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch (err) {
+        const ta = document.createElement("textarea");
+        ta.value = url;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      const old = btn.textContent;
+      btn.textContent = "Copiado";
+      btn.classList.add("done");
+      setTimeout(() => { btn.textContent = old; btn.classList.remove("done"); }, 1400);
+    });
+  });
+
+  Promise.all([
+    fetch(`${DATA}graficos.json`, { cache: "no-store" }).then((r) => r.json()),
+    fetch(`${DATA}mapas.geojson`, { cache: "no-store" }).then((r) => r.json()),
+  ]).then(([g, mapas]) => {
+    fillKpis(g);
+    makeComunasChart(g);
+    makeClasesChart(g);
+    makeCuencasChart(g);
+    makeEspeciesChart(g);
+    makeParametrosChart(g);
+    makeEstacionesChart(g);
+    initMap(g, mapas);
+  }).catch((err) => {
+    console.error(err);
+    showErr(`No se pudieron cargar los datos de cosechas: ${err.message}. Sirve el repositorio con python -m http.server 8000.`);
+  });
+})();
+</script>
+</body>
+</html>

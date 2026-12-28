@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Cosechas · Impacto de la minería en la inocuidad de cosechas</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --panel: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --brand: #157f4b;
+    --brand-dark: #0c5a34;
+    --alert: #dc2626;
+    --watch: #d97706;
+    --ok: #16a34a;
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 8px 24px rgba(15, 23, 42, .06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg); color: var(--ink);
+    display: flex; flex-direction: column; min-height: 100vh;
+  }
+  .credit-bar {
+    position: sticky; top: 0; z-index: 3000;
+    background: linear-gradient(90deg, #0c3b24, #157f4b);
+    color: #fff; text-align: center; font-size: 13px; font-weight: 700;
+    letter-spacing: .2px; padding: 7px 12px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .28);
+  }
+  .credit-bar a { color: #fde68a; text-decoration: none; }
+  .credit-bar a:hover { text-decoration: underline; }
+  header.topbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+    padding: 12px 20px;
+    background: linear-gradient(90deg, #0c3b24, #157f4b);
+    color: #fff; box-shadow: var(--shadow); z-index: 1000;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+  .brand .leaf {
+    width: 30px; height: 30px; border-radius: 50% 0 50% 50%;
+    background: radial-gradient(circle at 35% 35%, #bbf7d0, #4ade80 45%, #16a34a);
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.35);
+    transform: rotate(-12deg);
+  }
+  .brand h1 { font-size: 17px; margin: 0; font-weight: 700; letter-spacing: .2px; }
+  .brand p { margin: 0; font-size: 11.5px; opacity: .85; }
+  .brand a { color: #d1fae5; }
+  .sync { font-size: 11.5px; opacity: .88; text-align: right; line-height: 1.35; }
+
+  .kpis {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px; padding: 12px 20px 4px;
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 10px 14px; box-shadow: var(--shadow);
+    min-width: 0;
+  }
+  .kpi .k-label {
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: .7px;
+    color: var(--muted); font-weight: 700; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .kpi .k-value {
+    font-size: 22px; font-weight: 800; margin-top: 3px; line-height: 1.15;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .kpi .k-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+  .layout {
+    flex: 1; display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(350px, 1fr);
+    gap: 12px; padding: 10px 20px 18px; min-height: 560px;
+  }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  .map-wrap { display: flex; flex-direction: column; min-height: 0; }
+  .map-head {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 10px 14px; border-bottom: 1px solid var(--line); background: #fbfdff;
+  }
+  .map-head h2 { font-size: 13.5px; margin: 0 auto 0 0; font-weight: 700; }
+  .layer-toggle {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11.5px; color: #334155; border: 1px solid var(--line);
+    background: #f8fafc; border-radius: 999px; padding: 4px 9px;
+    cursor: pointer; user-select: none;
+  }
+  .layer-toggle input { accent-color: var(--brand); margin: 0; }
+  #map { flex: 1; min-height: 420px; background: #e7eef5; }
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    padding: 8px 14px; border-top: 1px solid var(--line);
+    font-size: 11px; color: var(--muted); background: #fbfdff;
+  }
+  .legend .sw { display: inline-flex; align-items: center; gap: 5px; }
+  .legend .dot {
+    width: 10px; height: 10px; border-radius: 50%; display: inline-block;
+  }
+  .legend .sq {
+    width: 22px; height: 10px; border-radius: 2px; display: inline-block;
+    background: linear-gradient(90deg, #fef08a, #fb923c, #b91c1c);
+  }
+
+  .tabs { display: flex; gap: 4px; padding: 8px 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .tab {
+    border: 1px solid transparent; border-bottom: 0; background: transparent;
+    font: inherit; font-size: 12.5px; font-weight: 600; color: var(--muted);
+    padding: 7px 11px; border-radius: 8px 8px 0 0; cursor: pointer;
+  }
+  .tab.active {
+    color: var(--brand-dark); background: #f0fdf4;
+    border-color: #bbf7d0; border-bottom: 1px solid #f0fdf4;
+    margin-bottom: -1px;
+  }
+  .tab-body { flex: 1; overflow-y: auto; padding: 12px; min-height: 0; font-size: 12.5px; }
+  .tab-body h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .5px;
+    color: var(--muted); margin: 14px 0 6px; }
+  .tab-body h3:first-child { margin-top: 0; }
+  .tab-body p { margin: 0 0 8px; line-height: 1.5; color: #334155; }
+  .tab-body ul { margin: 0 0 10px; padding-left: 18px; color: #334155; line-height: 1.5; }
+  .note { font-size: 11px; color: var(--muted); line-height: 1.45; }
+
+  table.data { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  table.data th {
+    text-align: left; color: var(--muted); font-size: 10px; text-transform: uppercase;
+    letter-spacing: .5px; padding: 5px 5px; border-bottom: 1px solid var(--line);
+    white-space: nowrap; position: sticky; top: 0; background: #fff;
+  }
+  table.data td { padding: 5px 5px; border-bottom: 1px solid #eef2f7; vertical-align: top; }
+  table.data tr:last-child td { border-bottom: 0; }
+  table.data tr.clickable { cursor: pointer; }
+  table.data tr.clickable:hover td { background: #f0fdf4; }
+  table.data td.num, table.data th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .pill {
+    display: inline-block; font-size: 10px; font-weight: 800; padding: 1px 6px;
+    border-radius: 999px; white-space: nowrap;
+  }
+  .pill.alto { background: #fee2e2; color: #991b1b; }
+  .pill.medio { background: #fef3c7; color: #92400e; }
+  .pill.bajo { background: #dcfce7; color: #166534; }
+  .pill.ok { background: #dcfce7; color: #166534; }
+  .pill.alert { background: #fee2e2; color: #991b1b; }
+  .bar-row { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 11px; }
+  .bar-row .lbl { flex: 0 0 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-row .track { flex: 1; height: 8px; background: #f1f5f9; border-radius: 4px; overflow: hidden; }
+  .bar-row .fill { height: 100%; background: var(--brand); border-radius: 4px; }
+  .bar-row .val { flex: 0 0 62px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+  .detail {
+    border: 1px solid #bbf7d0; background: #f0fdf4; border-radius: 10px;
+    padding: 10px 12px; margin-bottom: 10px; display: none;
+  }
+  .detail h4 { margin: 0 0 4px; font-size: 14px; color: var(--brand-dark); }
+  .detail .kv { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 12px; }
+  .detail .kv span:nth-child(even) { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .footnote { font-size: 11px; color: var(--muted); padding: 0 20px 14px; line-height: 1.5; }
+  .footnote a { color: var(--brand-dark); }
+
+  @media (max-width: 1050px) {
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .layout { grid-template-columns: 1fr; }
+    #map { min-height: 360px; }
+  }
+  @media (max-width: 600px) {
+    .kpis { padding: 10px 12px 2px; }
+    .layout, .footnote { padding-left: 12px; padding-right: 12px; }
+    header.topbar { padding: 10px 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="credit-bar" role="banner" aria-label="Crédito">Monitor Agua+Aire creado por Sergio Lucero (<a href="https://quant.cl" target="_blank" rel="noopener">Quant.cl</a>)</div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="leaf" aria-hidden="true"></div>
+    <div>
+      <h1>Cosechas · Minería e inocuidad de cosechas</h1>
+      <p>Valle Central de Chile · cuencas Aconcagua, Maipo-Mapocho y Cachapoal ·
+        <a href="../">Inicio</a> · <a href="../water_monitor/">Monitor de agua</a></p>
+    </div>
+  </div>
+  <div class="sync" id="syncInfo">cargando datos…</div>
+</header>
+
+<section class="kpis" aria-label="Indicadores clave">
+  <div class="kpi"><div class="k-label">Hortalizas 2021 (3 regiones)</div>
+    <div class="k-value" id="kpiHa">—</div><div class="k-sub" id="kpiHaSub">Catastro CIREN/ODEPA</div></div>
+  <div class="kpi"><div class="k-label">Superficie de riesgo alto</div>
+    <div class="k-value" id="kpiAlto">—</div><div class="k-sub" id="kpiAltoSub">hoja, raíz, bulbo</div></div>
+  <div class="kpi"><div class="k-label">Comunas con hortalizas</div>
+    <div class="k-value" id="kpiComunas">—</div><div class="k-sub">Valparaíso · RM · O'Higgins</div></div>
+  <div class="kpi"><div class="k-label">Estaciones DGA (3 cuencas)</div>
+    <div class="k-value" id="kpiEst">—</div><div class="k-sub">catálogo de calidad de agua</div></div>
+  <div class="kpi"><div class="k-label">Máx. excedencia NCh 1333</div>
+    <div class="k-value" id="kpiMax">—</div><div class="k-sub" id="kpiMaxSub">ventana 14–20 dic 2026</div></div>
+</section>
+
+<div class="layout">
+  <section class="panel map-wrap">
+    <div class="map-head">
+      <h2>Mapa de exposición y amenaza</h2>
+      <label class="layer-toggle"><input type="checkbox" id="chkComunas" checked /> Comunas hortícolas</label>
+      <label class="layer-toggle"><input type="checkbox" id="chkCuencas" checked /> Cuencas</label>
+      <label class="layer-toggle"><input type="checkbox" id="chkEvento" checked /> Superaciones SMA</label>
+      <label class="layer-toggle"><input type="checkbox" id="chkDga" checked /> Estaciones DGA</label>
+      <label class="layer-toggle"><input type="checkbox" id="chkRed" /> Canales y bocatomas</label>
+    </div>
+    <div id="map"></div>
+    <div class="legend">
+      <span class="sw"><span class="sq"></span> riesgo hortícola ponderado (bajo → alto)</span>
+      <span class="sw"><span class="dot" style="background:#dc2626"></span> superación SMA 2026 (tamaño log excedencia)</span>
+      <span class="sw"><span class="dot" style="background:#f59e0b"></span> DGA 2020–2025 supera NCh 1333</span>
+      <span class="sw"><span class="dot" style="background:#64748b"></span> estación DGA</span>
+      <span class="sw"><span class="dot" style="background:#2563eb"></span> canal / bocatoma</span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="cultivos" role="tab">Cultivos</button>
+      <button class="tab" data-tab="agua" role="tab">Agua</button>
+      <button class="tab" data-tab="normativa" role="tab">Normativa</button>
+      <button class="tab" data-tab="metodo" role="tab">Método y límites</button>
+    </div>
+    <div class="tab-body" id="tabBody"></div>
+  </section>
+</div>
+
+<p class="footnote" id="footnote">
+  Datos abiertos: Catastro Hortícola 2021 (CIREN/ODEPA), estaciones de calidad de agua DGA,
+  canales y bocatomas CIREN, registro de fiscalización SMA 2026 (Zenodo, CC-BY-4.0).
+  El cruce es indicativo: no existe monitoreo de metales en alimentos predio por predio.
+  Ver <code>cosechas/docs/normativa.md</code> y <code>PLANS/Cosecha.md</code>.
+</p>
+
+<script src="app.js"></script>
+</body>
+</html>

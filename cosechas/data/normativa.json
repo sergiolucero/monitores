@@ -1,0 +1,268 @@
+{
+  "generated_utc": "2026-12-28T22:10:11+00:00",
+  "title": "Umbrales normativos para inocuidad de cosechas (riego y alimentos)",
+  "agua_riego": {
+    "norm": "NCh 1333 (calidad de agua para riego)",
+    "source": "water_monitor/data/standards.json (bloque NCh 1333 riego)",
+    "unit": "mg/L (salvo indicación)",
+    "limits": [
+      {
+        "parameter": "Aluminio total",
+        "key": "aluminio total",
+        "unit": "mg/L",
+        "min": null,
+        "max": 5.0
+      },
+      {
+        "parameter": "Arsénico total",
+        "key": "arsenico total",
+        "unit": "mg/L As",
+        "min": null,
+        "max": 0.1
+      },
+      {
+        "parameter": "Boro",
+        "key": "boro",
+        "unit": "mg/L B",
+        "min": null,
+        "max": 0.75
+      },
+      {
+        "parameter": "Cadmio total",
+        "key": "cadmio total",
+        "unit": "mg/L Cd",
+        "min": null,
+        "max": 0.01
+      },
+      {
+        "parameter": "Cloruro",
+        "key": "cloruro",
+        "unit": "mg/L Cl",
+        "min": null,
+        "max": 200.0
+      },
+      {
+        "parameter": "Cobalto total",
+        "key": "cobalto total",
+        "unit": "mg/L",
+        "min": null,
+        "max": 0.05
+      },
+      {
+        "parameter": "Cobre total",
+        "key": "cobre total",
+        "unit": "mg/L Cu",
+        "min": null,
+        "max": 0.2
+      },
+      {
+        "parameter": "Cromo total",
+        "key": "cromo total",
+        "unit": "mg/L Cr",
+        "min": null,
+        "max": 0.1
+      },
+      {
+        "parameter": "Hierro total",
+        "key": "hierro total",
+        "unit": "mg/L Fe",
+        "min": null,
+        "max": 5.0
+      },
+      {
+        "parameter": "Manganeso total",
+        "key": "manganeso total",
+        "unit": "mg/L",
+        "min": null,
+        "max": 0.2
+      },
+      {
+        "parameter": "Molibdeno disuelto",
+        "key": "molibdeno disuelto",
+        "unit": "mg/L Mo",
+        "min": null,
+        "max": 0.01
+      },
+      {
+        "parameter": "Níquel total",
+        "key": "niquel total",
+        "unit": "mg/L Ni",
+        "min": null,
+        "max": 0.2
+      },
+      {
+        "parameter": "Plomo total",
+        "key": "plomo total",
+        "unit": "mg/L Pb",
+        "min": null,
+        "max": 5.0
+      },
+      {
+        "parameter": "Selenio total",
+        "key": "selenio total",
+        "unit": "mg/L Se",
+        "min": null,
+        "max": 0.02
+      },
+      {
+        "parameter": "Sulfato",
+        "key": "sulfato",
+        "unit": "mg/L",
+        "min": null,
+        "max": 250.0
+      },
+      {
+        "parameter": "Zinc total",
+        "key": "zinc total",
+        "unit": "mg/L Zn",
+        "min": null,
+        "max": 2.0
+      },
+      {
+        "parameter": "pH",
+        "key": "ph",
+        "unit": "unidad pH",
+        "min": 5.5,
+        "max": 9.0
+      }
+    ]
+  },
+  "alimentos_chile": {
+    "norm": "DS 977/96, Reglamento Sanitario de los Alimentos, Art. 160",
+    "url": "https://www.bcn.cl/leychile/navegar?idNorma=71271",
+    "unit": "mg/kg de producto final (salvo indicación mg/L)",
+    "limits": [
+      {
+        "parameter": "Arsénico",
+        "food": "Arroz pulido",
+        "max": 0.2,
+        "note": "Límite para arsénico inorgánico; solo se determina si el As total lo supera."
+      },
+      {
+        "parameter": "Arsénico",
+        "food": "Sal comestible",
+        "max": 0.5,
+        "note": null
+      },
+      {
+        "parameter": "Cadmio",
+        "food": "Sal comestible",
+        "max": 0.5,
+        "note": null
+      },
+      {
+        "parameter": "Cadmio",
+        "food": "Agua mineral de mesa",
+        "max": 0.01,
+        "note": "mg/L"
+      },
+      {
+        "parameter": "Cobre",
+        "food": "Otros productos",
+        "max": 10.0,
+        "note": null
+      },
+      {
+        "parameter": "Cobre",
+        "food": "Jugos de frutas y hortalizas",
+        "max": 5.0,
+        "note": null
+      },
+      {
+        "parameter": "Plomo",
+        "food": "Conservas de frutas y hortalizas (excepto concentrado de tomate)",
+        "max": 1.0,
+        "note": null
+      },
+      {
+        "parameter": "Plomo",
+        "food": "Concentrado de tomate",
+        "max": 1.5,
+        "note": null
+      },
+      {
+        "parameter": "Plomo",
+        "food": "Jugos de frutas y hortalizas (excepto limón)",
+        "max": 0.3,
+        "note": null
+      },
+      {
+        "parameter": "Plomo",
+        "food": "Otros productos",
+        "max": 2.0,
+        "note": null
+      },
+      {
+        "parameter": "Selenio",
+        "food": "Productos sólidos",
+        "max": 0.3,
+        "note": null
+      },
+      {
+        "parameter": "Zinc",
+        "food": "Otros productos",
+        "max": 100.0,
+        "note": null
+      }
+    ],
+    "gap": "El Art. 160 del DS 977/96 no fija límites específicos para hortalizas frescas para cadmio, plomo ni arsénico. Solo aplican los valores generales de 'Otros productos' (Pb 2,0; Cu 10,0; Zn 100,0 mg/kg), el límite de plomo para conservas (1,0) y no existe un límite de manganeso. Por eso se complementa con referencias internacionales (Codex / UE) y se declara como vacío regulatorio."
+  },
+  "referencia_internacional": {
+    "fuentes": [
+      "Codex CXS 193-1995 (Norma general para los contaminantes y toxinas en los alimentos)",
+      "Reglamento (UE) 2023/915 (límites máximos de contaminantes en alimentos)"
+    ],
+    "unit": "mg/kg de peso fresco",
+    "limits": [
+      {
+        "parameter": "Cadmio",
+        "group": "Hortalizas de hoja",
+        "codex": 0.2,
+        "ue": 0.2
+      },
+      {
+        "parameter": "Cadmio",
+        "group": "Raíces y tubérculos",
+        "codex": 0.1,
+        "ue": 0.1
+      },
+      {
+        "parameter": "Cadmio",
+        "group": "Hortalizas de fruto",
+        "codex": 0.05,
+        "ue": 0.05
+      },
+      {
+        "parameter": "Plomo",
+        "group": "Hortalizas de hoja",
+        "codex": 0.3,
+        "ue": 0.3
+      },
+      {
+        "parameter": "Plomo",
+        "group": "Raíces y tubérculos",
+        "codex": 0.1,
+        "ue": 0.1
+      },
+      {
+        "parameter": "Plomo",
+        "group": "Hortalizas de fruto",
+        "codex": 0.1,
+        "ue": 0.05
+      },
+      {
+        "parameter": "Arsénico inorgánico",
+        "group": "Arroz pulido",
+        "codex": 0.2,
+        "ue": 0.2
+      },
+      {
+        "parameter": "Manganeso",
+        "group": "Sin límite máximo en Codex/UE",
+        "codex": null,
+        "ue": null,
+        "note": "EFSA: ingesta diaria tolerable; no hay límite en hortalizas frescas."
+      }
+    ]
+  }
+}

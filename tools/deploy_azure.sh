@@ -143,6 +143,11 @@ copy_file air_monitor/app.js air_monitor/app.js
 copy_file air_monitor/data/air.json air_monitor/data/air.json
 copy_file air_monitor/data/openaq.json air_monitor/data/openaq.json
 
+copy_file cosechas/index.html cosechas/index.html
+copy_file cosechas/app.js cosechas/app.js
+copy_dir cosechas/data cosechas/data
+copy_file endpoints/cosechas/index.html endpoints/cosechas/index.html
+
 # Hoja de ruta de ideas (/ideas/)
 copy_file ideas/index.html ideas/index.html
 

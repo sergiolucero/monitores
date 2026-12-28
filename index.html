@@ -38,7 +38,7 @@
     border-radius: 999px; padding: 4px 11px; font-size: 11.5px; font-weight: 600;
   }
   main { flex: 1; width: 100%; max-width: 1040px; margin: -26px auto 0; padding: 0 24px 30px; }
-  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
   .card {
     display: flex; flex-direction: column; background: var(--panel);
     border-radius: 16px; border: 1px solid var(--line); overflow: hidden;
@@ -49,6 +49,7 @@
   .card-top { padding: 20px 20px 16px; color: #fff; display: flex; gap: 14px; align-items: center; }
   .water .card-top { background: linear-gradient(100deg, #062b52, #0b6bcb); }
   .air .card-top { background: linear-gradient(100deg, #075985, #0ea5e9); }
+  .cosechas .card-top { background: linear-gradient(100deg, #0c3b24, #157f4b); }
   .card-icon {
     width: 42px; height: 42px; border-radius: 12px; flex: none;
     background: rgba(255,255,255,.18); display: grid; place-items: center;
@@ -166,6 +167,7 @@
       <span class="badge">JSON estático + Leaflet + Chart.js</span>
       <span class="badge">DGA · SINCA · SMA · OpenAQ · Zenodo CC-BY-4.0</span>
       <a class="badge" href="endpoints/" style="text-decoration:none;color:#fff">📡 Endpoints de datos</a>
+      <a class="badge" href="endpoints/cosechas/" style="text-decoration:none;color:#fff">🌱 Gráficos y mapas de cosechas</a>
       <a class="badge" href="dataflow/" style="text-decoration:none;color:#fff">🔄 Flujo de datos</a>
       <a class="badge" href="ideas/" style="text-decoration:none;color:#fff">💡 Ideas</a>
       <a class="badge" href="test/" style="text-decoration:none;color:#fff">🧪 Ideas en revisión</a>
@@ -223,6 +225,30 @@
         </p>
         <div class="meta" id="airMeta">cargando…</div>
         <span class="go">Abrir monitor de aire →</span>
+      </div>
+    </a>
+
+    <a class="card cosechas" href="cosechas/">
+      <div class="card-top">
+        <div class="card-icon">🌱</div>
+        <div>
+          <h2>Cosechas · Minería e inocuidad</h2>
+          <p>Valle Central · Aconcagua, Maipo-Mapocho y Cachapoal</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="stat-row" id="cosechasStats">
+          <div class="stat"><div class="l">Hortalizas 2021</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Riesgo alto</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Estaciones DGA</div><div class="v">…</div></div>
+        </div>
+        <p class="desc">
+          Catastro hortícola CIREN/ODEPA 2021 por comuna, amenaza hídrica NCh 1333 del registro
+          SMA 2026 / red DGA, canales y bocatomas de riego, y clasificación de cultivos por riesgo
+          de acumulación de metales (hoja, raíz y bulbo alto; fruto y cereal bajo).
+        </p>
+        <div class="meta" id="cosechasMeta">cargando…</div>
+        <span class="go">Abrir tablero de cosechas →</span>
       </div>
     </a>
   </div>
@@ -563,6 +589,31 @@
         failed.map((f) => f.reason.message).join("; ");
     }
   })();
+})();
+</script>
+<script>
+(function () {
+  const nf = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 });
+  const stats = document.getElementById("cosechasStats");
+  const meta = document.getElementById("cosechasMeta");
+  if (!stats) return;
+  Promise.all([
+    fetch("cosechas/data/cultivos.json", { cache: "no-store" }).then((r) => r.json()),
+    fetch("cosechas/data/estaciones_agua.json", { cache: "no-store" }).then((r) => r.json()),
+  ]).then(([cul, agua]) => {
+    const r = cul.resumen || {};
+    const pctAlto = r.ha_hortalizas ? Math.round((r.ha_alto / r.ha_hortalizas) * 100) : 0;
+    const peor = (agua.superaciones_por_estacion || [])[0];
+    stats.innerHTML =
+      `<div class="stat"><div class="l">Hortalizas 2021</div><div class="v">${nf.format(r.ha_hortalizas || 0)} ha</div></div>` +
+      `<div class="stat"><div class="l">Riesgo alto</div><div class="v">${nf.format(r.ha_alto || 0)} ha (${pctAlto}%)</div></div>` +
+      `<div class="stat"><div class="l">Estaciones DGA</div><div class="v">${nf.format((agua.catalogo_dga || []).length)}</div></div>`;
+    meta.textContent =
+      `${r.comunas || 0} comunas · 3 cuencas · ` +
+      (peor ? `máx. excedencia NCh 1333: ${nf.format(peor.max_times_limit)}× ${peor.peor_parametro}` : "sin superaciones recientes");
+  }).catch(() => {
+    meta.textContent = "datos en cosechas/data/";
+  });
 })();
 </script>
 </body>

@@ -137,6 +137,8 @@
       <a href="../">← Inicio</a>
       <a href="../water_monitor/">Monitor de Agua</a>
       <a href="../air_monitor/">Monitor de Aire</a>
+      <a href="../cosechas/">Cosechas</a>
+      <a href="./cosechas/">Gráficos y mapas de cosechas</a>
       <a href="../dataflow/">Flujo de datos</a>
       <a href="../ideas/">Ideas</a>
       <a href="../test/">Ideas en revisión</a>
@@ -170,6 +172,16 @@
           <tr data-search="monitor aire air sinca openaq">
             <td class="ep"><a href="../air_monitor/"><code>/air_monitor/</code></a><button class="copy" data-copy="air_monitor/">Copiar</button></td>
             <td class="desc">Monitor de aire SINCA con ICAP, guías OMS 24 h y contraste OpenAQ.</td>
+            <td><span class="pill static">HTML</span></td>
+          </tr>
+          <tr data-search="cosechas mineria hortalizas inocuidad valle central tablero mapa">
+            <td class="ep"><a href="../cosechas/"><code>/cosechas/</code></a><button class="copy" data-copy="cosechas/">Copiar</button></td>
+            <td class="desc">Tablero de impacto de la minería en la inocuidad de cosechas del Valle Central: comunas hortícolas, riesgo por cultivo, cuencas, canales y superaciones NCh 1333.</td>
+            <td><span class="pill static">HTML</span></td>
+          </tr>
+          <tr data-search="cosechas graficos mapas endpoint visualizacion chart leaflet">
+            <td class="ep"><a href="./cosechas/"><code>/endpoints/cosechas/</code></a><button class="copy" data-copy="endpoints/cosechas/">Copiar</button></td>
+            <td class="desc">Endpoint de gráficos y mapas de cosechas: Chart.js + Leaflet con KPIs, top comunas, clases de riesgo, especies, cuencas y superaciones; enlaza los JSON/GeoJSON.</td>
             <td><span class="pill static">HTML</span></td>
           </tr>
           <tr data-search="endpoints catalogo api documentacion">
@@ -340,6 +352,57 @@
         </tbody>
       </table>
     </div>
+
+    <div class="group-title">Gráficos y mapas de cosechas · JSON y GeoJSON</div>
+    <div class="tbl-wrap">
+      <table id="cosechasTable">
+        <thead><tr><th>Endpoint</th><th>Descripción</th><th>Actualización</th><th>Formato</th></tr></thead>
+        <tbody>
+          <tr data-search="cosechas graficos series chart comunas especies riesgo cuencas superaciones">
+            <td class="ep"><a href="../cosechas/data/graficos.json"><code>cosechas/data/graficos.json</code></a><button class="copy" data-copy="cosechas/data/graficos.json">Copiar</button></td>
+            <td class="desc">Series agregadas para gráficos de cosechas: KPIs, top comunas, clases de riesgo, especies, cuencas, superaciones NCh 1333, red DGA y normativa.</td>
+            <td><span class="pill static">Manual</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+          <tr data-search="cosechas mapas geojson comunas hortalizas coropleta leaflet qgis">
+            <td class="ep"><a href="../cosechas/data/mapas.geojson"><code>cosechas/data/mapas.geojson</code></a><button class="copy" data-copy="cosechas/data/mapas.geojson">Copiar</button></td>
+            <td class="desc">FeatureCollection de las 100 comunas hortícolas 2021 con hectáreas, clase de riesgo, cuenca y especies principales; polígonos simplificados.</td>
+            <td><span class="pill static">Manual</span></td>
+            <td><span class="pill static">GeoJSON</span></td>
+          </tr>
+          <tr data-search="cosechas cultivos hortalizas ciren odepa catastro 2021">
+            <td class="ep"><a href="../cosechas/data/cultivos.json"><code>cosechas/data/cultivos.json</code></a><button class="copy" data-copy="cosechas/data/cultivos.json">Copiar</button></td>
+            <td class="desc">Catastro hortícola 2021 CIREN/ODEPA por comuna: ha por especie, clasificación alto/medio/bajo, riesgo ponderado, riego y anillos.</td>
+            <td><span class="pill static">Manual</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+          <tr data-search="cosechas agua estaciones dga superaciones sma nch 1333">
+            <td class="ep"><a href="../cosechas/data/estaciones_agua.json"><code>cosechas/data/estaciones_agua.json</code></a><button class="copy" data-copy="cosechas/data/estaciones_agua.json">Copiar</button></td>
+            <td class="desc">Catálogo DGA (283 estaciones en las 3 cuencas), superaciones NCh 1333 SMA/DGA (ventana reciente) y red DGA 2020–2025.</td>
+            <td><span class="pill static">Manual</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+          <tr data-search="cosechas normativa limites ds 977 nch 1333 codex">
+            <td class="ep"><a href="../cosechas/data/normativa.json"><code>cosechas/data/normativa.json</code></a><button class="copy" data-copy="cosechas/data/normativa.json">Copiar</button></td>
+            <td class="desc">Umbrales NCh 1333 (riego), DS 977/96 Art. 160 (alimentos, con vacío en hortalizas frescas) y referencias Codex/UE.</td>
+            <td><span class="pill static">Manual</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+          <tr data-search="cosechas cuencas geojson aconcagua maipo cachapoal">
+            <td class="ep"><a href="../cosechas/data/cuencas.geojson"><code>cosechas/data/cuencas.geojson</code></a><button class="copy" data-copy="cosechas/data/cuencas.geojson">Copiar</button></td>
+            <td class="desc">Cuencas y subcuencas DGA/MOP de Aconcagua (054), Maipo-Mapocho (057) y Rapel/Cachapoal (060).</td>
+            <td><span class="pill static">Manual</span></td>
+            <td><span class="pill static">GeoJSON</span></td>
+          </tr>
+          <tr data-search="cosechas red riego canales bocatomas ciren">
+            <td class="ep"><a href="../cosechas/data/red_riego.json"><code>cosechas/data/red_riego.json</code></a><button class="copy" data-copy="cosechas/data/red_riego.json">Copiar</button></td>
+            <td class="desc">Canales (15.962 trazados) y bocatomas (1.574) CIREN 2022–2025 para Valparaíso, Metropolitana y O'Higgins.</td>
+            <td><span class="pill static">Manual</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 
   <div class="panel">
@@ -467,7 +530,8 @@
 <footer>
   Monitor Agua+Aire creado por Sergio Lucero (Quant.cl) ·
   <a href="../">Inicio</a> · <a href="../water_monitor/">Agua</a> ·
-  <a href="../air_monitor/">Aire</a> · <a href="https://github.com/sergiolucero/monitores">GitHub</a>
+  <a href="../air_monitor/">Aire</a> · <a href="../cosechas/">Cosechas</a> ·
+  <a href="https://github.com/sergiolucero/monitores">GitHub</a>
 </footer>
 
 <script>

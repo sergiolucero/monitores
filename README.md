@@ -9,16 +9,19 @@ base de agua.
 | **`index.html`** | Página de inicio con mini-KPI en vivo de ambos monitores |
 | **`water_monitor/`** | Monitor de agua GEMStat / DGA: Santiago por defecto + 5 regiones, Leaflet + Chart.js, datos en dos niveles (en vivo / validado) |
 | **`air_monitor/`** | Monitor de aire SINCA (MMA): 121 estaciones, 15 regiones, PM2.5/PM10/NO₂/SO₂/CO/O₃ horarios con ICAP + marcas OMS 24 h y contraste opcional con OpenAQ |
+| **`cosechas/`** | Tablero de impacto de la minería en la inocuidad de cosechas del Valle Central: catastro hortícola 2021 CIREN/ODEPA por comuna, riesgo por cultivo, cuencas, canales/bocatomas, estaciones DGA y superaciones NCh 1333; umbrales DS 977/96 y Codex/UE |
+| **`endpoints/cosechas/`** | Endpoint de gráficos y mapas de cosechas (Chart.js + Leaflet) respaldado por `cosechas/data/graficos.json` y `cosechas/data/mapas.geojson` |
 | **`endpoints/`** | Página con el catálogo de todos los endpoints JSON/GeoJSON publicados y las fuentes externas consultadas por los scripts |
 | **`dataflow/`** | Página con el diagrama del flujo de datos: cadencias de GitHub Actions, scripts, DuckDB local, JSON/GeoJSON versionados y publicación en GitHub Pages |
 | **`ideas/`** | Hoja de ruta con la tabla de las 5 ideas de `IDEAS.md`, endpoint de prueba, implementación y estado |
 | **`test/`** | Prototipos documentados de las 5 ideas de `IDEAS.md` para revisión: `/test/idea1/` a `/test/idea5/` |
 | **`OpenWAQ_Plan.md`** | Plan de registro del repositorio de doble monitor, contratos de datos y flujos |
 | **`GemStat_Plan.md`** | Plan detallado del monitor de agua, adaptaciones a fuentes verificadas y advertencias |
+| **`PLANS/Cosecha.md`** | Plan y estado de avance del tablero de cosechas (impacto de la minería en hortalizas del Valle Central) |
 | **`SOURCES.md`** | Catálogo de fuentes abiertas con endpoints, licencias, frescura y accesibilidad desde scripts |
 | **`water_monitor/openaq_duckdb_santiago.ipynb`** | Flujos DuckDB sobre OpenAQ v3, SINCA, el registro curado Mapocho nov–dic 2026 (Zenodo, CC-BY-4.0) y el catálogo de estaciones DGA |
 
-Estructura desplegada: `/` → inicio, `/water_monitor/` → agua, `/air_monitor/` → aire, `/endpoints/` → catálogo de endpoints, `/dataflow/` → flujo de datos, `/ideas/` → hoja de ruta de ideas, `/test/` → prototipos de ideas en revisión.
+Estructura desplegada: `/` → inicio, `/water_monitor/` → agua, `/air_monitor/` → aire, `/cosechas/` → cosechas, `/endpoints/` → catálogo de endpoints, `/endpoints/cosechas/` → gráficos y mapas de cosechas, `/dataflow/` → flujo de datos, `/ideas/` → hoja de ruta de ideas, `/test/` → prototipos de ideas en revisión.
 
 ## Inicio rápido (local)
 
@@ -36,11 +39,20 @@ cd ..
 python air_monitor/scripts/fetch_air.py
 python air_monitor/scripts/fetch_openaq.py   # opcional; requiere OPENAQ_API_KEY
 
+# Cosechas: normativa, catastro hortícola CIREN, agua DGA/SMA e infraestructura de riego
+python cosechas/scripts/build_normativa.py
+python cosechas/scripts/fetch_cultivos.py
+python cosechas/scripts/fetch_agua.py
+python cosechas/scripts/fetch_infraestructura.py
+python cosechas/scripts/build_graficos.py
+
 # Servir todo el repositorio
 python -m http.server 8000
 # abrir http://localhost:8000/  (inicio)
 #       http://localhost:8000/water_monitor/
 #       http://localhost:8000/air_monitor/
+#       http://localhost:8000/cosechas/
+#       http://localhost:8000/endpoints/cosechas/
 ```
 
 GitHub Actions: `update-water.yml` (trabajo en vivo cada hora a los `:15`, trabajo
