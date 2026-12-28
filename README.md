@@ -56,9 +56,13 @@ python -m http.server 8000
 ```
 
 GitHub Actions: `update-water.yml` (trabajo en vivo cada hora a los `:15`, trabajo
-de línea base mensual el día 1 a las 04:30 UTC) y `update-air.yml` (cada hora a
-los `:25`, incluye el contraste opcional OpenAQ). Cada flujo confirma solo los
-archivos `data/` de su monitor.
+de línea base mensual el día 1 a las 04:30 UTC), `update-air.yml` (cada hora a
+los `:25`, incluye el contraste opcional OpenAQ) y `update-cosechas.yml`
+(amenaza hídrica y gráficos cada hora a los `:40`; actualización completa de
+normativa, CIREN, agua, infraestructura y mapas el día 1 a las 07:00 UTC). Cada
+flujo confirma solo los archivos `data/` de su monitor y no reescribe JSON si el
+contenido no cambió (solo se actualiza la marca `generated_utc` cuando hay
+diferencia real).
 
 ## Monitor de agua
 

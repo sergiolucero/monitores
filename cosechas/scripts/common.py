@@ -99,6 +99,25 @@ def read_json(path: Path, default=None):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def write_json_if_changed(path: Path, obj, stamp_key: str = "generated_utc",
+                          compact: bool = True) -> bool:
+    """Escribe el JSON solo si el contenido cambió, ignorando la marca de tiempo.
+
+    Evita commits vacíos en las ejecuciones automáticas horarias cuando la
+    fuente no cambió. Devuelve True si reescribió el archivo.
+    """
+    existing = read_json(path)
+    if isinstance(existing, dict) and isinstance(obj, dict):
+        ex_cmp = {k: v for k, v in existing.items() if k != stamp_key}
+        obj_cmp = {k: v for k, v in obj.items() if k != stamp_key}
+        if ex_cmp == obj_cmp:
+            return False
+    elif existing == obj:
+        return False
+    write_json(path, obj, compact=compact)
+    return True
+
+
 def ring_centroid(rings: list[list[list[float]]]) -> tuple[float | None, float | None]:
     """Centroide aproximado del anillo más grande (promedio de vértices)."""
     if not rings:

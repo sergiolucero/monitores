@@ -17,7 +17,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import DATA, now_utc, read_json, write_json  # noqa: E402
+from common import DATA, now_utc, read_json, write_json_if_changed  # noqa: E402
 
 CLASE_PESO = {"alto": 1.0, "medio": 0.5, "bajo": 0.15}
 CLASE_LABEL = {
@@ -347,8 +347,8 @@ def main() -> None:
         "features": features,
     }
 
-    write_json(DATA / "graficos.json", graficos)
-    write_json(DATA / "mapas.geojson", mapas)
+    write_json_if_changed(DATA / "graficos.json", graficos)
+    write_json_if_changed(DATA / "mapas.geojson", mapas)
     print(
         f"graficos.json: {len(graficos['top_comunas'])} comunas top · "
         f"{len(graficos['top_especies'])} especies · {len(sup_est)} estaciones\n"

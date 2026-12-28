@@ -18,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (CUENCAS, DGA_QUALITY_LAYER, DATA, REPO, arcgis_page,  # noqa: E402
-                    now_utc, read_json, write_json)
+                    now_utc, read_json, write_json_if_changed)
 
 FIELDS = (
     "COD_BNA,NOM_ESTACION,COD_REG,REGION,PROVINCIA,COMUNA,COD_CUEN,NOM_CUEN,"
@@ -194,7 +194,7 @@ def main() -> None:
         "source": "DGA/MOP «Cuencas de Chile» vía water_monitor/data/geo/santiago_basins.geojson",
         "features": feats,
     }
-    write_json(DATA / "cuencas.geojson", cuencas)
+    write_json_if_changed(DATA / "cuencas.geojson", cuencas)
 
     obj = {
         "generated_utc": now_utc(),
@@ -218,7 +218,7 @@ def main() -> None:
         ],
         "red_dga_2020_2025": red_dga,
     }
-    write_json(DATA / "estaciones_agua.json", obj)
+    write_json_if_changed(DATA / "estaciones_agua.json", obj)
     print(f"superaciones {len(items)} en {len(by_station)} estaciones; "
           f"red DGA {len(red_dga)} estaciones; cuencas {len(feats)} polígonos")
     print("peor estación:", max(by_station.values(), key=lambda r: r["max_times_limit"]))

@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (CIREN_AGRO, DATA, REGION_SHORT, REGIONES, arcgis_page,  # noqa: E402
-                    http_get, now_utc, ring_centroid, write_json)
+                    http_get, now_utc, ring_centroid, write_json_if_changed)
 
 HORT_LAYER = 23
 RIEGO_LAYER = 6
@@ -174,7 +174,7 @@ def main() -> None:
         },
         "comunas": comunas,
     }
-    write_json(DATA / "cultivos.json", obj)
+    write_json_if_changed(DATA / "cultivos.json", obj)
     r = obj["resumen"]
     print(f"comunas {r['comunas']} | hortalizas {r['ha_hortalizas']} ha "
           f"(alto {r['ha_alto']}, medio {r['ha_medio']}, bajo {r['ha_bajo']}) | "

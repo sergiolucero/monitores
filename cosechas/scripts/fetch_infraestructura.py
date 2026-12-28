@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import CIREN_RIEGO, DATA, arcgis_page, now_utc, write_json  # noqa: E402
+from common import CIREN_RIEGO, DATA, arcgis_page, now_utc, write_json_if_changed  # noqa: E402
 
 # (capa, región, campo nombre)
 CANAL_LAYERS = [
@@ -88,7 +88,7 @@ def main() -> None:
         "canales": canales,
         "bocatomas": bocatomas,
     }
-    write_json(DATA / "red_riego.json", obj)
+    write_json_if_changed(DATA / "red_riego.json", obj)
     print(f"total canales {len(canales)}, bocatomas {len(bocatomas)}")
 
 

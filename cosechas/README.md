@@ -38,6 +38,20 @@ Solo requieren `requests` (ya en `requirements.txt`). `build_normativa.py` lee l
 NCh 1333 verificados de `water_monitor/data/standards.json`; `fetch_agua.py` reutiliza
 `water_monitor/data/history/` y `water_monitor/data/geo/santiago_basins.geojson`.
 
+## Actualización automática
+
+El flujo `.github/workflows/update-cosechas.yml` mantiene los datos al día:
+
+* **Cada hora (`:40 UTC`)**: ejecuta `fetch_agua.py` y `build_graficos.py` para reflejar
+  el registro curado SMA/DGA que actualiza `update-water.yml`, el catálogo DGA de
+  estaciones de calidad y las series de `/endpoints/cosechas/`.
+* **Mensual (día 1, `07:00 UTC`)**: ejecuta el pipeline completo (`build_normativa.py`,
+  `fetch_cultivos.py`, `fetch_agua.py`, `fetch_infraestructura.py`, `build_graficos.py`).
+* **Manual**: `workflow_dispatch` con la opción `full=true` para la corrida completa.
+
+Los scripts usan `write_json_if_changed`, que ignora `generated_utc`: si los datos no
+cambiaron, el archivo no se reescribe y el workflow no genera commits vacíos.
+
 ## Fuentes y frescura
 
 * **CIREN / ODEPA** — Censo Agropecuario 2021, capa `CULTIVOS DE HORTALIZAS - 2021`

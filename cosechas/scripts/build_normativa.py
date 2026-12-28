@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import DATA, REPO, now_utc, read_json, write_json  # noqa: E402
+from common import DATA, REPO, now_utc, read_json, write_json_if_changed  # noqa: E402
 
 BCN_URL = "https://www.bcn.cl/leychile/navegar?idNorma=71271"
 
@@ -106,7 +106,7 @@ def main() -> None:
         "alimentos_chile": DS977,
         "referencia_internacional": INTERNACIONAL,
     }
-    write_json(DATA / "normativa.json", obj, compact=False)
+    write_json_if_changed(DATA / "normativa.json", obj, compact=False)
 
     # --- Documento markdown -------------------------------------------------
     lines = [
