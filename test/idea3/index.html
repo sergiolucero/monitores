@@ -184,6 +184,15 @@
     $("chartTitle").textContent = `Top ${Math.min(15, comunas.length)} comunas · ${PARAM_LABEL[key] || key} promedio 24 h (${unit})`;
     if (chart) chart.destroy();
     const top = comunas.slice(0, 15);
+    const vals = top.map((c) => c.mean);
+    const minV = Math.min(...vals), maxV = Math.max(...vals);
+    const orangeRed = (v) => {
+      const t = maxV > minV ? Math.max(0, Math.min(1, (v - minV) / (maxV - minV))) : 0.5;
+      const r = Math.round(245 + (220 - 245) * t);
+      const g = Math.round(158 + (38 - 158) * t);
+      const b = Math.round(11 + (38 - 11) * t);
+      return `rgba(${r},${g},${b},.78)`;
+    };
     chart = new Chart($("comunaChart"), {
       type: "bar",
       data: {
@@ -191,7 +200,7 @@
         datasets: [{
           label: `${PARAM_LABEL[key] || key} (${unit})`,
           data: top.map((c) => Number(c.mean.toFixed(2))),
-          backgroundColor: top.map((c) => (limit != null && c.mean > limit) ? "rgba(220,38,38,.65)" : "rgba(2,132,199,.65)"),
+          backgroundColor: top.map((c) => orangeRed(c.mean)),
           borderRadius: 4
         }]
       },
