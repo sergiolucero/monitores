@@ -298,6 +298,14 @@
   const nf1 = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
   const DATA = "../../cosechas/data/";
   const CLASE_COLOR = { alto: "#b91c1c", medio: "#f59e0b", bajo: "#15803d" };
+  const HORTALIZA_ICON = {
+    cebolla: "🧅", zapallo: "🎃", tomate: "🍅", ajo: "🧄", choclo: "🌽",
+    lechuga: "🥬", brocoli: "🥦", melon: "🍈", sandia: "🍉", poroto_gra: "🫘",
+    coliflor: "🥦", haba: "🫛", repollo: "🥬", betarraga: "🫜", zanahoria: "🥕",
+    papa: "🥔", pimiento: "🫑", pepino: "🥒", berenjena: "🍆", alcachofa: "🌿",
+    espinaca: "🥬", apio: "🥬", acelga: "🥬", arveja: "🫛", quinoa: "🌾",
+  };
+  const iconoHortaliza = (r) => HORTALIZA_ICON[r.especie] || HORTALIZA_ICON[String(r.label || "").toLowerCase()] || "🌱";
 
   const $ = (id) => document.getElementById(id);
   const showErr = (msg) => {
@@ -439,6 +447,26 @@
 
   function makeEspeciesChart(g) {
     const rows = (g.top_especies || []).slice(0, 10);
+    // Dibuja el icono de la hortaliza al final de cada barra horizontal.
+    const finDeBarraIconos = {
+      id: "finDeBarraIconos",
+      afterDatasetsDraw(chart) {
+        const { ctx } = chart;
+        const meta = chart.getDatasetMeta(0);
+        const xScale = chart.scales.x;
+        ctx.save();
+        ctx.font = "16px ui-serif, Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        meta.data.forEach((bar, i) => {
+          const r = rows[i];
+          if (!r) return;
+          const x = xScale.getPixelForValue(r.ha) + 6;
+          ctx.fillText(iconoHortaliza(r), x, bar.y);
+        });
+        ctx.restore();
+      },
+    };
     makeChart("chartEspecies", {
       type: "bar",
       data: {
@@ -450,17 +478,19 @@
           borderRadius: 4,
         }],
       },
+      plugins: [finDeBarraIconos],
       options: {
         indexAxis: "y",
         responsive: true,
         maintainAspectRatio: false,
+        layout: { padding: { right: 28 } },
         plugins: {
           legend: { display: false },
           tooltip: {
             callbacks: {
               label: (ctx) => {
                 const r = rows[ctx.dataIndex];
-                return `${nf.format(r.ha)} ha · clase ${r.clase} (peso ${r.peso})`;
+                return `${iconoHortaliza(r)} ${nf.format(r.ha)} ha · clase ${r.clase} (peso ${r.peso})`;
               },
             },
           },

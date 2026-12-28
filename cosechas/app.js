@@ -10,6 +10,17 @@ const CUENCA_NOMBRE = {
   '057': 'Río Maipo-Mapocho',
   '060': 'Río Rapel (Cachapoal)',
 };
+const HORTALIZA_ICON = {
+  cebolla: '🧅', zapallo: '🎃', tomate: '🍅', ajo: '🧄', choclo: '🌽',
+  lechuga: '🥬', brocoli: '🥦', melon: '🍈', sandia: '🍉', poroto_gra: '🫘',
+  coliflor: '🥦', haba: '🫛', repollo: '🥬', betarraga: '🫜', zanahoria: '🥕',
+  papa: '🥔', pimiento: '🫑', pepino: '🥒', berenjena: '🍆', alcachofa: '🌿',
+  espinaca: '🥬', apio: '🥬', acelga: '🥬', arveja: '🫛', quinoa: '🌾',
+};
+function iconoHortaliza(k) {
+  const key = String(k || '').toLowerCase().replace(/\s+/g, '_');
+  return HORTALIZA_ICON[key] || HORTALIZA_ICON[key.split('_')[0]] || '🌱';
+}
 
 /* ---------- utilidades ---------- */
 function colorEscala(t) {
@@ -284,6 +295,7 @@ function renderCultivos(body) {
       <div class="bar-row">
         <span class="lbl" title="${k}">${k.replace(/_/g, ' ')}</span>
         <span class="track"><span class="fill" style="width:${(v / maxEsp * 100).toFixed(1)}%"></span></span>
+        <span class="ico" aria-hidden="true">${iconoHortaliza(k)}</span>
         <span class="val">${nf.format(v)}</span>
       </div>`).join('')}
     <h3>Comunas priorizadas por riesgo hortícola</h3>
