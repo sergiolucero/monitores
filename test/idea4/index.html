@@ -10,6 +10,9 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
   #eventMap { height: 360px; border-radius: 10px; border: 1px solid var(--line); background: #e7eef5; }
+  .map-hud { background:rgba(255,255,255,.94); border:1px solid var(--line); border-radius:10px; padding:7px 10px; font-size:11px; line-height:1.35; box-shadow:0 2px 8px rgba(0,0,0,.12); max-width:220px; }
+  .map-hud b { font-size:12px; color:#111827; }
+  .map-hud span { color:var(--muted); }
   .timeline-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
   .timeline-row input[type="range"] { flex: 1 1 240px; accent-color: var(--test); }
   .current-date { font-size: 18px; font-weight: 800; color: #5b21b6; min-width: 128px; }
@@ -159,7 +162,7 @@
     "sulfato": { max: 380.0, norm: "DS 53/2013 MP-2" }
   };
   let ev = null, dates = [], idx = 0, timer = null, map = null, markers = {}, chart = null;
-  let currentParam = null, eventStartIdx = 0;
+  let currentParam = null, eventStartIdx = 0, mapHudEl = null;
 
   function dateRange(start, end) {
     const out = [];
@@ -227,31 +230,59 @@
       const b = L.latLngBounds(pts.map((s) => [s.lat, s.lon]));
       map.fitBounds(b, { padding: [24, 24] });
     }
+    const hud = L.control({ position: "topright" });
+    hud.onAdd = () => {
+      mapHudEl = L.DomUtil.create("div", "map-hud");
+      return mapHudEl;
+    };
+    hud.addTo(map);
   }
 
-  function renderMap(list, param) {
-    const pts = list.filter((r) => r.lat != null && r.lon != null);
+  function renderMap(list, param, dateStr) {
+    const coordStations = (ev.stations || []).filter((s) => s.lat != null && s.lon != null);
+    const byId = new Map(list.filter((r) => r.lat != null && r.lon != null).map((r) => [r.station_id, r]));
     const limit = LIMITS[param.key];
-    const maxVal = Math.max(...pts.map((r) => r.value), limit ? limit.max : 0, 0.001);
-    Object.values(markers).forEach((m) => map.removeLayer(m));
-    markers = {};
-    pts.forEach((r) => {
+    const maxVal = Math.max(...Array.from(byId.values()).map((r) => r.value), limit ? limit.max : 0, 0.001);
+    const activeIds = new Set();
+    coordStations.forEach((st) => {
+      const r = byId.get(st.id);
+      if (!r) {
+        if (markers[st.id]) { map.removeLayer(markers[st.id]); delete markers[st.id]; }
+        return;
+      }
+      activeIds.add(st.id);
+      const age = Math.max(0, Math.round((new Date(dateStr + "T00:00:00Z") - new Date(String(r.ts).slice(0, 10) + "T00:00:00Z")) / 86400000));
+      const baseOpacity = r.censored ? 0.55 : 0.92;
+      const opacity = Math.max(0.22, baseOpacity * Math.max(0.3, 1 - age * 0.055));
       const over = limit ? r.value > limit.max : false;
       const color = over ? "#dc2626" : "#0b6bcb";
-      const radius = 6 + Math.min(8, (r.value / maxVal) * 8);
-      const m = L.circleMarker([r.lat, r.lon], {
-        radius, color: "#fff", weight: 1.5, fillColor: color,
-        fillOpacity: r.censored ? 0.55 : 0.9
-      }).addTo(map);
-      m.bindTooltip(
-        `<b>${esc(r.station)}</b><br>${esc(param.label)}: ${fmt(r.value, 3)} ${esc(param.unit || "")}` +
+      const radius = 6 + Math.min(11, Math.sqrt(Math.max(0, r.value) / maxVal) * 11);
+      const tip = `<b>${esc(r.station)}</b><br>${esc(param.label)}: ${fmt(r.value, 3)} ${esc(param.unit || "")}` +
         (r.censored ? " <i>(límite de reporte)</i>" : "") +
-        `<br>${esc(String(r.ts).replace("T", " ").slice(0, 16))}`, { direction: "top" }
-      );
-      markers[r.station_id] = m;
+        `<br>${esc(String(r.ts).replace("T", " ").slice(0, 16))}` +
+        (age > 0 ? `<br><i>último dato hace ${age} día${age === 1 ? "" : "s"}</i>` : "");
+      let m = markers[st.id];
+      if (!m) {
+        m = L.circleMarker([st.lat, st.lon], { radius, color: "#fff", weight: 1.5, fillColor: color, fillOpacity: opacity }).addTo(map);
+        m.bindTooltip(tip, { direction: "top" });
+        markers[st.id] = m;
+      } else {
+        m.setLatLng([st.lat, st.lon]);
+        m.setRadius(radius);
+        m.setStyle({ color: "#fff", weight: 1.5, fillColor: color, fillOpacity: opacity });
+        m.setTooltipContent(tip);
+      }
+      if (m.bringToFront) m.bringToFront();
     });
-    $("mapNote").textContent = `${pts.length} de ${(ev.stations || []).length} estaciones SMA tienen coordenadas: ` +
-      `rojo = sobre límite (${limit ? limit.norm + " " + limit.max + " " + (param.unit || "") : "sin límite definido"}); ` +
+    Object.keys(markers).forEach((id) => {
+      if (!activeIds.has(id)) { map.removeLayer(markers[id]); delete markers[id]; }
+    });
+    if (mapHudEl) {
+      mapHudEl.innerHTML = `<b>${esc(dateStr)}</b><br>${esc(param.label)}<br><span>${activeIds.size} puntos con dato · último valor hasta la fecha</span>`;
+    }
+    $("mapNote").textContent = `Fecha ${dateStr}: ${activeIds.size} de ${coordStations.length} estaciones con coordenadas tienen dato hasta la fecha ` +
+      `(se muestra la última medición ≤ fecha; opacidad baja si el dato es antiguo). ` +
+      `Rojo = sobre límite (${limit ? limit.norm + " " + limit.max + " " + (param.unit || "") : "sin límite definido"}); ` +
       `tamaño del círculo = valor. Puntos con 55 % de opacidad = valor censurado (límite de reporte).`;
   }
 
@@ -336,7 +367,7 @@
       `<div class="kpi"><span class="k">Estaciones con dato</span><b>${list.length}</b><small>de ${seriesForParam(param.key).length} series</small></div>` +
       `<div class="kpi"><span class="k">Mediana / máx.</span><b>${fmt(med, 3)} / ${fmt(max, 3)}</b><small>${esc(param.unit || "")}</small></div>` +
       `<div class="kpi"><span class="k">Sobre límite</span><b style="color:var(--alert)">${over}</b><small>${limit ? esc(limit.norm + " " + limit.max + " " + (param.unit || "")) : "sin límite"}</small></div>`;
-    renderMap(list, param);
+    renderMap(list, param, dateStr);
     renderChart(param);
     $("stationTable").querySelector("tbody").innerHTML = list.map((r) => {
       const ratio = limit ? r.value / limit.max : null;
