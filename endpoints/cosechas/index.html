@@ -178,7 +178,7 @@
     </div>
     <div id="map"></div>
     <div class="legend">
-      <span>Riesgo</span>
+      <span>Riesgo (ha-eq)</span>
       <span>bajo</span><span class="ramp"></span><span>alto</span>
       <span style="margin-left:12px"><span class="dot" style="background:#dc2626"></span> superación SMA</span>
       <span><span class="dot" style="background:#f59e0b"></span> DGA supera NCh 1333</span>
@@ -194,7 +194,7 @@
     </div>
     <div class="chart-card">
       <h3>Distribución por clase de riesgo</h3>
-      <p class="hint">Hectáreas de hortalizas 2021 según parte cosechada (alto = hoja/raíz/bulbo).</p>
+      <p class="hint">Hectáreas (ha) de hortalizas 2021 según parte cosechada (alto = hoja/raíz/bulbo).</p>
       <div class="chart-wrap tall"><canvas id="chartClases"></canvas></div>
     </div>
     <div class="chart-card">
@@ -209,7 +209,7 @@
     </div>
     <div class="chart-card">
       <h3>Superaciones por parámetro</h3>
-      <p class="hint">N.º de resultados sobre el límite NCh 1333 (ventana SMA 14–20 dic 2026).</p>
+      <p class="hint">N.º de resultados (conteo) sobre el límite NCh 1333 (ventana SMA 14–20 dic 2026).</p>
       <div class="chart-wrap"><canvas id="chartParametros"></canvas></div>
     </div>
     <div class="chart-card">
@@ -258,7 +258,7 @@
           </tr>
           <tr>
             <td class="ep"><a href="../../cosechas/data/red_riego.json"><code>cosechas/data/red_riego.json</code></a><button class="copy" data-copy="cosechas/data/red_riego.json">Copiar</button></td>
-            <td class="desc">Canales (15.962) y bocatomas (1.574) CIREN para las tres regiones, geometría simplificada.</td>
+            <td class="desc">15.962 canales y 1.574 bocatomas CIREN para las tres regiones, geometría simplificada.</td>
             <td><span class="pill json">JSON</span></td>
           </tr>
           <tr>
@@ -382,7 +382,11 @@
           },
         },
         scales: {
-          x: { grid: { color: "#eef2f7" }, ticks: { callback: (v) => nf.format(v) } },
+          x: {
+            grid: { color: "#eef2f7" },
+            title: { display: true, text: "Riesgo ponderado (ha-eq)" },
+            ticks: { callback: (v) => `${nf.format(v)} ha-eq` },
+          },
           y: { grid: { display: false } },
         },
       },
@@ -436,10 +440,22 @@
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
+        plugins: {
+          legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `${ctx.dataset.label}: ${nf.format(ctx.parsed.y)} ha`,
+            },
+          },
+        },
         scales: {
           x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } },
-          y: { stacked: true, grid: { color: "#eef2f7" }, ticks: { callback: (v) => nf.format(v) } },
+          y: {
+            stacked: true,
+            grid: { color: "#eef2f7" },
+            title: { display: true, text: "Superficie (ha)" },
+            ticks: { callback: (v) => `${nf.format(v)} ha` },
+          },
         },
       },
     });
@@ -496,7 +512,11 @@
           },
         },
         scales: {
-          x: { grid: { color: "#eef2f7" }, ticks: { callback: (v) => nf.format(v) } },
+          x: {
+            grid: { color: "#eef2f7" },
+            title: { display: true, text: "Superficie (ha)" },
+            ticks: { callback: (v) => `${nf.format(v)} ha` },
+          },
           y: { grid: { display: false } },
         },
       },
@@ -535,7 +555,11 @@
           },
         },
         scales: {
-          x: { grid: { color: "#eef2f7" }, ticks: { precision: 0 } },
+          x: {
+            grid: { color: "#eef2f7" },
+            title: { display: true, text: "N.º de superaciones" },
+            ticks: { precision: 0, callback: (v) => nf.format(v) },
+          },
           y: { grid: { display: false } },
         },
       },
@@ -577,6 +601,7 @@
           x: {
             type: "logarithmic",
             grid: { color: "#eef2f7" },
+            title: { display: true, text: "Veces sobre el límite NCh 1333" },
             ticks: { callback: (v) => `${nf.format(v)}×` },
           },
           y: { grid: { display: false }, ticks: { font: { size: 10 } } },

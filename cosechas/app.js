@@ -296,7 +296,7 @@ function renderCultivos(body) {
         <span class="lbl" title="${k}">${k.replace(/_/g, ' ')}</span>
         <span class="track"><span class="fill" style="width:${(v / maxEsp * 100).toFixed(1)}%"></span></span>
         <span class="ico" aria-hidden="true">${iconoHortaliza(k)}</span>
-        <span class="val">${nf.format(v)}</span>
+        <span class="val">${nf.format(v)} ha</span>
       </div>`).join('')}
     <h3>Comunas priorizadas por riesgo hortícola</h3>
     <table class="data">
@@ -344,7 +344,7 @@ function renderAgua(body) {
     <h3>Estaciones con mayores excedencias</h3>
     <table class="data">
       <thead><tr><th>Estación</th><th>Fuente</th><th>Parámetro</th>
-        <th class="num">Valor</th><th class="num">Veces límite</th><th class="num">N</th></tr></thead>
+        <th class="num">Valor (mg/L)</th><th class="num">Veces límite</th><th class="num">N</th></tr></thead>
       <tbody>${ev.map(s => `
         <tr>
           <td>${s.station}</td><td>${s.source || ''}</td>
@@ -356,7 +356,7 @@ function renderAgua(body) {
     </table>
     <h3>Superaciones por parámetro</h3>
     <table class="data">
-      <thead><tr><th>Parámetro</th><th class="num">N</th><th class="num">Máx. veces límite</th></tr></thead>
+      <thead><tr><th>Parámetro</th><th class="num">N.º superaciones</th><th class="num">Máx. veces límite</th></tr></thead>
       <tbody>${par.map(p => `
         <tr><td>${p.parametro}</td><td class="num">${p.n}</td>
         <td class="num">${nf.format(p.max_times)}×</td></tr>`).join('')}</tbody>
@@ -411,7 +411,7 @@ function renderNormativa(body) {
     </table>
     <h3>Referencia internacional — Codex / UE</h3>
     <table class="data">
-      <thead><tr><th>Parámetro</th><th>Grupo</th><th class="num">Codex</th><th class="num">UE</th></tr></thead>
+      <thead><tr><th>Parámetro</th><th>Grupo</th><th class="num">Codex (mg/kg)</th><th class="num">UE (mg/kg)</th></tr></thead>
       <tbody>${intl.map(l => `
         <tr><td>${l.parameter}</td><td>${l.group}</td>
           <td class="num">${l.codex != null ? nf2.format(l.codex) : '—'}</td>
