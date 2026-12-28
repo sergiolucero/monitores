@@ -13,6 +13,7 @@
   .map-hud { background:rgba(255,255,255,.94); border:1px solid var(--line); border-radius:10px; padding:7px 10px; font-size:11px; line-height:1.35; box-shadow:0 2px 8px rgba(0,0,0,.12); max-width:220px; }
   .map-hud b { font-size:12px; color:#111827; }
   .map-hud span { color:var(--muted); }
+  .ratio-legend { height:6px; border-radius:999px; margin:5px 0 3px; background:linear-gradient(90deg,#2563eb,#0ea5e9,#22c55e,#eab308,#f59e0b,#f97316,#dc2626,#991b1b,#581c87,#312e81); }
   .timeline-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
   .timeline-row input[type="range"] { flex: 1 1 240px; accent-color: var(--test); }
   .current-date { font-size: 18px; font-weight: 800; color: #5b21b6; min-width: 128px; }
@@ -122,7 +123,7 @@
         <h3>Qué implementa</h3>
         <ul class="doc-list">
           <li><b>Datos:</b> <code>test/idea4/data/event.json</code>, generado por <code>build_event_data.py</code> desde <code>wq_sma_2026</code>, <code>wq_event_summary</code> y la cadena de <code>hydrology.json</code>; incluye 5.198 puntos pre-evento (ene–nov) y 2.861 del episodio.</li>
-          <li><b>Interfaz:</b> mapa Leaflet (5 puntos SMA con coordenadas), gráfico Chart.js con mediana y máximo por fecha para toda la serie 2026, zona sombreada del episodio, línea de fecha seleccionada y tabla por estación.</li>
+          <li><b>Interfaz:</b> mapa Leaflet (5 puntos SMA con coordenadas) con color logarítmico según valor/límite, tamaño por valor y opacidad por antigüedad; gráfico Chart.js con mediana y máximo por fecha para toda la serie 2026, zona sombreada del episodio, línea de fecha seleccionada y tabla por estación.</li>
           <li><b>Línea de tiempo:</b> serie 2026 completa (2026-01-09 → 2026-12-20, 346 días); abre en el inicio del episodio (25 nov), permite retroceder al pre-evento y reproduce los 26 días del evento.</li>
           <li><b>Trazabilidad:</b> mantiene fuente, ventanas pre-evento (resumen 1 sep–24 nov), serie completa y valores censurados del registro original.</li>
         </ul>
@@ -238,11 +239,30 @@
     hud.addTo(map);
   }
 
+  function ratioColor(ratio) {
+    const stops = [
+      [0.02, [37, 99, 235]], [0.1, [14, 165, 233]], [0.3, [34, 197, 94]],
+      [0.7, [234, 179, 8]], [1, [245, 158, 11]], [3, [249, 115, 22]],
+      [10, [220, 38, 38]], [50, [153, 27, 27]], [200, [88, 28, 135]], [1000, [49, 46, 129]]
+    ];
+    const r = Math.max(stops[0][0], Math.min(stops[stops.length - 1][0], ratio > 0 ? ratio : 0.02));
+    for (let i = 0; i < stops.length - 1; i++) {
+      const [r1, c1] = stops[i], [r2, c2] = stops[i + 1];
+      if (r <= r2) {
+        const tt = (Math.log(r) - Math.log(r1)) / (Math.log(r2) - Math.log(r1));
+        const c = c1.map((v, k) => Math.round(v + (c2[k] - v) * tt));
+        return `rgb(${c[0]},${c[1]},${c[2]})`;
+      }
+    }
+    return "rgb(49,46,129)";
+  }
+
   function renderMap(list, param, dateStr) {
     const coordStations = (ev.stations || []).filter((s) => s.lat != null && s.lon != null);
     const byId = new Map(list.filter((r) => r.lat != null && r.lon != null).map((r) => [r.station_id, r]));
     const limit = LIMITS[param.key];
     const maxVal = Math.max(...Array.from(byId.values()).map((r) => r.value), limit ? limit.max : 0, 0.001);
+    const paramMax = Math.max(...seriesForParam(param.key).flatMap((s) => s.points.map((p) => Number(p[1]) || 0)), 0.001);
     const activeIds = new Set();
     coordStations.forEach((st) => {
       const r = byId.get(st.id);
@@ -254,10 +274,11 @@
       const age = Math.max(0, Math.round((new Date(dateStr + "T00:00:00Z") - new Date(String(r.ts).slice(0, 10) + "T00:00:00Z")) / 86400000));
       const baseOpacity = r.censored ? 0.55 : 0.92;
       const opacity = Math.max(0.22, baseOpacity * Math.max(0.3, 1 - age * 0.055));
-      const over = limit ? r.value > limit.max : false;
-      const color = over ? "#dc2626" : "#0b6bcb";
+      const ratio = limit ? r.value / limit.max : r.value / paramMax;
+      const color = ratioColor(ratio);
       const radius = 6 + Math.min(11, Math.sqrt(Math.max(0, r.value) / maxVal) * 11);
       const tip = `<b>${esc(r.station)}</b><br>${esc(param.label)}: ${fmt(r.value, 3)} ${esc(param.unit || "")}` +
+        (limit ? ` <b>×${fmt(ratio, 1)}</b> ${esc(limit.norm)}` : "") +
         (r.censored ? " <i>(límite de reporte)</i>" : "") +
         `<br>${esc(String(r.ts).replace("T", " ").slice(0, 16))}` +
         (age > 0 ? `<br><i>último dato hace ${age} día${age === 1 ? "" : "s"}</i>` : "");
@@ -278,11 +299,13 @@
       if (!activeIds.has(id)) { map.removeLayer(markers[id]); delete markers[id]; }
     });
     if (mapHudEl) {
-      mapHudEl.innerHTML = `<b>${esc(dateStr)}</b><br>${esc(param.label)}<br><span>${activeIds.size} puntos con dato · último valor hasta la fecha</span>`;
+      mapHudEl.innerHTML = `<b>${esc(dateStr)}</b><br>${esc(param.label)}<br><span>${activeIds.size} puntos con dato · último valor hasta la fecha</span>` +
+        `<div class="ratio-legend"></div><span>bajo · 1× límite · extremo</span>`;
     }
     $("mapNote").textContent = `Fecha ${dateStr}: ${activeIds.size} de ${coordStations.length} estaciones con coordenadas tienen dato hasta la fecha ` +
       `(se muestra la última medición ≤ fecha; opacidad baja si el dato es antiguo). ` +
-      `Rojo = sobre límite (${limit ? limit.norm + " " + limit.max + " " + (param.unit || "") : "sin límite definido"}); ` +
+      `Color = razón valor/límite en escala logarítmica (azul <0,1× · verde ~0,3× · amarillo ~0,7× · ámbar 1× · naranja 3× · rojo 10× · morado ≥200×; ` +
+      `${limit ? limit.norm + " " + limit.max + " " + (param.unit || "") : "sin límite: normalizado al máximo de la serie"}); ` +
       `tamaño del círculo = valor. Puntos con 55 % de opacidad = valor censurado (límite de reporte).`;
   }
 
