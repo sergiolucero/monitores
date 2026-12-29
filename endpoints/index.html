@@ -137,6 +137,7 @@
       <a href="../">← Inicio</a>
       <a href="../water_monitor/">Monitor de Agua</a>
       <a href="../air_monitor/">Monitor de Aire</a>
+      <a href="../mapocho/">Monitor Mapocho</a>
       <a href="../cosechas/">Cosechas</a>
       <a href="./cosechas/">Gráficos y mapas de cosechas</a>
       <a href="../dataflow/">Flujo de datos</a>
@@ -172,6 +173,11 @@
           <tr data-search="monitor aire air sinca openaq">
             <td class="ep"><a href="../air_monitor/"><code>/air_monitor/</code></a><button class="copy" data-copy="air_monitor/">Copiar</button></td>
             <td class="desc">Monitor de aire SINCA con ICAP, guías OMS 24 h y contraste OpenAQ.</td>
+            <td><span class="pill static">HTML</span></td>
+          </tr>
+          <tr data-search="mapocho rio mediciones calidad agua cuenca sma dga sensores">
+            <td class="ep"><a href="../mapocho/"><code>/mapocho/</code></a><button class="copy" data-copy="mapocho/">Copiar</button></td>
+            <td class="desc">Monitor Mapocho: mediciones de calidad de agua del río Mapocho y afluentes (laboratorio SMA 2026, red DGA 2020–2025 y sensores diarios), mapa de estaciones, gráficos, superaciones y CSV.</td>
             <td><span class="pill static">HTML</span></td>
           </tr>
           <tr data-search="cosechas mineria hortalizas inocuidad valle central tablero mapa">
@@ -353,6 +359,27 @@
       </table>
     </div>
 
+    <div class="group-title">Monitor Mapocho · JSON y GeoJSON</div>
+    <div class="tbl-wrap">
+      <table id="mapochoTable">
+        <thead><tr><th>Endpoint</th><th>Descripción</th><th>Actualización</th><th>Formato</th></tr></thead>
+        <tbody>
+          <tr data-search="mapocho mediciones series estaciones parametros superaciones cobre">
+            <td class="ep"><a href="../mapocho/data/mapocho.json"><code>mapocho/data/mapocho.json</code></a><button class="copy" data-copy="mapocho/data/mapocho.json">Copiar</button></td>
+            <td class="desc">Estaciones, parámetros, series de laboratorio/sensor y resumen de superaciones (NCh 1333 / DS 53/2013) de la cuenca del Mapocho.</td>
+            <td><span class="pill hourly">Horaria / mensual</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+          <tr data-search="mapocho rios esteros geojson osm red hidrografica">
+            <td class="ep"><a href="../mapocho/data/rivers_mapocho.geojson"><code>mapocho/data/rivers_mapocho.geojson</code></a><button class="copy" data-copy="mapocho/data/rivers_mapocho.geojson">Copiar</button></td>
+            <td class="desc">Río Mapocho, Estero Lampa, Río Colina, Estero El Arrayán, Zanjón de la Aguada y afluentes (filtrado de OSM/Overpass, ODbL).</td>
+            <td><span class="pill static">Manual</span></td>
+            <td><span class="pill static">GeoJSON</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
     <div class="group-title">Gráficos y mapas de cosechas · JSON y GeoJSON</div>
     <div class="tbl-wrap">
       <table id="cosechasTable">
@@ -519,7 +546,7 @@
       <ul>
         <li>Todos los endpoints estáticos son <b>GET</b> y se sirven con <code>Content-Type: application/json</code> desde GitHub Pages. Los navegadores los consultan con <code>cache: "no-store"</code>.</li>
         <li>Las rutas son relativas a la raíz del sitio; en local funcionan con <code>python -m http.server 8000</code> desde la raíz del repositorio (no uses <code>file://</code>).</li>
-        <li>Frecuencia de actualización: <code>update-water.yml</code> corre cada hora a los <code>:15 UTC</code> (trabajo en vivo) y el día 1 a las <code>04:30 UTC</code> (línea base mensual); <code>update-air.yml</code> corre cada hora a los <code>:25 UTC</code>; <code>update-cosechas.yml</code> corre cada hora a los <code>:40 UTC</code> (amenaza hídrica y gráficos) y el día 1 a las <code>07:00 UTC</code> (normativa, CIREN, agua, infraestructura y mapas). Los scripts de cosechas no reescriben JSON si el contenido no cambió.</li>
+        <li>Frecuencia de actualización: <code>update-water.yml</code> corre cada hora a los <code>:15 UTC</code> (trabajo en vivo) y el día 1 a las <code>04:30 UTC</code> (línea base mensual); <code>update-air.yml</code> corre cada hora a los <code>:25 UTC</code>; <code>update-cosechas.yml</code> corre cada hora a los <code>:40 UTC</code> (amenaza hídrica y gráficos) y el día 1 a las <code>07:00 UTC</code> (normativa, CIREN, agua, infraestructura y mapas). Los scripts de cosechas no reescriben JSON si el contenido no cambió. El monitor Mapocho se reconstruye en el mismo flujo de agua a partir de <code>water_quality_history.json</code> y solo actualiza <code>mapocho/data/</code> si cambia el contenido.</li>
         <li>Licencias y atribución: Zenodo 10.5281/zenodo.25573961 es CC-BY-4.0 (Galbán-Malagón, Pozo, Pérez-Matus, Chiang, Bahamonde, Rodríguez-Jorquera 2026); capas DGA/MOP (incluida «Cuencas de Chile») son datos abiertos del Estado de Chile; los ríos provienen de OpenStreetMap (© colaboradores de OpenStreetMap, ODbL); OpenAQ es CC-BY 4.0 por fuente. Ver <a href="../SOURCES.md">SOURCES.md</a>.</li>
         <li>Los valores censurados (<code>bajo_ld = 1</code>) son límites de reporte del laboratorio, no mediciones; el monitor los trata como vigilancia, no alerta.</li>
       </ul>
@@ -530,7 +557,7 @@
 <footer>
   Monitor Agua+Aire creado por Sergio Lucero (Quant.cl) ·
   <a href="../">Inicio</a> · <a href="../water_monitor/">Agua</a> ·
-  <a href="../air_monitor/">Aire</a> · <a href="../cosechas/">Cosechas</a> ·
+  <a href="../air_monitor/">Aire</a> · <a href="../mapocho/">Mapocho</a> · <a href="../cosechas/">Cosechas</a> ·
   <a href="https://github.com/sergiolucero/monitores">GitHub</a>
 </footer>
 

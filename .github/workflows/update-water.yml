@@ -48,6 +48,9 @@ jobs:
         working-directory: water_monitor
         run: python scripts/build_water_history.py --no-download
 
+      - name: Reconstruir datos del monitor Mapocho
+        run: python mapocho/scripts/build_mapocho.py
+
       - name: Ejecutar motor de umbrales y anomalías
         working-directory: water_monitor
         run: python scripts/check_alerts.py
@@ -60,7 +63,8 @@ jobs:
                   water_monitor/data/stations/ water_monitor/data/stations_geo.json \
                   water_monitor/data/alerts.json \
                   water_monitor/data/history/recent_exceedances.json \
-                  water_monitor/data/history/water_quality_history.json
+                  water_monitor/data/history/water_quality_history.json \
+                  mapocho/data/
           git diff --staged --quiet || \
             git commit -m "chore(agua): actualización horaria de datos en vivo"
           git push
@@ -110,6 +114,9 @@ jobs:
         working-directory: water_monitor
         run: python scripts/build_water_history.py
 
+      - name: Reconstruir datos del monitor Mapocho
+        run: python mapocho/scripts/build_mapocho.py
+
       - name: Reejecutar motor de umbrales y anomalías
         working-directory: water_monitor
         run: python scripts/check_alerts.py
@@ -122,7 +129,8 @@ jobs:
                   water_monitor/data/standards.json water_monitor/data/live/ \
                   water_monitor/data/stations/ water_monitor/data/stations_geo.json \
                   water_monitor/data/alerts.json water_monitor/data/cities.json \
-                  water_monitor/data/hydrology.json water_monitor/data/geo/
+                  water_monitor/data/hydrology.json water_monitor/data/geo/ \
+                  mapocho/data/
           git diff --staged --quiet || \
             git commit -m "chore(agua): sincronización mensual de línea base validada"
           git push

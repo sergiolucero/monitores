@@ -50,6 +50,7 @@
   .water .card-top { background: linear-gradient(100deg, #062b52, #0b6bcb); }
   .air .card-top { background: linear-gradient(100deg, #075985, #0ea5e9); }
   .cosechas .card-top { background: linear-gradient(100deg, #0c3b24, #157f4b); }
+  .mapocho .card-top { background: linear-gradient(100deg, #0b3d6b, #0891b2); }
   .card-icon {
     width: 42px; height: 42px; border-radius: 12px; flex: none;
     background: rgba(255,255,255,.18); display: grid; place-items: center;
@@ -167,6 +168,7 @@
       <span class="badge">JSON estático + Leaflet + Chart.js</span>
       <span class="badge">DGA · SINCA · SMA · OpenAQ · Zenodo CC-BY-4.0</span>
       <a class="badge" href="endpoints/" style="text-decoration:none;color:#fff">📡 Endpoints de datos</a>
+      <a class="badge" href="mapocho/" style="text-decoration:none;color:#fff">🌊 Monitor Mapocho</a>
       <a class="badge" href="endpoints/cosechas/" style="text-decoration:none;color:#fff">🌱 Gráficos y mapas de cosechas</a>
       <a class="badge" href="dataflow/" style="text-decoration:none;color:#fff">🔄 Flujo de datos</a>
       <a class="badge" href="ideas/" style="text-decoration:none;color:#fff">💡 Ideas</a>
@@ -225,6 +227,30 @@
         </p>
         <div class="meta" id="airMeta">cargando…</div>
         <span class="go">Abrir monitor de aire →</span>
+      </div>
+    </a>
+
+    <a class="card mapocho" href="mapocho/">
+      <div class="card-top">
+        <div class="card-icon">🌊</div>
+        <div>
+          <h2>Monitor Mapocho</h2>
+          <p>Mediciones del río Mapocho y sus afluentes · laboratorio SMA/DGA + sensores</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="stat-row" id="mapochoStats">
+          <div class="stat"><div class="l">Estaciones</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Mediciones</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Superaciones</div><div class="v">…</div></div>
+        </div>
+        <p class="desc">
+          Series de calidad de agua de la cuenca del Mapocho: cobre, manganeso, hierro, arsénico,
+          sulfato, pH, conductividad y turbiedad, con mapa de estaciones, gráficos por parámetro
+          y estación, superaciones NCh 1333 / DS 53/2013 y descarga CSV.
+        </p>
+        <div class="meta" id="mapochoMeta">cargando…</div>
+        <span class="go">Abrir monitor Mapocho →</span>
       </div>
     </a>
 
@@ -614,6 +640,30 @@
   }).catch(() => {
     meta.textContent = "datos en cosechas/data/";
   });
+})();
+</script>
+<script>
+(function () {
+  const nf = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 });
+  const stats = document.getElementById("mapochoStats");
+  const meta = document.getElementById("mapochoMeta");
+  if (!stats) return;
+  fetch("mapocho/data/mapocho.json", { cache: "no-store" })
+    .then((r) => r.json())
+    .then((d) => {
+      const c = d.coverage || {};
+      const peor = ((d.exceedances || {}).by_param || [])[0];
+      stats.innerHTML =
+        `<div class="stat"><div class="l">Estaciones</div><div class="v">${nf.format(c.stations || 0)}</div></div>` +
+        `<div class="stat"><div class="l">Mediciones</div><div class="v">${nf.format(c.total_points || 0)}</div></div>` +
+        `<div class="stat"><div class="l">Superaciones</div><div class="v alert">${nf.format(c.exceedances_total || 0)}</div></div>`;
+      meta.textContent =
+        `${c.start || "—"} → ${c.end || "—"} · ${nf.format(c.parameters || 0)} parámetros · ` +
+        (peor ? `máx. ${nf.format(peor.max_times_limit)}× ${peor.parameter}` : "sin superaciones");
+    })
+    .catch(() => {
+      meta.textContent = "datos en mapocho/data/";
+    });
 })();
 </script>
 </body>

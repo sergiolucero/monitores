@@ -9,6 +9,7 @@ base de agua.
 | **`index.html`** | Página de inicio con mini-KPI en vivo de ambos monitores |
 | **`water_monitor/`** | Monitor de agua GEMStat / DGA: Santiago por defecto + 5 regiones, Leaflet + Chart.js, datos en dos niveles (en vivo / validado) |
 | **`air_monitor/`** | Monitor de aire SINCA (MMA): 121 estaciones, 15 regiones, PM2.5/PM10/NO₂/SO₂/CO/O₃ horarios con ICAP + marcas OMS 24 h y contraste opcional con OpenAQ |
+| **`mapocho/`** | Monitor Mapocho: mediciones de calidad de agua del río Mapocho y sus afluentes (laboratorio SMA 2026, red DGA 2020–2025 y sensores diarios DGA), mapa de estaciones, series por parámetro, superaciones NCh 1333 / DS 53/2013 y descarga CSV |
 | **`cosechas/`** | Tablero de impacto de la minería en la inocuidad de cosechas del Valle Central: catastro hortícola 2021 CIREN/ODEPA por comuna, riesgo por cultivo, cuencas, canales/bocatomas, estaciones DGA y superaciones NCh 1333; umbrales DS 977/96 y Codex/UE |
 | **`endpoints/cosechas/`** | Endpoint de gráficos y mapas de cosechas (Chart.js + Leaflet) respaldado por `cosechas/data/graficos.json` y `cosechas/data/mapas.geojson` |
 | **`endpoints/`** | Página con el catálogo de todos los endpoints JSON/GeoJSON publicados y las fuentes externas consultadas por los scripts |
@@ -21,7 +22,7 @@ base de agua.
 | **`SOURCES.md`** | Catálogo de fuentes abiertas con endpoints, licencias, frescura y accesibilidad desde scripts |
 | **`water_monitor/openaq_duckdb_santiago.ipynb`** | Flujos DuckDB sobre OpenAQ v3, SINCA, el registro curado Mapocho nov–dic 2026 (Zenodo, CC-BY-4.0) y el catálogo de estaciones DGA |
 
-Estructura desplegada: `/` → inicio, `/water_monitor/` → agua, `/air_monitor/` → aire, `/cosechas/` → cosechas, `/endpoints/` → catálogo de endpoints, `/endpoints/cosechas/` → gráficos y mapas de cosechas, `/dataflow/` → flujo de datos, `/ideas/` → hoja de ruta de ideas, `/test/` → prototipos de ideas en revisión.
+Estructura desplegada: `/` → inicio, `/water_monitor/` → agua, `/air_monitor/` → aire, `/mapocho/` → monitor Mapocho, `/cosechas/` → cosechas, `/endpoints/` → catálogo de endpoints, `/endpoints/cosechas/` → gráficos y mapas de cosechas, `/dataflow/` → flujo de datos, `/ideas/` → hoja de ruta de ideas, `/test/` → prototipos de ideas en revisión.
 
 ## Inicio rápido (local)
 
@@ -34,6 +35,9 @@ python scripts/fetch_dga.py
 python scripts/build_static_data.py
 python scripts/check_alerts.py
 cd ..
+
+# Mapocho: reconstruir datos del monitor a partir del registro curado
+python mapocho/scripts/build_mapocho.py
 
 # Aire: obtener JSON nacional SINCA y contraste opcional OpenAQ
 python air_monitor/scripts/fetch_air.py
@@ -51,6 +55,7 @@ python -m http.server 8000
 # abrir http://localhost:8000/  (inicio)
 #       http://localhost:8000/water_monitor/
 #       http://localhost:8000/air_monitor/
+#       http://localhost:8000/mapocho/
 #       http://localhost:8000/cosechas/
 #       http://localhost:8000/endpoints/cosechas/
 ```
@@ -86,6 +91,29 @@ diferencia real).
 * **GEMStat:** el portal requiere inicio de sesión. Deja una exportación CSV
   manual en `water_monitor/data/raw/gemstat_chl.csv` y ejecuta
   `water_monitor/scripts/process_gemstat.py` para incorporarla a la línea base.
+
+## Monitor Mapocho
+
+* **Qué es:** tablero dedicado a las mediciones del río Mapocho y sus afluentes
+  (Estero San Francisco y quebradas, afluentes cordilleranos, Estero Lampa,
+  Canal Colina y Río Colina), publicado en `/mapocho/`.
+* **Datos:** `mapocho/scripts/build_mapocho.py` lee
+  `water_monitor/data/history/water_quality_history.json`,
+  `water_monitor/data/standards.json` y
+  `water_monitor/data/geo/santiago_rivers.geojson`, y genera
+  `mapocho/data/mapocho.json` + `mapocho/data/rivers_mapocho.geojson`.
+  El registro curado Mapocho (Zenodo 10.5281/zenodo.25573961, CC-BY-4.0) aporta
+  30 estaciones, 91 parámetros y ~41.500 mediciones (laboratorio SMA 2026, red
+  DGA 2020–2025 y sensores diarios DGA 2020–2026).
+* **Visualización:** mapa Leaflet de la red hidrográfica y estaciones, gráfico
+  Chart.js por parámetro/estación/fuente con líneas de límite, tablas de últimas
+  mediciones, superaciones y estaciones, y descarga CSV de la serie filtrada.
+* **Superaciones:** cada punto no censurado se compara con el límite más exigente
+  aplicable a la estación (NCh 1333 de riego para todas y DS 53/2013 según área
+  MP-1, MP-2 o LA-1); los valores censurados (`bajo_ld=1`) son límites de reporte
+  y no se cuentan como superaciones.
+* **Actualización:** el flujo horario y el mensual de `update-water.yml`
+  reconstruyen `mapocho/data/` solo si cambia el contenido.
 
 ## Monitor de aire
 

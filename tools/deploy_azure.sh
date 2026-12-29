@@ -143,6 +143,10 @@ copy_file air_monitor/app.js air_monitor/app.js
 copy_file air_monitor/data/air.json air_monitor/data/air.json
 copy_file air_monitor/data/openaq.json air_monitor/data/openaq.json
 
+copy_file mapocho/index.html mapocho/index.html
+copy_file mapocho/app.js mapocho/app.js
+copy_dir mapocho/data mapocho/data
+
 copy_file cosechas/index.html cosechas/index.html
 copy_file cosechas/app.js cosechas/app.js
 copy_dir cosechas/data cosechas/data
