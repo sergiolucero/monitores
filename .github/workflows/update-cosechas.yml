@@ -1,0 +1,94 @@
+name: Actualizar cosechas
+
+on:
+  schedule:
+    - cron: '40 * * * *'   # horario (:40 UTC): amenaza hídrica y gráficos desde el monitor de agua
+    - cron: '0 7 1 * *'    # mensual (día 1, 07:00 UTC): normativa, CIREN, agua, infraestructura y gráficos
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 'Ejecutar actualización completa (normativa, CIREN, agua, infraestructura y gráficos)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cosechas-monitor
+  cancel-in-progress: false
+
+jobs:
+  live:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && !inputs.full) ||
+      (github.event_name == 'schedule' && github.event.schedule == '40 * * * *')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencia liviana
+        run: pip install requests
+
+      - name: Actualizar amenaza hídrica y gráficos/mapas
+        run: |
+          # Usa el registro curado SMA/DGA que actualiza update-water.yml
+          # y el catálogo DGA de estaciones de calidad de agua.
+          python cosechas/scripts/fetch_agua.py
+          python cosechas/scripts/build_graficos.py
+
+      - name: Confirmar datos de cosechas actualizados
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add cosechas/data cosechas/docs/normativa.md
+          git diff --staged --quiet || \
+            git commit -m "chore(cosechas): actualización horaria de amenaza hídrica y gráficos"
+          git push
+
+  full:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.full) ||
+      (github.event_name == 'schedule' && github.event.schedule == '0 7 1 * *')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencia liviana
+        run: pip install requests
+
+      - name: Reconstruir normativa (NCh 1333 + DS 977/96 + Codex/UE)
+        run: python cosechas/scripts/build_normativa.py
+
+      - name: Obtener catastro hortícola 2021 CIREN/ODEPA
+        run: python cosechas/scripts/fetch_cultivos.py
+
+      - name: Actualizar amenaza hídrica y cuencas
+        run: python cosechas/scripts/fetch_agua.py
+
+      - name: Obtener canales y bocatomas CIREN
+        run: python cosechas/scripts/fetch_infraestructura.py
+
+      - name: Reconstruir gráficos y mapas
+        run: python cosechas/scripts/build_graficos.py
+
+      - name: Confirmar datos mensuales de cosechas
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add cosechas/data cosechas/docs/normativa.md
+          git diff --staged --quiet || \
+            git commit -m "chore(cosechas): sincronización mensual de datos CIREN, normativa y gráficos"
+          git push
