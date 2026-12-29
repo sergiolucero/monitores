@@ -3,6 +3,10 @@
 Tablero estático para visualizar las mediciones de calidad de agua del río Mapocho
 y sus afluentes, publicado en `/mapocho/`.
 
+![Red de monitoreo en la cuenca del Mapocho: río Mapocho, Estero San Francisco y quebradas, afluentes cordilleranos y estaciones DGA/SMA](docs/cuenca-mapocho.png)
+
+*Red de monitoreo en la cuenca del Mapocho: río Mapocho, Estero San Francisco y quebradas, afluentes cordilleranos, canales y estaciones con mediciones de laboratorio y sensores (captura del tablero).*
+
 ## Contenido
 
 - `index.html` + `app.js`: mapa Leaflet de la red hidrográfica y estaciones,

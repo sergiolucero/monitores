@@ -8,6 +8,10 @@ plan [`PLANS/Cosecha.md`](../PLANS/Cosecha.md).
 Abrir en el sitio: `/cosechas/` (servir con `python -m http.server 8000` o el despliegue nginx).
 Endpoint de gráficos y mapas: [`/endpoints/cosechas/`](../endpoints/cosechas/index.html) (Chart.js + Leaflet).
 
+![Mapa de exposición y amenaza: comunas hortícolas, cuencas, superaciones SMA 2026 y estaciones DGA en Aconcagua, Maipo-Mapocho y Rapel/Cachapoal](docs/mapa-cosechas.png)
+
+*Mapa de exposición y amenaza: comunas hortícolas 2021 por riesgo ponderado, cuencas, superaciones SMA 2026 y estaciones DGA (captura del tablero).*
+
 ## Qué contiene
 
 | Archivo | Descripción |
