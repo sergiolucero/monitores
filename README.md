@@ -138,6 +138,12 @@ diferencia real).
   runners de GitHub reciben HTTP 403 de SINCA (geobloqueo), así que
   `update-air.yml` trata ese fallo como advertencia y solo confirma cuando la
   descarga funciona.
+* **Alertas activas vs recientes:** una marca es *activa* cuando los datos son
+  vigentes (≤ 24 h) y su lectura tiene ≤ 24 h; si no, se muestra como *reciente*
+  (gris atenuado) cuando tiene hasta **15 días**. En la portada (columna Aire de
+  «Mayores alertas activas o recientes») y en la pestaña **Superaciones** del
+  monitor se listan primero las activas (rojo/ámbar) y luego las recientes
+  (gris); las de más de 15 días se excluyen.
 * **Contraste opcional OpenAQ:** `air_monitor/scripts/fetch_openaq.py` consulta la
   API v3 de OpenAQ (requiere la clave gratuita `OPENAQ_API_KEY` en los secretos
   del repositorio; ver `.env.example`) alrededor de las seis ciudades de estudio,

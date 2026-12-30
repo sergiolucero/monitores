@@ -144,12 +144,27 @@
     border-radius: 10px; padding: 8px 10px; background: #fff; min-width: 0;
   }
   .alert-item.watch { border-left-color: var(--watch); }
+  .alert-item.recent { border-left-color: #94a3b8; background: #f8fafc; }
+  .alert-item .rec-tag {
+    font-size: 9.5px; font-weight: 800; letter-spacing: .4px; padding: 1px 7px;
+    border-radius: 999px; background: #fff; color: #475569;
+    border: 1px dashed #94a3b8; text-transform: uppercase;
+  }
+  .alerts-col h3 .col-note {
+    font-size: 10.5px; font-weight: 600; color: #475569; background: #f1f5f9;
+    border-radius: 999px; padding: 1px 7px;
+  }
   .alert-item .ai-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
   .alert-item .sev {
     font-size: 9.5px; font-weight: 800; letter-spacing: .4px; padding: 1px 7px;
     border-radius: 999px; background: var(--alert); color: #fff; text-transform: uppercase;
   }
   .alert-item.watch .sev { background: var(--watch); }
+  .alert-item.recent .sev { background: #e2e8f0; color: #475569; }
+  .alert-item.recent .ai-station { color: #475569; }
+  .alert-item.recent .ai-main { color: #64748b; }
+  .alert-item.recent .pct-excess { color: #475569; }
+  .alert-item.recent .ai-mult { color: #475569; background: #e2e8f0; }
   .alert-item .ai-station { font-size: 12.5px; font-weight: 700; }
   .alert-item .ai-mult {
     margin-left: auto; font-size: 11px; font-weight: 800; color: var(--alert);
@@ -425,15 +440,15 @@
 
   <div class="err" id="err"></div>
 
-  <h2 class="section-title">Mayores alertas activas</h2>
-  <p class="section-sub">Ordenadas por severidad y veces sobre el límite · solo se cuentan como activas las alertas con datos vigentes (calidad ≤ 5 días, hidrometría ≤ 2 días, aire ≤ 24 h).</p>
+  <h2 class="section-title">Mayores alertas activas o recientes</h2>
+  <p class="section-sub">Ordenadas por estado (activas primero), severidad y veces sobre el límite · activas = alertas con datos vigentes (calidad ≤ 5 días, hidrometría ≤ 2 días, aire ≤ 24 h) · en Aire se suman las recientes (hasta 15 días), atenuadas en gris.</p>
   <div class="alerts-grid">
     <div class="alerts-col">
       <h3>💧 Agua <span class="count" id="waterAlertsMeta">cargando…</span></h3>
       <div class="alerts-list" id="waterAlerts"><div class="empty">cargando…</div></div>
     </div>
     <div class="alerts-col">
-      <h3>🌤️ Aire <span class="count" id="airAlertsMeta">cargando…</span></h3>
+      <h3>🌤️ Aire <span class="col-note">activas o recientes (≤ 15 días)</span> <span class="count" id="airAlertsMeta">cargando…</span></h3>
       <div class="alerts-list" id="airAlerts"><div class="empty">cargando…</div></div>
     </div>
   </div>
@@ -500,6 +515,7 @@
   const WATER_QUALITY_MAX_AGE_DAYS = 5;
   const WATER_HYDRO_MAX_AGE_DAYS = 2;
   const AIR_MAX_AGE_HOURS = 24;
+  const AIR_RECENT_DAYS = 15;
   function parseDataTs(ts) {
     if (!ts) return NaN;
     const s = String(ts).trim();
@@ -562,6 +578,18 @@
     const age = ageDays(a.timestamp);
     return age == null || age * 24 <= AIR_MAX_AGE_HOURS;
   }
+  // En Aire: "active" = vigente (≤ 24 h); "recent" = marca de hasta 15 días mostrada en gris.
+  function airAlertRecentNow(a, ctx) {
+    if (!a || a.stale || a.severity === "ok") return false;
+    if (airAlertActiveNow(a, ctx)) return false;
+    const age = ageDays(a.timestamp);
+    return age != null && age <= AIR_RECENT_DAYS;
+  }
+  function airAlertState(a, ctx) {
+    if (airAlertActiveNow(a, ctx)) return "active";
+    if (airAlertRecentNow(a, ctx)) return "recent";
+    return null;
+  }
   function pctExcessOf(a) {
     if (a && a.pct_over_limit != null && Number.isFinite(Number(a.pct_over_limit))) {
       return Number(a.pct_over_limit);
@@ -593,8 +621,9 @@
     return s.replace("T", " ").slice(0, 16);
   }
   const SEV_LABEL = { alert: "ALERTA", watch: "VIGILANCIA" };
-  function alertItemHtml(a) {
+  function alertItemHtml(a, state) {
     const sev = a.severity === "watch" ? "watch" : "alert";
+    const recent = state === "recent";
     const mult = a.times_limit != null
       ? `<span class="ai-mult">×${esc(fmtNum(a.times_limit))}</span>` : "";
     const val = a.value != null
@@ -605,13 +634,15 @@
     ].filter(Boolean).join(" · ");
     const lim = tail ? `${pctExcessText(a) ? "" : " · "}${tail}` : "";
     const pct = pctExcessSuffix(a);
-    return `<div class="alert-item ${sev}">
+    const age = ageDays(a.timestamp);
+    return `<div class="alert-item ${sev}${recent ? " recent" : ""}">
       <div class="ai-top">
+        ${recent ? `<span class="rec-tag">Reciente</span>` : ""}
         <span class="sev">${SEV_LABEL[sev]}</span>
         <span class="ai-station">${esc(a.station_name || "—")}</span>${mult}
       </div>
       <div class="ai-main">${esc(a.parameter || "")}${val}${pct}${lim}</div>
-      <div class="ai-ts">${esc(fmtAnyTs(a.timestamp))}</div>
+      <div class="ai-ts">${esc(fmtAnyTs(a.timestamp))}${recent && age != null ? ` · hace ${esc(fmtAge(age))}` : ""}</div>
     </div>`;
   }
   function renderTopAlerts(doc, elId, metaId, opts) {
@@ -622,22 +653,33 @@
       box.innerHTML = `<div class="empty">Instantánea ${opts.domain} no disponible.</div>`;
       return;
     }
-    const all = (doc.alerts || []).filter((a) => {
-      if (a.stale || a.severity === "ok") return false;
-      return typeof opts.isActive === "function" ? opts.isActive(a) : true;
-    });
-    const nAlert = all.filter((a) => a.severity === "alert").length;
-    const nWatch = all.filter((a) => a.severity === "watch").length;
-    meta.textContent = `${all.length} activas · ${nAlert} alertas · ${nWatch} vigilancia` +
+    const items = (doc.alerts || []).map((a) => {
+      if (a.stale || a.severity === "ok") return null;
+      let st = null;
+      if (typeof opts.stateOf === "function") st = opts.stateOf(a);
+      else if (typeof opts.isActive === "function") st = opts.isActive(a) ? "active" : null;
+      else st = "active";
+      return st ? { a, state: st } : null;
+    }).filter(Boolean);
+    const nActive = items.filter((x) => x.state === "active").length;
+    const nRecent = items.filter((x) => x.state === "recent").length;
+    const nAlert = items.filter((x) => x.a.severity === "alert").length;
+    const nWatch = items.filter((x) => x.a.severity === "watch").length;
+    meta.textContent = `${nActive} activas` +
+      (nRecent ? ` · ${nRecent} recientes (≤ ${opts.recentDays || AIR_RECENT_DAYS} días)` : "") +
+      ` · ${nAlert} alertas · ${nWatch} vigilancia` +
       (opts.metaSuffix ? ` · ${opts.metaSuffix}` : "");
+    const stateRank = { active: 0, recent: 1 };
     const rank = { alert: 2, watch: 1 };
-    const top = all.slice().sort((x, y) => {
-      const d = (rank[y.severity] || 0) - (rank[x.severity] || 0);
+    const top = items.slice().sort((x, y) => {
+      const s = (stateRank[x.state] ?? 9) - (stateRank[y.state] ?? 9);
+      if (s !== 0) return s;
+      const d = (rank[y.a.severity] || 0) - (rank[x.a.severity] || 0);
       if (d !== 0) return d;
-      return (y.times_limit || 0) - (x.times_limit || 0);
+      return (y.a.times_limit || 0) - (x.a.times_limit || 0);
     }).slice(0, opts.limit);
     box.innerHTML = (top.length
-      ? top.map(alertItemHtml).join("")
+      ? top.map((x) => alertItemHtml(x.a, x.state)).join("")
       : `<div class="empty">${esc(opts.emptyMsg || "Sin alertas activas en la última instantánea.")}</div>`) +
       (opts.footNote ? `<div class="empty">${esc(opts.footNote)}</div>` : "");
   }
@@ -681,6 +723,7 @@
       const d = a.value, k = d.kpis || {};
       airF = airFreshness(d);
       const activeNow = (d.alerts || []).filter((x) => airAlertActiveNow(x, airF));
+      const recentNow = (d.alerts || []).filter((x) => airAlertRecentNow(x, airF));
       const nAlert = activeNow.filter((x) => x.severity === "alert").length;
       const nWatch = activeNow.filter((x) => x.severity === "watch").length;
       const staleCls = airF.fresh ? "" : "stale";
@@ -692,9 +735,9 @@
              staleCls || ((k.pm25_mean_24h || 0) > 15 ? "alert" : "ok"));
       const aNote = airF.fresh
         ? ` · datos al ${fmtAnyTs(airF.ref)} (hace ${fmtAge(airF.age)})`
-        : ` · datos al ${fmtAnyTs(airF.ref)} (hace ${fmtAge(airF.age)}, fuera de vigencia: las alertas no se cuentan como activas)`;
+        : ` · datos al ${fmtAnyTs(airF.ref)} (hace ${fmtAge(airF.age)}, fuera de vigencia de ${AIR_MAX_AGE_HOURS} h)`;
       document.getElementById("airMeta").textContent =
-        `Última actualización: ${fmtChile(d.generated_utc)} (hora de Chile) · ${nAlert} alertas · ${nWatch} vigilancia · ${k.regions ?? 0} regiones${aNote}`;
+        `Última actualización: ${fmtChile(d.generated_utc)} (hora de Chile) · ${nAlert} alertas activas · ${nWatch} vigilancia activa · ${recentNow.length} recientes (≤ ${AIR_RECENT_DAYS} días) · ${k.regions ?? 0} regiones${aNote}`;
     } else {
       document.getElementById("airMeta").textContent = "instantánea de aire no disponible";
     }
@@ -764,19 +807,22 @@
         : undefined
     });
     const airAlertsDoc = a.status === "fulfilled" ? a.value : null;
-    const airIsActive = (x) => airAlertActiveNow(x, airF || { fresh: false });
+    const airCtx = airF || { fresh: false };
+    const airStateOf = (x) => airAlertState(x, airCtx);
     const airAlertList = ((airAlertsDoc && airAlertsDoc.alerts) || [])
       .filter((x) => !x.stale && x.severity !== "ok");
-    const excludedAir = airAlertList.length - airAlertList.filter(airIsActive).length;
+    const airShown = airAlertList.filter((x) => airStateOf(x));
+    const excludedAir = airAlertList.length - airShown.length;
+    const airRecentShown = airShown.filter((x) => airStateOf(x) === "recent").length;
     renderTopAlerts(airAlertsDoc, "airAlerts", "airAlertsMeta", {
-      domain: "de aire", limit: 5, isActive: airIsActive,
-      metaSuffix: airF && !airF.fresh ? `datos de aire de hace ${fmtAge(airF.age)}` : "",
-      footNote: excludedAir > 0 && airF && !airF.fresh
-        ? `Se excluyeron ${excludedAir} alertas porque los datos de aire tienen ${fmtAge(airF.age)} (más de ${AIR_MAX_AGE_HOURS} h).`
-        : "",
-      emptyMsg: airF && !airF.fresh
-        ? `Datos de aire de hace ${fmtAge(airF.age)} (más de ${AIR_MAX_AGE_HOURS} h): no se muestran alertas como activas.`
-        : undefined
+      domain: "de aire", limit: 5, stateOf: airStateOf, recentDays: AIR_RECENT_DAYS,
+      metaSuffix: airF && !airF.fresh ? `datos de aire de hace ${fmtAge(airF.age)} (más de ${AIR_MAX_AGE_HOURS} h)` : "",
+      footNote: excludedAir > 0
+        ? `Se excluyeron ${excludedAir} alertas con más de ${AIR_RECENT_DAYS} días de antigüedad.`
+        : (airRecentShown > 0 && airF && !airF.fresh
+          ? `Datos de aire de hace ${fmtAge(airF.age)}: las marcas de hasta ${AIR_RECENT_DAYS} días se muestran como recientes (gris), no como activas.`
+          : ""),
+      emptyMsg: `Sin alertas activas ni recientes (≤ ${AIR_RECENT_DAYS} días) en la instantánea de aire.`
     });
 
     const stamps = [w, a, oa, rz, fi]

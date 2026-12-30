@@ -109,11 +109,20 @@
     const age = ageDays(ref);
     return { ref, age, fresh: age != null && age * 24 <= AIR_MAX_AGE_HOURS };
   }
+  const AIR_RECENT_DAYS = 15;
   function airAlertActiveNow(a, ctx) {
     if (!a || a.stale || a.severity === "ok") return false;
     if (!ctx || !ctx.fresh) return false;
     const age = ageDays(a.timestamp);
     return age == null || age * 24 <= AIR_MAX_AGE_HOURS;
+  }
+  // "active" = alerta vigente (datos ≤ 24 h); "recent" = marca de hasta 15 días mostrada atenuada.
+  function airAlertState(a, ctx) {
+    if (!a || a.stale || a.severity === "ok") return null;
+    if (airAlertActiveNow(a, ctx)) return "active";
+    const age = ageDays(a.timestamp);
+    if (age == null || age > AIR_RECENT_DAYS) return null;
+    return "recent";
   }
   function pctExcessOf(a) {
     if (a && a.pct_over_limit != null && Number.isFinite(Number(a.pct_over_limit))) {
@@ -522,9 +531,11 @@
   function updateFilterNote() {
     const vis = state.visible;
     const fresh = airFreshness(state.doc);
-    let alerts = 0, watch = 0;
+    let alerts = 0, watch = 0, recent = 0;
     vis.forEach((s) => (s.alerts || []).forEach((a) => {
-      if (!airAlertActiveNow(a, fresh)) return;
+      const st = airAlertState(a, fresh);
+      if (st === "recent") { recent += 1; return; }
+      if (st !== "active") return;
       if (a.severity === "alert") alerts += 1;
       else if (a.severity === "watch") watch += 1;
     }));
@@ -535,7 +546,8 @@
       `<div class="chips">` +
       PARAM_ORDER.filter((p) => params.has(p)).map((p) =>
         `<span class="chip">${p.toUpperCase()}</span>`).join("") +
-      `<span class="chip">${alerts} alertas</span><span class="chip">${watch} vigilancia</span></div>`;
+      `<span class="chip">${alerts} alertas activas</span><span class="chip">${watch} vigilancia activa</span>` +
+      `<span class="chip recent">${recent} recientes (≤${AIR_RECENT_DAYS} días)</span></div>`;
     $("mapTitle").textContent = `${filterTitle()} — Calidad del aire SINCA`;
     $("mapSub").textContent =
       `${vis.length} estaciones · fuente: SINCA (MMA) · ` +
@@ -557,7 +569,7 @@
       showBanner(
         `Datos de aire desactualizados: la última observación es del ${fmtTs(fresh.ref)} ` +
         `(hace ${fmtAge(fresh.age)}, más de ${AIR_MAX_AGE_HOURS} h). ` +
-        `Los indicadores de resumen se muestran atenuados y las alertas no se cuentan como activas.`
+        `Los indicadores de resumen se muestran atenuados; las marcas de hasta ${AIR_RECENT_DAYS} días se muestran como recientes (en gris) y no como activas.`
       );
     }
   }
@@ -568,9 +580,11 @@
     const k = doc.kpis || {};
     const isNational = state.filter === "all";
     const fresh = airFreshness(doc);
-    let activeAlertsView = 0, activeWatchView = 0;
+    let activeAlertsView = 0, activeWatchView = 0, recentView = 0;
     vis.forEach((s) => (s.alerts || []).forEach((a) => {
-      if (!airAlertActiveNow(a, fresh)) return;
+      const st = airAlertState(a, fresh);
+      if (st === "recent") { recentView += 1; return; }
+      if (st !== "active") return;
       if (a.severity === "alert") activeAlertsView += 1;
       else if (a.severity === "watch") activeWatchView += 1;
     }));
@@ -619,8 +633,8 @@
     vis.forEach((s) => { if (s.latest_ts && (!latest || s.latest_ts > latest)) latest = s.latest_ts; });
     $("kpiLatest").textContent = fmtTs(isNational ? k.latest_ts : latest || k.latest_ts);
     $("kpiLatestSub").textContent = fresh.fresh
-      ? `${activeAlertsView} alertas · ${activeWatchView} vigilancia en la vista`
-      : `Datos de aire de hace ${fmtAge(fresh.age)}: alertas no vigentes`;
+      ? `${activeAlertsView} alertas activas · ${activeWatchView} vigilancia activa · ${recentView} recientes (≤${AIR_RECENT_DAYS} días) en la vista`
+      : `Datos de aire de hace ${fmtAge(fresh.age)}: ${recentView} recientes (≤${AIR_RECENT_DAYS} días), 0 activas`;
   }
 
   function drawMap() {
@@ -726,34 +740,55 @@
     });
   }
 
-  function regionAlerts() {
+  function regionAlertEntries() {
     const ids = new Set(state.visible.map((s) => String(s.id)));
     const fresh = airFreshness(state.doc);
-    return (state.doc.alerts || []).filter((a) =>
-      ids.has(String(a.station_id)) && airAlertActiveNow(a, fresh));
+    const stateRank = { active: 0, recent: 1 };
+    return (state.doc.alerts || [])
+      .map((a) => ({
+        a,
+        state: ids.has(String(a.station_id)) ? airAlertState(a, fresh) : null
+      }))
+      .filter((x) => x.state)
+      .sort((x, y) => {
+        const s = stateRank[x.state] - stateRank[y.state];
+        if (s !== 0) return s;
+        const sev = (y.a.severity === "alert" ? 1 : 0) - (x.a.severity === "alert" ? 1 : 0);
+        if (sev !== 0) return sev;
+        return (y.a.times_limit || 0) - (x.a.times_limit || 0);
+      });
   }
 
   function renderExceedTab() {
     const body = $("tabBody");
-    const alerts = regionAlerts();
+    const entries = regionAlertEntries();
     const fresh = airFreshness(state.doc);
-    if (!alerts.length) {
+    if (!entries.length) {
       body.innerHTML = !fresh.fresh
-        ? `<div class="empty">Datos de aire de hace ${esc(fmtAge(fresh.age))} (más de ${AIR_MAX_AGE_HOURS} h): no se muestran alertas como activas.</div>`
-        : `<div class="empty">Sin marcas de promedio OMS ni ICAP SINCA en esta vista.</div>`;
+        ? `<div class="empty">Datos de aire de hace ${esc(fmtAge(fresh.age))} (más de ${AIR_MAX_AGE_HOURS} h): sin marcas activas ni recientes (≤${AIR_RECENT_DAYS} días) en esta vista.</div>`
+        : `<div class="empty">Sin marcas de promedio OMS ni ICAP en los últimos ${AIR_RECENT_DAYS} días en esta vista.</div>`;
       return;
     }
-    body.innerHTML = alerts.map((a) => {
+    const note = !fresh.fresh
+      ? `<div class="recent-note">Datos de aire de hace ${esc(fmtAge(fresh.age))} (más de ${AIR_MAX_AGE_HOURS} h): las marcas de hasta ${AIR_RECENT_DAYS} días se muestran como <b>recientes</b> (gris), no como activas.</div>`
+      : "";
+    body.innerHTML = note + entries.map(({ a, state }) => {
       const sev = a.severity === "watch" ? "watch" : "alert";
-      const badge = a.times_limit ? `<span class="badge${sev === "alert" ? " alert" : ""}">×${fmtNum(a.times_limit, 1)}</span>` : "";
+      const recent = state === "recent";
+      const sevLabel = sev === "watch" ? "Vigilancia" : "Alerta";
+      const badge = a.times_limit ? `<span class="badge${recent ? " recent" : (sev === "alert" ? " alert" : "")}">×${fmtNum(a.times_limit, 1)}</span>` : "";
       const pct = pctExcessSuffix(a);
       const lim = a.limit != null ? `${pct ? "" : " · "}OMS ${esc(fmtNum(a.limit, 1))}` : "";
-      return `<div class="item" data-station="${esc(a.station_id)}">
-        <i class="dot ${sev}"></i>
+      const age = ageDays(a.timestamp);
+      const stateTag = recent
+        ? `<span class="tag recent">Reciente${age != null ? ` · hace ${esc(fmtAge(age))}` : ""}</span>`
+        : `<span class="tag ${sev}">Activa</span>`;
+      return `<div class="item${recent ? " recent" : ""}" data-station="${esc(a.station_id)}">
+        <i class="dot ${recent ? "recent" : sev}"></i>
         <div class="main">
           <div class="t1">${esc(a.station_name)}</div>
-          <div class="t2">${esc(a.parameter)} = <b>${esc(fmtNum(a.value, 2))} ${esc(a.unit || "")}</b>${pct}${lim}</div>
-          <div class="t3">${esc(a.norm || KIND_LABEL[a.kind] || a.kind)} · ${esc(fmtTs(a.timestamp))}</div>
+          <div class="t2">${recent ? `<b>${sevLabel}</b> · ` : ""}${esc(a.parameter)} = <b>${esc(fmtNum(a.value, 2))} ${esc(a.unit || "")}</b>${pct}${lim}</div>
+          <div class="t3">${stateTag} ${esc(a.norm || KIND_LABEL[a.kind] || a.kind)} · ${esc(fmtTs(a.timestamp))}</div>
         </div>
         ${badge}
       </div>`;
@@ -861,12 +896,22 @@
       </tr>`;
     }).join("");
 
-    const alertsHtml = (st.alerts || []).length ? (st.alerts || []).map((a) => `
-      <div class="a ${a.severity === "watch" ? "watch" : ""}">
-        <b>${esc(a.severity === "watch" ? "Vigilancia" : "Alerta")}</b> · ${esc(a.parameter)} ${esc(fmtNum(a.value, 2))} ${esc(a.unit || "")}
+    const fresh = airFreshness(state.doc);
+    const marks = (st.alerts || []).map((a) => ({ a, state: airAlertState(a, fresh) }))
+      .filter((x) => x.state)
+      .sort((x, y) => (x.state === y.state ? 0 : x.state === "active" ? -1 : 1));
+    const alertsHtml = marks.length ? marks.map(({ a, state }) => {
+      const sev = a.severity === "watch" ? "watch" : "alert";
+      const recent = state === "recent";
+      const age = ageDays(a.timestamp);
+      return `
+      <div class="a ${sev === "watch" ? "watch" : ""}${recent ? " recent" : ""}">
+        <span class="tag ${recent ? "recent" : sev}">${recent ? "Reciente" : "Activa"}</span>
+        <b>${esc(sev === "watch" ? "Vigilancia" : "Alerta")}</b> · ${esc(a.parameter)} ${esc(fmtNum(a.value, 2))} ${esc(a.unit || "")}
         ${a.times_limit ? `<b> ×${fmtNum(a.times_limit, 1)}</b>` : ""}${pctExcessSuffix(a)}
-        <div style="opacity:.75">${esc(a.norm || KIND_LABEL[a.kind] || a.kind)}</div>
-      </div>`).join("") : `<div class="empty" style="padding:6px">Sin marcas de guía ni de ICAP.</div>`;
+        <div style="opacity:.75">${esc(a.norm || KIND_LABEL[a.kind] || a.kind)}${recent && age != null ? ` · hace ${esc(fmtAge(age))}` : ""}</div>
+      </div>`;
+    }).join("") : `<div class="empty" style="padding:6px">Sin marcas de guía ni de ICAP en los últimos ${AIR_RECENT_DAYS} días.</div>`;
 
     $("modalBody").innerHTML = `
       <div class="detail-grid">

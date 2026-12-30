@@ -20,6 +20,7 @@
     --brand-dark: #075985;
     --alert: #dc2626;
     --watch: #d97706;
+    --recent: #64748b;
     --ok: #16a34a;
     --stale: #64748b;
     --nodata: #cbd5e1;
@@ -117,6 +118,7 @@
   .dot.ok { background: var(--ok); }
   .dot.stale { background: var(--stale); }
   .dot.nodata { background: var(--nodata); }
+  .dot.recent { background: var(--recent); }
   .dot.openaq { background: transparent; border: 2px dashed #7c3aed; }
 
   .side { display: flex; flex-direction: column; min-height: 0; }
@@ -130,6 +132,7 @@
     font-size: 10.5px; background: #e0f2fe; color: #075985;
     border-radius: 999px; padding: 2px 8px; font-weight: 600;
   }
+  .chip.recent { background: #e2e8f0; color: #475569; border: 1px dashed #94a3b8; }
   .tabs { display: flex; border-bottom: 1px solid var(--line); }
   .tab {
     flex: 1; padding: 9px 6px; text-align: center; font-size: 12.5px;
@@ -161,6 +164,17 @@
   }
   .pct-excess { color: var(--alert); font-weight: 800; }
   .item .badge.alert { color: var(--alert); background: #fee2e2; }
+  .item .badge.recent { color: #475569; background: #e2e8f0; }
+  .item.recent {
+    background: #f8fafc; border-left: 3px solid #94a3b8; border-radius: 0 9px 9px 0;
+  }
+  .item.recent:hover { background: #f1f5f9; border-color: #cbd5e1; border-left-color: #94a3b8; }
+  .item.recent .t1 { color: #475569; }
+  .item.recent .pct-excess { color: #64748b; }
+  .recent-note {
+    text-align: left; padding: 7px 10px; margin: 2px 2px 8px; font-size: 11.5px;
+    color: #475569; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px;
+  }
   .empty { padding: 18px; color: var(--muted); font-size: 12.5px; text-align: center; }
 
   .modal {
@@ -214,12 +228,17 @@
   .tag.alert { background: #fee2e2; color: #991b1b; }
   .tag.watch { background: #fef3c7; color: #92400e; }
   .tag.ok { background: #dcfce7; color: #166534; }
+  .tag.recent { background: #e2e8f0; color: #475569; border: 1px dashed #94a3b8; }
   .alert-box { font-size: 12px; line-height: 1.45; }
   .alert-box .a {
     padding: 6px 8px; border-radius: 8px; margin-bottom: 5px;
     background: #fff1f2; border: 1px solid #fecdd3; color: #7f1d1d;
   }
   .alert-box .a.watch { background: #fffbeb; border-color: #fde68a; color: #78350f; }
+  .alert-box .a.recent {
+    background: #f8fafc; border-color: #cbd5e1; border-left: 3px solid #94a3b8; color: #475569;
+  }
+  .alert-box .a .tag { margin-right: 4px; }
   .poll-card {
     border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
     margin-bottom: 8px; background: #fbfdff;
