@@ -39,10 +39,7 @@ OVERPASS_ENDPOINTS = [
     "https://overpass.private.coffee/api/interpreter",
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ]
-USER_AGENT = (
-    "openwaq-monitor/1.0 (static dashboard; "
-    "https://github.com/sergiolucero/monitores)"
-)
+USER_AGENT = "openwaq-monitor/1.0 (static dashboard)"
 BASIN_LAYERS = [
     (0, "COD_CUEN,NOM_CUEN,Area_km2"),
     (1, "COD_CUEN,COD_SUBC,NOM_SUBC"),

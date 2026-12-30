@@ -1,7 +1,7 @@
 # OpenWAQ Chile — Plan del monorepositorio de doble monitor
 
 ```text
-github.com/sergiolucero/monitores
+Monorepositorio OpenWAQ Chile
 ├── .github/
 │   └── workflows/
 │       ├── update-water.yml      # Cada hora (+ trabajo mensual de línea base), solo toca water_monitor/data/
@@ -271,7 +271,7 @@ por HTTP.
 - [x] Construir el monitor de aire SINCA (`fetch_air.py`, `data/air.json`,
       `index.html`, `app.js`) y su consulta en vivo desde el navegador.
 - [x] Página de inicio + flujos separados (`update-water.yml`, `update-air.yml`).
-- [x] Crear el repositorio `github.com/sergiolucero/monitores`, publicar en Pages
+- [x] Crear el repositorio, publicar en Pages
       (rama `main`, raíz) y verificar los flujos.
 - [x] Traducir todo el repositorio al español y agregar OpenAQ como fuente de
       contraste opcional (`fetch_openaq.py`, `data/openaq.json`, pestaña y capa).

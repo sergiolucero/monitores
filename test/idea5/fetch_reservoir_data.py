@@ -30,7 +30,7 @@ EMBALSE_TABLE = (
     "MapServer/1/query"
 )
 HEADERS = {
-    "User-Agent": "openwaq-monitor/1.0 (prototype idea5; +https://github.com/sergiolucero/monitores)"
+    "User-Agent": "openwaq-monitor/1.0 (prototype idea5)"
 }
 REGION_NAMES = {
     "15": "Arica y Parinacota", "1": "Tarapacá", "2": "Antofagasta",

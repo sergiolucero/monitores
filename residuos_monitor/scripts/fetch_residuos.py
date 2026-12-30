@@ -48,7 +48,7 @@ OUT_DIR.mkdir(parents=True, exist_ok=True)
 CKAN = "https://datosretc.mma.gob.cl/api/3/action"
 CKAN_SITE = "https://datosretc.mma.gob.cl"
 HEADERS = {
-    "User-Agent": "openwaq-monitor/1.0 (residuos endpoint; +https://github.com/sergiolucero/monitores)"
+    "User-Agent": "openwaq-monitor/1.0 (residuos endpoint)"
 }
 
 DATASETS = {
