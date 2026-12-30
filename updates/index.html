@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Actualización de fuentes · OpenWAQ Chile</title>
+<style>
+  :root {
+    --bg: #f4f7fa; --panel: #fff; --ink: #0f172a; --muted: #64748b;
+    --line: #e2e8f0; --water: #0b6bcb; --water-dark: #062b52;
+    --air: #0284c7; --alert: #dc2626; --watch: #d97706; --ok: #16a34a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
+    display: flex; flex-direction: column;
+  }
+  .credit-bar {
+    position: sticky; top: 0; z-index: 3000;
+    background: linear-gradient(90deg, #062b52, #0b6bcb);
+    color: #fff; text-align: center;
+    font-size: 13px; font-weight: 700; letter-spacing: .2px;
+    padding: 7px 12px; box-shadow: 0 2px 8px rgba(15, 23, 42, .28);
+  }
+  .credit-bar a { color: #fde68a; text-decoration: none; }
+  .credit-bar a:hover { text-decoration: underline; }
+  header {
+    padding: 30px 24px 42px; color: #fff;
+    background: linear-gradient(120deg, #062b52 0%, #0b6bcb 48%, #0284c7 100%);
+  }
+  header .wrap { max-width: 1160px; margin: 0 auto; }
+  .eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: 1.4px; opacity: .8; font-weight: 700; }
+  header h1 { margin: 6px 0 8px; font-size: 30px; letter-spacing: -.4px; }
+  header p { margin: 0; max-width: 820px; font-size: 14px; line-height: 1.55; opacity: .92; }
+  .nav-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .nav-links a {
+    color: #fff; text-decoration: none; font-size: 12px; font-weight: 600;
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25);
+    border-radius: 999px; padding: 5px 12px;
+  }
+  .nav-links a:hover { background: rgba(255,255,255,.24); }
+  .nav-links a[aria-current="page"] { background: #fff; color: #0b4a8f; border-color: #fff; }
+  main { flex: 1; width: 100%; max-width: 1160px; margin: -24px auto 0; padding: 0 24px 34px; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; box-shadow: 0 2px 4px rgba(15,23,42,.05), 0 14px 30px rgba(15,23,42,.08);
+    padding: 16px 18px; margin-bottom: 16px;
+  }
+  .panel h2 { margin: 0 0 4px; font-size: 16px; }
+  .panel .sub { margin: 0 0 12px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .summary-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; justify-content: space-between; }
+  .summary-head > div { min-width: 240px; flex: 1 1 420px; }
+  .btn {
+    border: 1px solid #cbd5e1; background: #f8fafc; color: #0b3d6b;
+    font-family: inherit; font-size: 12px; font-weight: 700;
+    border-radius: 9px; padding: 8px 13px; cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { background: #e2e8f0; }
+  .btn:disabled { opacity: .6; cursor: wait; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 8px 0 12px; }
+  .kpi {
+    background: #f8fafc; border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px;
+    border-left: 4px solid #94a3b8;
+  }
+  .kpi.good { border-left-color: var(--ok); }
+  .kpi.warn { border-left-color: var(--watch); }
+  .kpi.bad { border-left-color: var(--alert); }
+  .k-label { font-size: 10px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); font-weight: 800; }
+  .k-v { font-size: 24px; font-weight: 800; letter-spacing: -.5px; margin: 2px 0; }
+  .k-sub { font-size: 11px; color: var(--muted); line-height: 1.35; }
+  .legend { font-size: 11.5px; color: #475569; line-height: 1.6; border-top: 1px dashed var(--line); padding-top: 9px; }
+  .legend b { color: var(--ink); }
+  .legend .pill { margin: 0 2px; }
+  .pill {
+    display: inline-block; font-size: 10px; font-weight: 800; padding: 1px 7px;
+    border-radius: 999px; white-space: nowrap; border: 1px solid transparent;
+  }
+  .pill.hourly { background: #dbeafe; color: #1e40af; }
+  .pill.monthly { background: #ede9fe; color: #5b21b6; }
+  .pill.st-ok, .pill.wf-ok { background: #dcfce7; color: #166534; }
+  .pill.st-late, .pill.wf-never, .pill.wf-cancel { background: #fef3c7; color: #92400e; }
+  .pill.st-missing, .pill.wf-unknown { background: #e2e8f0; color: #475569; }
+  .pill.st-fail, .pill.wf-fail { background: #fee2e2; color: #991b1b; }
+  .pill.st-optional { background: #f1f5f9; color: #475569; border: 1px dashed #94a3b8; }
+  .pill.wf-run { background: #dbeafe; color: #1e40af; }
+  .pill a { color: inherit; text-decoration: none; }
+  .pill a:hover { text-decoration: underline; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .toolbar input {
+    flex: 1 1 260px; max-width: 420px; padding: 8px 11px; font-size: 13px;
+    border: 1px solid var(--line); border-radius: 9px; font-family: inherit;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border: 1px solid #cbd5e1; background: #fff; color: #334155; cursor: pointer;
+    font-family: inherit; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 4px 10px;
+  }
+  .chip:hover { background: #f1f5f9; }
+  .chip.on { background: #0b6bcb; border-color: #0b6bcb; color: #fff; }
+  .hint { font-size: 11.5px; color: var(--muted); }
+  .group-title {
+    margin: 18px 0 6px; font-size: 11px; text-transform: uppercase;
+    letter-spacing: .8px; color: #0b3d6b; font-weight: 800;
+    display: flex; align-items: baseline; gap: 8px;
+  }
+  .group-title:first-child { margin-top: 4px; }
+  .group-count { font-size: 10px; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: 0; }
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th {
+    text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .6px;
+    color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  .th-note { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 10px; }
+  td { padding: 9px 8px; border-bottom: 1px solid #eef2f7; vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px; color: #0b3d6b; word-break: break-word;
+  }
+  a { color: #0369a1; }
+  .src-table { min-width: 980px; }
+  .src-cell { min-width: 220px; max-width: 290px; }
+  .src-name { font-weight: 700; font-size: 12.5px; line-height: 1.35; }
+  .src-sub { font-size: 11px; color: var(--muted); line-height: 1.45; margin-top: 2px; }
+  .src-note { font-size: 11px; color: #475569; line-height: 1.45; margin-top: 4px; }
+  .src-note::before { content: "ℹ "; color: #94a3b8; }
+  .file-cell { min-width: 230px; max-width: 300px; }
+  .file-cell code { font-size: 10.5px; }
+  .extras { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  .extra {
+    font-size: 10.5px; background: #f1f5f9; color: #334155; border-radius: 6px;
+    padding: 2px 6px; line-height: 1.35;
+  }
+  .inline-issue {
+    margin-top: 5px; font-size: 11px; color: #991b1b; background: #fef2f2;
+    border: 1px solid #fecaca; border-radius: 7px; padding: 4px 7px; line-height: 1.4;
+  }
+  .cad-cell { min-width: 135px; }
+  .ts-cell { min-width: 130px; }
+  .ts-main { font-weight: 700; font-size: 12px; white-space: nowrap; }
+  .status-cell { min-width: 150px; }
+  .cell-sub { font-size: 11px; color: var(--muted); line-height: 1.45; margin-top: 3px; }
+  .wf-cell { min-width: 155px; }
+  .fail-text { color: #b45309; }
+  .fail-text a, .run-link, .fail-link { color: inherit; }
+  .inc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .inc {
+    display: flex; gap: 10px; align-items: flex-start;
+    border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px;
+    background: #f8fafc;
+  }
+  .inc.fail { background: #fef2f2; border-color: #fecaca; }
+  .inc.warn { background: #fffbeb; border-color: #fde68a; }
+  .inc.late { background: #f8fafc; border-color: #cbd5e1; }
+  .inc-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 4px; flex: 0 0 auto; background: #64748b; }
+  .inc.fail .inc-dot { background: var(--alert); }
+  .inc.warn .inc-dot { background: var(--watch); }
+  .inc.late .inc-dot { background: #64748b; }
+  .inc-body { flex: 1; min-width: 0; }
+  .inc-title { font-size: 12.5px; font-weight: 700; line-height: 1.4; }
+  .inc-detail { font-size: 11.5px; color: #475569; line-height: 1.45; margin-top: 2px; word-break: break-word; }
+  .inc-link { font-size: 11px; font-weight: 700; white-space: nowrap; text-decoration: none; margin-top: 2px; }
+  .inc-link:hover { text-decoration: underline; }
+  .empty { text-align: center; color: var(--muted); font-size: 12.5px; padding: 18px; }
+  .empty-ok { font-size: 12.5px; color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 10px 12px; }
+  footer { padding: 10px 24px 26px; text-align: center; font-size: 11.5px; color: var(--muted); line-height: 1.6; }
+  footer a { color: #0369a1; }
+  @media (max-width: 700px) {
+    header { padding: 24px 16px 36px; }
+    header h1 { font-size: 24px; }
+    main { padding: 0 14px 24px; }
+    .panel { padding: 14px 12px; }
+    .credit-bar { font-size: 11.5px; padding: 6px 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="credit-bar" role="banner" aria-label="Crédito">Monitor Agua+Aire creado por Sergio Lucero (<a href="https://quant.cl" target="_blank" rel="noopener">Quant.cl</a>)</div>
+
+<header>
+  <div class="wrap">
+    <div class="eyebrow">OpenWAQ Chile</div>
+    <h1>Actualización de fuentes</h1>
+    <p>
+      Revisión de frescura de cada fuente que alimenta los monitores: cuándo se actualizó por última vez
+      cada archivo publicado, con qué cadencia debería avanzar, y si el workflow de GitHub Actions que la
+      actualiza tuvo éxito, falló o no registra ejecuciones. Los datos se leen en vivo desde este sitio y el
+      historial de ejecuciones desde la API pública de GitHub Actions.
+    </p>
+    <div class="nav-links">
+      <a href="../">Inicio</a>
+      <a href="../water_monitor/">Monitor de agua</a>
+      <a href="../air_monitor/">Monitor de aire</a>
+      <a href="../residuos_monitor/">Monitor de residuos</a>
+      <a href="../mapocho/">Monitor Mapocho</a>
+      <a href="../cosechas/">Cosechas + Humedales</a>
+      <a href="../incendios/">Monitor de Incendios</a>
+      <a href="../endpoints/">Endpoints</a>
+      <a href="../dataflow/">Flujo de datos</a>
+      <a href="./" aria-current="page">Actualizaciones</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="panel">
+    <div class="summary-head">
+      <div>
+        <h2>Resumen</h2>
+        <p class="sub" id="summarySub">Revisando fuentes y workflows…</p>
+      </div>
+      <button type="button" class="btn" id="refreshBtn">↻ Volver a revisar</button>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="legend">
+      <b>Cómo leer los estados.</b>
+      <span class="pill st-ok">Al día</span> marca dentro del umbral de su cadencia (horaria ≤ 3 h, SINCA ≤ 24 h,
+      residuos ≤ 45 días) o, en archivos que solo se reescriben cuando cambia el contenido, workflow con
+      ejecución exitosa reciente.
+      <span class="pill st-late">Atrasado</span> sin actualizar dentro del umbral esperado.
+      <span class="pill st-missing">Sin datos</span> archivo ilegible o sin marca de tiempo.
+      <span class="pill st-optional">Opcional inactivo</span> fuente opcional sin configurar (p. ej. OpenAQ sin clave).
+      En la columna <b>Workflow</b>: <span class="pill wf-ok">✓ Éxito</span>, <span class="pill wf-fail">✗ Falló</span>,
+      <span class="pill wf-never">Sin ejecuciones</span> (sin corridas registradas en el historial).
+      Las horas se muestran en hora de Chile; “hace X” se calcula al momento de cargar la página.
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Workflows de GitHub Actions</h2>
+    <p class="sub" id="wfSub">Últimas ejecuciones registradas por workflow (hasta 30 corridas por workflow, rama <code>main</code>).</p>
+    <div class="tbl-wrap">
+      <table id="wfTable" style="min-width:940px">
+        <thead>
+          <tr>
+            <th>Workflow</th><th>Programación</th><th>Última ejecución</th>
+            <th>Último éxito</th><th>Último fallo</th><th>Estado</th>
+          </tr>
+        </thead>
+        <tbody id="wfBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Fuentes por monitor</h2>
+    <p class="sub">
+      Cada fila indica el archivo publicado que respalda la fuente, la cadencia esperada, la última marca de
+      tiempo (o último cambio de contenido si el archivo solo se reescribe cuando cambia) y el estado del
+      workflow que la actualiza.
+    </p>
+    <div class="toolbar">
+      <input id="filter" type="search" placeholder="Filtrar fuente, proveedor, archivo, script o nota…" aria-label="Filtrar fuentes" />
+      <div class="chips" id="statusFilter" role="group" aria-label="Filtrar por estado">
+        <button type="button" class="chip on" data-f="all" aria-pressed="true">Todas</button>
+        <button type="button" class="chip" data-f="ok" aria-pressed="false">Al día</button>
+        <button type="button" class="chip" data-f="late" aria-pressed="false">Atrasadas</button>
+        <button type="button" class="chip" data-f="fail" aria-pressed="false">Fallos / sin ejecución</button>
+        <button type="button" class="chip" data-f="optional" aria-pressed="false">Opcionales</button>
+        <button type="button" class="chip" data-f="gated" aria-pressed="false">Solo si cambia</button>
+      </div>
+      <span class="hint" id="filterCount"></span>
+    </div>
+    <div id="sourcesWrap"><div class="empty">Revisando fuentes…</div></div>
+  </div>
+
+  <div class="panel">
+    <h2>Fallos y avisos</h2>
+    <p class="sub">
+      Workflows con última ejecución fallida o sin ejecuciones, pasos de descarga con error reportados en los
+      propios archivos (p. ej. <code>fetch_meta.json</code>), fuentes opcionales con error y datos atrasados
+      respecto de su cadencia.
+    </p>
+    <div id="incidents"></div>
+  </div>
+</main>
+
+<footer>
+  Datos calculados en tu navegador desde los JSON publicados en GitHub Pages y desde la API pública de
+  GitHub Actions (<a href="https://api.github.com/repos/sergiolucero/monitores/actions/runs" target="_blank" rel="noopener">actions/runs</a>;
+  sin clave: 60 consultas/h por IP, el historial se guarda 5 min en esta pestaña) ·
+  Repositorio: <a href="https://github.com/sergiolucero/monitores" target="_blank" rel="noopener">github.com/sergiolucero/monitores</a> ·
+  <a href="https://github.com/sergiolucero/monitores/actions" target="_blank" rel="noopener">GitHub Actions</a><br>
+  <a href="../">Inicio</a> · <a href="../endpoints/">Endpoints</a> · <a href="../dataflow/">Flujo de datos</a> ·
+  <a href="../air_monitor/">Aire</a> · <a href="../water_monitor/">Agua</a> · <a href="../incendios/">Incendios</a> ·
+  <a href="../residuos_monitor/">Residuos</a> · <a href="../mapocho/">Mapocho</a> · <a href="../cosechas/">Cosechas + Humedales</a>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  const REPO = "sergiolucero/monitores";
+  const BRANCH = "main";
+  const ACTIONS_TTL_MS = 5 * 60 * 1000;
+  const ACTIONS_CACHE_KEY = "openwaq_updates_actions_v1";
+  const GROUP_ORDER = ["Agua", "Mapocho", "Aire", "Residuos", "Incendios", "Cosechas y Humedales"];
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function parseTs(v) {
+    if (v == null) return null;
+    if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v;
+    if (typeof v === "number") {
+      const dn = new Date(v);
+      return Number.isNaN(dn.getTime()) ? null : dn;
+    }
+    const s = String(v).trim();
+    if (!s) return null;
+    let d = new Date(s);
+    if (Number.isNaN(d.getTime())) {
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/);
+      if (m) d = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6] || "00"}-03:00`);
+    }
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+
+  const DTF = new Intl.DateTimeFormat("es-CL", {
+    timeZone: "America/Santiago", day: "2-digit", month: "2-digit", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  });
+  function fmtChile(value) {
+    const d = value instanceof Date ? value : parseTs(value);
+    if (!d) return "—";
+    const parts = {};
+    DTF.formatToParts(d).forEach((p) => { parts[p.type] = p.value; });
+    return `${parts.day}-${parts.month}-${parts.year} ${parts.hour}:${parts.minute}`;
+  }
+  function fmtAgo(value) {
+    const d = value instanceof Date ? value : parseTs(value);
+    if (!d) return "—";
+    let ms = Date.now() - d.getTime();
+    if (ms < 0) ms = 0;
+    const min = ms / 60000;
+    if (min < 1) return "hace instantes";
+    if (min < 60) return `hace ${Math.max(1, Math.round(min))} min`;
+    const h = min / 60;
+    if (h < 48) return `hace ${h < 10 ? h.toFixed(1).replace(".", ",") : Math.round(h)} h`;
+    const days = h / 24;
+    if (days < 60) return `hace ${days < 10 ? days.toFixed(1).replace(".", ",") : Math.round(days)} días`;
+    return `hace ${(days / 30.44).toFixed(1).replace(".", ",")} meses`;
+  }
+  const fmtNum = (n) => (n == null || Number.isNaN(Number(n)) ? "—" : Number(n).toLocaleString("es-CL"));
+
+  // ---------------------------------------------------------------------------
+  // Workflows y API de GitHub Actions
+  // ---------------------------------------------------------------------------
+  const WORKFLOWS = [
+    {
+      file: ".github/workflows/update-water.yml", name: "Actualizar monitor de agua",
+      schedule: "Horaria · :15 UTC", detail: "+ mensual día 1 · 04:30 UTC",
+      note: "Job live cada hora: DGA, snapshots por ciudad, alertas y Mapocho. Job baseline mensual: Zenodo/DuckDB, línea base, capas geográficas y normas."
+    },
+    {
+      file: ".github/workflows/update-air.yml", name: "Actualizar monitor de aire",
+      schedule: "Horaria · :25 UTC", detail: "",
+      note: "SINCA responde 403 a los runners de GitHub: el job tolera el fallo y conserva el último air.json; el tablero consulta SINCA en vivo desde el navegador. OpenAQ es opcional."
+    },
+    {
+      file: ".github/workflows/update-cosechas.yml", name: "Actualizar cosechas",
+      schedule: "Horaria · :40 UTC", detail: "+ mensual día 1 · 07:00 UTC",
+      note: "El job horario refresca amenaza hídrica y gráficos; el job mensual reconstruye CIREN, humedales, normativa y mapas."
+    },
+    {
+      file: ".github/workflows/update-incendios.yml", name: "Actualizar monitor de incendios",
+      schedule: "Horaria · :50 UTC", detail: "timeout 15 min",
+      note: "CONAF GEPRIF (incendios, Botón Rojo, pronóstico de riesgo) y NASA FIRMS VIIRS (24 h / 7 días)."
+    },
+    {
+      file: ".github/workflows/update-residuos.yml", name: "Actualizar monitor de residuos",
+      schedule: "Mensual · día 1 · 05:10 UTC", detail: "timeout 35 min",
+      note: "Datos anuales/mensuales RETC: SINADER, SIDREP y Ley REP."
+    }
+  ];
+  const WF_BY_FILE = Object.fromEntries(WORKFLOWS.map((w) => [w.file, w]));
+  const wfUrl = (file) => `https://github.com/${REPO}/actions/workflows/${file.split("/").pop()}`;
+
+  const WF_STATUS = {
+    ok: { cls: "wf-ok", label: "✓ Éxito" },
+    fail: { cls: "wf-fail", label: "✗ Falló" },
+    running: { cls: "wf-run", label: "⏳ En curso" },
+    cancelled: { cls: "wf-cancel", label: "⊘ Cancelada" },
+    never: { cls: "wf-never", label: "Sin ejecuciones" },
+    unknown: { cls: "wf-unknown", label: "Sin historial" }
+  };
+  function eventLabel(e) {
+    return ({ schedule: "programada", workflow_dispatch: "manual", push: "push", pull_request: "PR" })[e] || e || "—";
+  }
+
+  function summarizeRuns(rawRuns) {
+    const list = (rawRuns || []).map((r) => {
+      const created = parseTs(r.created_at);
+      const updated = parseTs(r.updated_at);
+      return {
+        number: r.run_number,
+        status: r.status,
+        conclusion: r.conclusion || null,
+        event: r.event || "",
+        createdMs: created ? created.getTime() : null,
+        updatedMs: updated ? updated.getTime() : (created ? created.getTime() : null),
+        url: r.html_url || "",
+        title: r.display_title || ""
+      };
+    });
+    const active = list.find((r) => r.status !== "completed") || null;
+    const latest = active || list[0] || null;
+    const lastSuccess = list.find((r) => r.status === "completed" && r.conclusion === "success") || null;
+    const lastFailure = list.find((r) => ["failure", "timed_out", "startup_failure"].includes(r.conclusion)) || null;
+    const lastCancelled = list.find((r) => r.conclusion === "cancelled") || null;
+    let level = "unknown";
+    if (!latest) level = "never";
+    else if (active) level = "running";
+    else if (latest.conclusion === "success") level = "ok";
+    else if (["failure", "timed_out", "startup_failure"].includes(latest.conclusion)) level = "fail";
+    else if (latest.conclusion === "cancelled") level = "cancelled";
+    return { count: list.length, latest, lastSuccess, lastFailure, lastCancelled, level };
+  }
+
+  async function fetchWorkflowRuns(file) {
+    const fname = file.split("/").pop();
+    const url = `https://api.github.com/repos/${REPO}/actions/workflows/${encodeURIComponent(fname)}/runs?per_page=30&branch=${encodeURIComponent(BRANCH)}`;
+    const res = await fetch(url, { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" });
+    if (!res.ok) {
+      const rem = res.headers.get("x-ratelimit-remaining");
+      let msg = `HTTP ${res.status}`;
+      if (res.status === 403 || res.status === 429) {
+        msg = rem === "0"
+          ? "límite de la API de GitHub agotado (60 consultas/h por IP)"
+          : "consulta rechazada por la API de GitHub (HTTP 403)";
+      }
+      throw new Error(msg);
+    }
+    const data = await res.json();
+    return summarizeRuns(data.workflow_runs || []);
+  }
+
+  function readActionsCache(ignoreTtl) {
+    try {
+      const raw = sessionStorage.getItem(ACTIONS_CACHE_KEY);
+      if (!raw) return null;
+      const cache = JSON.parse(raw);
+      if (!cache || typeof cache.ts !== "number" || !cache.workflows) return null;
+      if (!ignoreTtl && Date.now() - cache.ts >= ACTIONS_TTL_MS) return null;
+      const workflows = {};
+      let any = false;
+      for (const wf of WORKFLOWS) {
+        const entry = cache.workflows[wf.file];
+        if (entry && !entry.error && entry.level) { workflows[wf.file] = entry; any = true; }
+      }
+      if (!any) return null;
+      return { workflows, fromCache: true, ts: cache.ts, error: cache.error || null };
+    } catch (e) { return null; }
+  }
+
+  async function loadActions(force) {
+    if (!force) {
+      const cached = readActionsCache(false);
+      if (cached) return cached;
+    }
+    const results = await Promise.allSettled(WORKFLOWS.map((wf) => fetchWorkflowRuns(wf.file)));
+    const workflows = {};
+    const errors = [];
+    results.forEach((r, i) => {
+      const f = WORKFLOWS[i].file;
+      if (r.status === "fulfilled") {
+        workflows[f] = r.value;
+      } else {
+        const msg = (r.reason && r.reason.message) || "error desconocido";
+        workflows[f] = { error: msg, level: "unknown", count: 0, latest: null, lastSuccess: null, lastFailure: null, lastCancelled: null };
+        errors.push(msg);
+      }
+    });
+    const uniqueErrors = [...new Set(errors)];
+    const payload = { ts: Date.now(), workflows: {}, error: uniqueErrors.length ? uniqueErrors.join(" · ") : null };
+    for (const f of Object.keys(workflows)) if (!workflows[f].error) payload.workflows[f] = workflows[f];
+    try { sessionStorage.setItem(ACTIONS_CACHE_KEY, JSON.stringify(payload)); } catch (e) { /* sin storage */ }
+    if (uniqueErrors.length === WORKFLOWS.length) {
+      const stale = readActionsCache(true);
+      if (stale) {
+        return {
+          workflows: stale.workflows, fromCache: true, ts: stale.ts,
+          error: `${payload.error} · se muestra la última copia en caché`
+        };
+      }
+    }
+    return { workflows, fromCache: false, ts: payload.ts, error: payload.error };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Registro de fuentes
+  //   mode: "live"  -> la marca de tiempo del archivo manda para decidir frescura
+  //   mode: "gated" -> el archivo solo se reescribe si cambia el contenido; la
+  //                    frescura la decide el workflow (y la marca es último cambio)
+  // ---------------------------------------------------------------------------
+  const SOURCES = [
+    // ============================ AGUA ============================
+    {
+      id: "agua_calidad", group: "Agua", name: "Calidad de agua · 6 ciudades",
+      provider: "DGA catálogo + registro curado SMA/Zenodo",
+      file: "water_monitor/data/live/fetch_meta.json",
+      script: "water_monitor/scripts/fetch_dga.py → build_static_data.py → check_alerts.py",
+      workflow: ".github/workflows/update-water.yml",
+      cadence: "hourly", cadenceLabel: "Horaria · :15 UTC",
+      mode: "live", staleAfterH: 3,
+      probe(doc) {
+        const ts = parseTs(doc.fetched_utc);
+        const steps = doc.steps || {};
+        const q = Object.entries(steps).filter(([k]) => k.startsWith("quality_"));
+        const ok = q.filter(([, v]) => v === "ok").length;
+        const bad = q.filter(([, v]) => v !== "ok");
+        return {
+          ts,
+          extras: [{ text: `Descargas de calidad: ${ok}/${q.length} ok` }],
+          issues: bad.map(([k, v]) => `${k.replace(/^quality_/, "")}: ${v}`)
+        };
+      }
+    },
+    {
+      id: "agua_hidrometrica", group: "Agua", name: "Red hidrométrica · alertas DGA",
+      provider: "DGA / MOP · capa ALERTAS (ArcGIS)",
+      file: "water_monitor/data/live/dga_alertas.json",
+      script: "water_monitor/scripts/fetch_dga.py",
+      workflow: ".github/workflows/update-water.yml",
+      cadence: "hourly", cadenceLabel: "Horaria · :15 UTC",
+      mode: "live", staleAfterH: 3,
+      probe(doc) {
+        return { ts: parseTs(doc.fetched_utc), extras: [{ text: `${fmtNum(doc.count)} estaciones en la capa` }] };
+      }
+    },
+    {
+      id: "agua_embalses", group: "Agua", name: "Embalses y lagos DGA",
+      provider: "DGA / MOP · capa ESTACION_EMBALSE (ArcGIS)",
+      file: "water_monitor/data/live/dga_embalses.json",
+      script: "water_monitor/scripts/fetch_dga.py",
+      workflow: ".github/workflows/update-water.yml",
+      cadence: "hourly", cadenceLabel: "Horaria · :15 UTC",
+      mode: "live", staleAfterH: 3,
+      probe(doc) {
+        return { ts: parseTs(doc.fetched_utc), extras: [{ text: `${fmtNum(doc.count)} embalses/lagos` }] };
+      }
+    },
+    {
+      id: "agua_catalogo", group: "Agua", name: "Catálogo de estaciones de calidad DGA",
+      provider: "DGA · Estaciones de Calidad de Aguas (ArcGIS)",
+      file: "water_monitor/data/stations_geo.json",
+      script: "water_monitor/scripts/build_static_data.py (desde stations/*.json)",
+      workflow: ".github/workflows/update-water.yml",
+      cadence: "hourly", cadenceLabel: "Horaria · :15 UTC",
+      mode: "live", staleAfterH: 3,
+      probe(doc) {
+        return { ts: parseTs(doc.generated_utc), extras: [{ text: `${fmtNum((doc.features || []).length)} estaciones en el mapa` }] };
+      }
+    },
+    {
+      id: "agua_alertas", group: "Agua", name: "Alertas y umbrales de agua",
+      provider: "Motor de umbrales y anomalías (DGA + SMA/Zenodo)",
+      file: "water_monitor/data/alerts.json",
+      script: "water_monitor/scripts/check_alerts.py",
+      workflow: ".github/workflows/update-water.yml",
+      cadence: "hourly", cadenceLabel: "Horaria · :15 UTC",
+      mode: "live", staleAfterH: 3,
+      probe(doc) {
+        const cities = Object.values(doc.cities || {});
+        const alerts = cities.reduce((s, c) => s + (c.active_alerts || 0), 0);
+        const watch = cities.reduce((s, c) => s + (c.active_watch || 0), 0);
+        return {
+          ts: parseTs(doc.generated_utc),
+          extras: [
+            { text: `${cities.length} ciudades` },
+            { text: `${fmtNum(alerts)} alertas · ${fmtNum(watch)} vigilancia` }
+          ]
+        };
+      }
+    },
+    {
+      id: "agua_normas", group: "Agua", name: "Límites normativos de agua",
+      provider: "DS 53/2013 (MP-1, MP-2, LA-1) y NCh 1333 de riego",
+      file: "water_monitor/data/standards.json",
+      script: "water_monitor/scripts/build_static_data.py",
+      workflow: ".github/workflows/update-water.yml",
+      cadence: "monthly", cadenceLabel: "Mensual · día 1 04:30 UTC",
+      mode: "gated", workflowFreshH: 24 * 45, staleAfterH: 24 * 45,
+      gatedNote: "Se reconstruye en la corrida mensual (job baseline); solo se reescribe si cambia el contenido.",
+      probe(doc) {
+        return { ts: parseTs(doc.generated_utc), extras: [{ text: `${fmtNum((doc.limits || []).length)} límites` }] };
+      }
+    },
+    {
+      id: "agua_linea_base", group: "Agua", name: "Línea base validada (histórico)",
+      provider: "DGA 2020–2025 + SMA 2026 (p05–p95, media ± 2σ)",
+      file: "water_monitor/data/history/baseline_stats.json",
+      script: "water_monitor/scripts/build_static_data.py",
+      workflow: ".github/workflows/update-water.yml",
+      cadence: "monthly", cadenceLabel: "Mensual · día 1 04:30 UTC",
+      mode: "gated", workflowFreshH: 24 * 45, staleAfterH: 24 * 45,
+      gatedNote: "Corrida mensual (job baseline); solo se reescribe si cambia el contenido.",
+      probe(doc) {
+        return {
+          ts: parseTs(doc.generated_utc),
+          extras: [{ text: `${fmtNum(Object.keys(doc.by_station || {}).length)} estaciones` }]
+        };
+      }
+    },
+    {
+      id: "agua_historia", group: "Agua", name: "Evolución histórica de calidad de agua",
+      provider: "Series de laboratorio y sensores DGA/SMA (2020–2026)",
+      file: "water_monitor/data/history/water_quality_history.json",
+      script: "water_monitor/scripts/build_water_history.py",
+      workflow: ".github/workflows/update-water.yml",
+      cadence: "monthly", cadenceLabel: "Mensual · día 1 04:30 UTC",
+      mode: "gated", workflowFreshH: 24 * 45, staleAfterH: 24 * 45,
+      gatedNote: "Corrida mensual (job baseline); solo se reescribe si cambia el contenido.",
+      probe(doc) {
+        const cov = doc.coverage || {};
+        return {
+          ts: parseTs(doc.generated_utc),
+          extras: [{
+            text: (cov.start && cov.end)
+              ? `Cobertura ${cov.start} → ${cov.end}`
+              : `${fmtNum((doc.stations || []).length)} estaciones`
+          }]
+        };
+      }
+    },
+    {
+      id: "agua_superaciones", group: "Agua", name: "Superaciones recientes (ventana móvil)",
+      provider: "Registro validado DGA/SMA",
+      file: "water_monitor/data/history/recent_exceedances.json",
+      script: "water_monitor/scripts/build_water_history.py",
+      workflow: ".github/workflows/update-water.yml",
+      cadence: "hourly", cadenceLabel: "Revisión horaria · :15 UTC",
+      mode: "gated", workflowFreshH: 3, staleAfterH: 3,
+      gatedNote: "Ventana móvil de 7 días; solo se reescribe si aparecen superaciones nuevas.",
+      probe(doc) {
+        return {
+          ts: parseTs(doc.generated_utc),
+          extras: [{
+            text: doc.window_start
+              ? `${fmtNum(doc.count)} superaciones · ${doc.window_start} → ${doc.window_end}`
+              : `${fmtNum(doc.count)} superaciones`
+          }]
+        };
+      }
+    },
+
+    // ============================ MAPOCHO ============================
+    {
+      id: "mapocho", group: "Mapocho", name: "Registro curado Mapocho (laboratorio + DGA + sensores)",
+      provider: "Zenodo 10.5281/zenodo.25573961 (SMA/DGA, CC-BY-4.0)",
+      file: "mapocho/data/mapocho.json",
+      script: "mapocho/scripts/build_mapocho.py (DuckDB local)",
+      workflow: ".github/workflows/update-water.yml",
+      cadence: "hourly", cadenceLabel: "Horaria · :15 UTC (registro mensual)",
+      mode: "gated", workflowFreshH: 3, staleAfterH: 3,
+      gatedNote: "El JSON se reconstruye cada hora pero solo se reescribe si cambia el contenido; el registro Zenodo (DuckDB) se refresca en la corrida mensual.",
+      probe(doc) {
+        const cov = doc.coverage || {};
+        const extras = [];
+        if (cov.end) extras.push({ text: `Cobertura hasta ${cov.end}` });
+        if (cov.stations != null) extras.push({ text: `${fmtNum(cov.stations)} estaciones · ${fmtNum(cov.total_points)} mediciones` });
+        return { ts: parseTs(doc.generated_utc), extras };
+      }
+    },
+
+    // ============================ AIRE ============================
+    {
+      id: "aire_sinca", group: "Aire", name: "Aire SINCA · red nacional",
+      provider: "SINCA (MMA) · 121 estaciones, 15 regiones",
+      file: "air_monitor/data/air.json",
+      script: "air_monitor/scripts/fetch_air.py",
+      workflow: ".github/workflows/update-air.yml",
+      cadence: "hourly", cadenceLabel: "Horaria · :25 UTC",
+      mode: "live", staleAfterH: 24,
+      note: "SINCA bloquea las IP de los runners de GitHub (403): el tablero consulta SINCA en vivo desde tu navegador y este snapshot confirmado solo avanza cuando la descarga desde CI funciona. Además SINCA publica con hasta ~1 día de rezago.",
+      probe(doc) {
+        const k = doc.kpis || {};
+        const extras = [];
+        if (k.latest_ts) extras.push({ text: `Última lectura SINCA: ${k.latest_ts} (hora local)` });
+        if (k.stations_reporting != null) extras.push({ text: `${fmtNum(k.stations_reporting)} estaciones · ${fmtNum(k.regions)} regiones` });
+        return { ts: parseTs(doc.generated_utc), extras };
+      }
+    },
+    {
+      id: "aire_openaq", group: "Aire", name: "Contraste OpenAQ (opcional)",
+      provider: "OpenAQ v3 · requiere OPENAQ_API_KEY",
+      file: "air_monitor/data/openaq.json",
+      script: "air_monitor/scripts/fetch_openaq.py",
+      workflow: ".github/workflows/update-air.yml",
+      cadence: "hourly", cadenceLabel: "Horaria · :25 UTC",
+      mode: "live", staleAfterH: 24,
+      probe(doc) {
+        const st = doc.status || "";
+        if (st === "not_configured") {
+          return {
+            ts: parseTs(doc.generated_utc), customStatus: "optional",
+            statusSub: "fuente opcional sin configurar",
+            extras: [{ text: "Opcional inactivo: sin OPENAQ_API_KEY" }],
+            note: doc.message || "Contraste OpenAQ no configurado (fuente opcional)."
+          };
+        }
+        if (st === "error") {
+          return {
+            ts: parseTs(doc.generated_utc), customStatus: "fail",
+            statusSub: "error consultando la API de OpenAQ",
+            extras: [{ text: "Error consultando OpenAQ" }],
+            issues: [doc.message || "Error consultando catálogo OpenAQ"]
+          };
+        }
+        return {
+          ts: parseTs(doc.generated_utc),
+          extras: [{ text: `${fmtNum((doc.stations || []).length)} estaciones` }],
+          note: doc.status === "empty" ? "Sin estaciones OpenAQ en el radio consultado." : null
+        };
+      }
+    },
+
+    // ============================ RESIDUOS ============================
+    {
+      id: "residuos", group: "Residuos", name: "Residuos · RETC / SINADER / SIDREP / REP",
+      provider: "RETC (MMA) · municipal, industrial, peligrosos, lodos y REP",
+      file: "residuos_monitor/data/residuos.json",
+      script: "residuos_monitor/scripts/fetch_residuos.py",
+      workflow: ".github/workflows/update-residuos.yml",
+      cadence: "monthly", cadenceLabel: "Mensual · día 1 05:10 UTC",
+      mode: "live", staleAfterH: 24 * 45,
+      note: "Datos anuales/mensuales del RETC; el workflow corre el día 1 de cada mes.",
+      probe(doc) {
+        const meta = doc.meta || {};
+        const k = doc.kpis || {};
+        const extras = [];
+        if (k.latest_year) extras.push({ text: `Último año: ${k.latest_year}` });
+        extras.push({ text: `${Object.keys(meta.datasets || {}).length} flujos` });
+        return { ts: parseTs(meta.generated_utc), extras };
+      }
+    },
+
+    // ============================ INCENDIOS ============================
+    {
+      id: "incendios_conaf", group: "Incendios", name: "CONAF GEPRIF · incendios de la temporada",
+      provider: "CONAF GEPRIF (ArcGIS público) · capa incendios_base",
+      file: "incendios/data/incendios.json",
+      script: "incendios/scripts/fetch_incendios.py",
+      workflow: ".github/workflows/update-incendios.yml",
+      cadence: "hourly", cadenceLabel: "Horaria · :50 UTC",
+      mode: "gated", workflowFreshH: 3, staleAfterH: 3,
+      gatedNote: "El archivo solo se reescribe si cambia el contenido (write_json_if_changed).",
+      probe(doc) {
+        const c = doc.conaf || {};
+        const extras = [];
+        if (c.period && c.period.end) extras.push({ text: `Último día con registro: ${c.period.end}` });
+        if (c.total && c.total.fires != null) extras.push({ text: `${fmtNum(c.total.fires)} incendios en la temporada` });
+        return { ts: parseTs(doc.generated_utc), extras };
+      }
+    },
+    {
+      id: "incendios_boton_rojo", group: "Incendios", name: "CONAF GEPRIF · Botón Rojo",
+      provider: "CONAF GEPRIF (ArcGIS público) · capa Boton_Rojo",
+      file: "incendios/data/incendios.json",
+      script: "incendios/scripts/fetch_incendios.py",
+      workflow: ".github/workflows/update-incendios.yml",
+      cadence: "hourly", cadenceLabel: "Horaria · :50 UTC",
+      mode: "gated", workflowFreshH: 3, staleAfterH: 3,
+      gatedNote: "Pronóstico de los próximos días resumido por fecha, región y comuna.",
+      probe(doc) {
+        const br = doc.boton_rojo || {};
+        const dates = (br.dates || []).slice().sort();
+        const extras = [];
+        if (dates.length) extras.push({ text: `Fechas: ${dates[0]} → ${dates[dates.length - 1]}` });
+        if (br.n_records != null) extras.push({ text: `${fmtNum(br.n_records)} registros` });
+        return { ts: parseTs(doc.generated_utc), extras };
+      }
+    },
+    {
+      id: "incendios_riesgo", group: "Incendios", name: "CONAF GEPRIF · pronóstico de riesgo",
+      provider: "CONAF GEPRIF (ArcGIS público) · capa riesgo_dissolve_point",
+      file: "incendios/data/incendios.json",
+      script: "incendios/scripts/fetch_incendios.py",
+      workflow: ".github/workflows/update-incendios.yml",
+      cadence: "hourly", cadenceLabel: "Horaria · :50 UTC",
+      mode: "gated", workflowFreshH: 3, staleAfterH: 3,
+      gatedNote: "Pronóstico de riesgo (Nulo a Muy alto) resumido por nivel y región.",
+      probe(doc) {
+        const r = doc.riesgo || {};
+        return {
+          ts: parseTs(doc.generated_utc),
+          extras: r.n != null ? [{ text: `${fmtNum(r.n)} registros de pronóstico` }] : []
+        };
+      }
+    },
+    {
+      id: "incendios_firms", group: "Incendios", name: "NASA FIRMS · focos de calor VIIRS",
+      provider: "NASA FIRMS VIIRS NOAA-20 NRT South America (24 h / 7 días)",
+      file: "incendios/data/incendios.json",
+      script: "incendios/scripts/fetch_incendios.py",
+      workflow: ".github/workflows/update-incendios.yml",
+      cadence: "hourly", cadenceLabel: "Horaria · :50 UTC",
+      mode: "gated", workflowFreshH: 3, staleAfterH: 3,
+      note: "Detecciones térmicas satelitales, no necesariamente incendios confirmados por CONAF.",
+      probe(doc) {
+        const f = doc.firms || {};
+        const byDate = (f.by_date || []).map((x) => x.date).filter(Boolean).sort();
+        const extras = [];
+        if (byDate.length) extras.push({ text: `Último día con focos: ${byDate[byDate.length - 1]}` });
+        if (f.last_24h != null) extras.push({ text: `${fmtNum(f.last_24h)} focos 24 h · ${fmtNum(f.total)} en 7 días` });
+        return { ts: parseTs(doc.generated_utc), extras };
+      }
+    },
+
+    // ============================ COSECHAS Y HUMEDALES ============================
+    {
+      id: "cosechas_cultivos", group: "Cosechas y Humedales", name: "CIREN / ODEPA · catastro hortícola",
+      provider: "Censo Agropecuario 2021 · capa CULTIVOS DE HORTALIZAS",
+      file: "cosechas/data/cultivos.json",
+      script: "cosechas/scripts/fetch_cultivos.py",
+      workflow: ".github/workflows/update-cosechas.yml",
+      cadence: "monthly", cadenceLabel: "Mensual · día 1 07:00 UTC",
+      mode: "gated", workflowFreshH: 24 * 45, staleAfterH: 24 * 45,
+      gatedNote: "Se reconstruye en la corrida mensual completa (día 1, 07:00 UTC); solo se reescribe si cambia el contenido.",
+      probe(doc) {
+        const r = doc.resumen || {};
+        const extras = [];
+        if (r.comunas != null) extras.push({ text: `${r.comunas} comunas` });
+        if (r.ha_hortalizas != null) extras.push({ text: `${fmtNum(r.ha_hortalizas)} ha de hortalizas` });
+        if (doc.year) extras.push({ text: `Censo ${doc.year}` });
+        return { ts: parseTs(doc.generated_utc), extras };
+      }
+    },
+    {
+      id: "cosechas_riego", group: "Cosechas y Humedales", name: "CIREN · red de riego",
+      provider: "INFRAESTRUCTURA_DE_RIEGO_CIREN (2022–2025)",
+      file: "cosechas/data/red_riego.json",
+      script: "cosechas/scripts/fetch_infraestructura.py",
+      workflow: ".github/workflows/update-cosechas.yml",
+      cadence: "monthly", cadenceLabel: "Mensual · día 1 07:00 UTC",
+      mode: "gated", workflowFreshH: 24 * 45, staleAfterH: 24 * 45,
+      gatedNote: "Se reconstruye en la corrida mensual completa; solo se reescribe si cambia el contenido.",
+      probe(doc) {
+        return {
+          ts: parseTs(doc.generated_utc),
+          extras: [
+            { text: `${fmtNum(doc.n_canales)} canales` },
+            { text: `${fmtNum(doc.n_bocatomas)} bocatomas` }
+          ]
+        };
+      }
+    },
+    {
+      id: "cosechas_humedales", group: "Cosechas y Humedales", name: "MMA SIMBIO · humedales",
+      provider: "Inventario Nacional de Humedales + Urbanos Declarados (ArcGIS MMA)",
+      file: "cosechas/data/humedales.json",
+      script: "cosechas/scripts/fetch_humedales.py",
+      workflow: ".github/workflows/update-cosechas.yml",
+      cadence: "monthly", cadenceLabel: "Mensual · día 1 07:00 UTC",
+      mode: "gated", workflowFreshH: 24 * 45, staleAfterH: 24 * 45,
+      gatedNote: "Se reconstruye en la corrida mensual completa; solo se reescribe si cambia el contenido.",
+      probe(doc) {
+        const t = doc.total || {};
+        const u = doc.urbanos_declarados || {};
+        const extras = [];
+        if (t.n != null) extras.push({ text: `${fmtNum(t.n)} humedales · ${fmtNum(Math.round(t.area_ha || 0))} ha` });
+        if (u.n != null) extras.push({ text: `${fmtNum(u.n)} urbanos declarados` });
+        return { ts: parseTs(doc.generated_utc), extras };
+      }
+    },
+    {
+      id: "cosechas_normativa", group: "Cosechas y Humedales", name: "Normativa de referencia",
+      provider: "NCh 1333 · DS 977/96 Art. 160 · Codex/UE",
+      file: "cosechas/data/normativa.json",
+      script: "cosechas/scripts/build_normativa.py",
+      workflow: ".github/workflows/update-cosechas.yml",
+      cadence: "monthly", cadenceLabel: "Mensual · día 1 07:00 UTC",
+      mode: "gated", workflowFreshH: 24 * 45, staleAfterH: 24 * 45,
+      gatedNote: "Se reconstruye en la corrida mensual completa; solo se reescribe si cambia el contenido.",
+      probe(doc) {
+        const n = doc.agua_riego || {};
+        return {
+          ts: parseTs(doc.generated_utc),
+          extras: [{ text: n.norm || "NCh 1333" }]
+        };
+      }
+    },
+    {
+      id: "cosechas_agua", group: "Cosechas y Humedales", name: "Superaciones NCh 1333 en hortalizas",
+      provider: "Registro SMA/Zenodo + catálogo DGA (vía monitor de agua)",
+      file: "cosechas/data/estaciones_agua.json",
+      script: "cosechas/scripts/fetch_agua.py",
+      workflow: ".github/workflows/update-cosechas.yml",
+      cadence: "hourly", cadenceLabel: "Horaria · :40 UTC",
+      mode: "gated", workflowFreshH: 3, staleAfterH: 3,
+      gatedNote: "Se recalcula en el job horario; solo se reescribe si cambia el contenido.",
+      probe(doc) {
+        const v = doc.ventana_superaciones || {};
+        const extras = [];
+        if (v.n_items != null) extras.push({ text: `${fmtNum(v.n_items)} superaciones · ${v.inicio} → ${v.fin}` });
+        if (Array.isArray(doc.catalogo_dga)) extras.push({ text: `${fmtNum(doc.catalogo_dga.length)} estaciones DGA` });
+        return { ts: parseTs(doc.generated_utc), extras };
+      }
+    },
+    {
+      id: "cosechas_graficos", group: "Cosechas y Humedales", name: "Gráficos y mapas agregados",
+      provider: "Agregados propios (CIREN + DGA + MMA)",
+      file: "cosechas/data/graficos.json",
+      script: "cosechas/scripts/build_graficos.py",
+      workflow: ".github/workflows/update-cosechas.yml",
+      cadence: "hourly", cadenceLabel: "Horaria · :40 UTC",
+      mode: "gated", workflowFreshH: 3, staleAfterH: 3,
+      gatedNote: "Se recalcula en el job horario; solo se reescribe si cambia el contenido.",
+      probe(doc) {
+        const k = doc.kpis || {};
+        const extras = [];
+        if (k.comunas != null) extras.push({ text: `${k.comunas} comunas` });
+        if (k.ha_hortalizas != null) extras.push({ text: `${fmtNum(k.ha_hortalizas)} ha` });
+        if (k.n_superaciones != null) extras.push({ text: `${fmtNum(k.n_superaciones)} superaciones` });
+        return { ts: parseTs(doc.generated_utc), extras };
+      }
+    }
+  ];
+
+  // ---------------------------------------------------------------------------
+  // Evaluación de frescura
+  // ---------------------------------------------------------------------------
+  const STATUS_LABELS = {
+    ok: "Al día", late: "Atrasado", missing: "Sin datos",
+    optional: "Opcional inactivo", fail: "Falló", unknown: "Sin verificar"
+  };
+
+  function evaluateSource(src, docs, actions) {
+    const wf = (actions.workflows && actions.workflows[src.workflow]) ||
+      { level: "unknown", error: "sin historial", runs: [] };
+    const doc = docs[src.file];
+    let probe = { ts: null, extras: [], issues: [] };
+    let missing = false;
+    if (doc == null) {
+      missing = true;
+    } else {
+      try {
+        const p = src.probe(doc);
+        if (p) probe = Object.assign(probe, p, { extras: p.extras || [], issues: p.issues || [] });
+      } catch (err) {
+        probe.issues = [`No se pudo interpretar el archivo: ${err.message}`];
+      }
+    }
+    const ts = probe.ts instanceof Date ? probe.ts : parseTs(probe.ts);
+    const ageH = ts ? (Date.now() - ts.getTime()) / 3600000 : null;
+    const wfSuccessMs = wf.lastSuccess && wf.lastSuccess.updatedMs;
+    const wfSuccessAgeH = wfSuccessMs ? (Date.now() - wfSuccessMs) / 3600000 : null;
+
+    let status = "ok";
+    let statusSub = "";
+    if (probe.customStatus) {
+      status = probe.customStatus;
+      statusSub = probe.statusSub || (probe.issues && probe.issues[0]) || "";
+    } else if (src.mode === "gated") {
+      const wfFreshH = src.workflowFreshH || src.staleAfterH || 3;
+      const fallbackH = src.staleAfterH || wfFreshH;
+      if (wfSuccessAgeH != null && wfSuccessAgeH <= wfFreshH) {
+        status = "ok";
+        statusSub = `Workflow OK ${fmtAgo(wfSuccessMs)}`;
+      } else if (ageH != null && ageH <= fallbackH) {
+        status = "ok";
+        statusSub = wf.level === "never" ? "Archivo reciente · workflow sin ejecuciones" : "Archivo reciente";
+      } else if (ageH == null) {
+        status = "missing";
+        statusSub = "Archivo sin marca de tiempo";
+      } else {
+        status = "late";
+        statusSub = wf.level === "never" ? "Workflow sin ejecuciones registradas"
+          : wf.level === "fail" ? "La última ejecución del workflow falló"
+            : wf.level === "unknown" ? "Sin historial de ejecuciones"
+              : `Última revisión ${fmtAgo(wfSuccessMs)}`;
+      }
+    } else if (missing) {
+      status = "missing";
+      statusSub = "No se pudo leer el archivo";
+    } else if (ageH == null) {
+      status = "missing";
+      statusSub = "Archivo sin marca de tiempo";
+    } else if (ageH <= src.staleAfterH) {
+      status = "ok";
+    } else {
+      status = "late";
+      statusSub = `Supera el umbral de ${src.staleAfterH} h`;
+    }
+
+    const wfProblem = ["fail", "cancelled", "never"].includes(wf.level);
+    const issues = probe.issues || [];
+    const hardFailure = wfProblem || status === "fail" || status === "missing" || issues.length > 0;
+    return {
+      src, probe, ts, ageH, status, statusSub, issues, wf, hardFailure,
+      statusLabel: STATUS_LABELS[status] || status
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Render
+  // ---------------------------------------------------------------------------
+  function wfStatusBadge(wf) {
+    const s = WF_STATUS[wf.level] || WF_STATUS.unknown;
+    let sub = "";
+    if (wf.level === "running" && wf.latest && wf.latest.createdMs) sub = "iniciada " + fmtAgo(wf.latest.createdMs);
+    return { cls: s.cls, label: s.label, badge: `<span class="pill ${s.cls}">${s.label}</span>`, sub };
+  }
+
+  function wfCellHtml(wf, file) {
+    if (!wf || wf.error || !wf.level || wf.level === "unknown") {
+      return `<span class="pill st-unknown">Sin historial</span>` +
+        `<div class="cell-sub">${esc((wf && wf.error) || "API de GitHub no disponible")}</div>`;
+    }
+    if (wf.level === "never") {
+      return `<span class="pill wf-never">Sin ejecuciones</span>` +
+        `<div class="cell-sub"><a href="${esc(wfUrl(file))}" target="_blank" rel="noopener">ver workflow ↗</a></div>`;
+    }
+    const st = wfStatusBadge(wf);
+    const r = wf.latest;
+    const when = r ? (r.updatedMs || r.createdMs) : null;
+    let html = `<span class="pill ${st.cls}"><a href="${esc(r && r.url ? r.url : wfUrl(file))}" target="_blank" rel="noopener">${st.label}</a></span>`;
+    html += `<div class="cell-sub">${esc(eventLabel(r && r.event))} ${fmtAgo(when)}${r && r.number ? ` · run #${r.number}` : ""}</div>`;
+    if (wf.lastFailure && r && wf.lastFailure.number !== r.number) {
+      const fWhen = wf.lastFailure.updatedMs || wf.lastFailure.createdMs;
+      html += `<div class="cell-sub fail-text">último fallo: <a href="${esc(wf.lastFailure.url)}" target="_blank" rel="noopener">run #${wf.lastFailure.number} ${fmtAgo(fWhen)}</a></div>`;
+    }
+    return html;
+  }
+
+  function sourceRowHtml(row) {
+    const s = row.src;
+    const extras = (row.probe.extras || []).map((e) => `<span class="extra">${esc(e.text)}</span>`).join("");
+    const issuesHtml = row.issues.length
+      ? `<div class="inline-issue">⚠ ${esc(row.issues.join(" · "))}</div>` : "";
+    const tsHtml = row.ts
+      ? `<div class="ts-main" title="${esc(row.ts.toISOString())}">${fmtChile(row.ts)}</div>` +
+        `<div class="cell-sub">${s.mode === "gated" ? "último cambio " : ""}${fmtAgo(row.ts)}</div>`
+      : `<div class="cell-sub">—</div>`;
+    const statusCls = {
+      ok: "st-ok", late: "st-late", missing: "st-missing",
+      optional: "st-optional", fail: "st-fail", unknown: "st-unknown"
+    }[row.status] || "st-unknown";
+    const cadCls = s.cadence === "monthly" ? "monthly" : "hourly";
+    const cadPill = s.cadence === "monthly" ? "Mensual" : "Horaria";
+    const note = row.probe.note || s.note;
+    return `<tr data-source="${esc(s.id)}">
+      <td class="src-cell">
+        <div class="src-name">${esc(s.name)}</div>
+        <div class="src-sub">${esc(s.provider)}</div>
+        <div class="src-sub"><code>${esc(s.script)}</code></div>
+        ${note ? `<div class="src-note">${esc(note)}</div>` : ""}
+        ${s.gatedNote ? `<div class="src-note">${esc(s.gatedNote)}</div>` : ""}
+      </td>
+      <td class="file-cell">
+        <a href="../${esc(s.file)}" target="_blank" rel="noopener"><code>${esc(s.file)}</code></a>
+        ${extras ? `<div class="extras">${extras}</div>` : ""}
+        ${issuesHtml}
+      </td>
+      <td class="cad-cell">
+        <span class="pill ${cadCls}">${cadPill}</span>
+        <div class="cell-sub">${esc(s.cadenceLabel)}</div>
+        ${s.mode === "gated" ? `<div class="cell-sub">solo se reescribe si cambia</div>` : ""}
+      </td>
+      <td class="ts-cell">${tsHtml}</td>
+      <td class="status-cell">
+        <span class="pill ${statusCls}">${esc(row.statusLabel)}</span>
+        ${row.statusSub ? `<div class="cell-sub">${esc(row.statusSub)}</div>` : ""}
+      </td>
+      <td class="wf-cell">${wfCellHtml(row.wf, s.workflow)}</td>
+    </tr>`;
+  }
+
+  function computeStats(rows, actions) {
+    const wfList = WORKFLOWS
+      .map((w) => (actions.workflows || {})[w.file])
+      .filter((w) => w && !w.error);
+    return {
+      total: rows.length,
+      ok: rows.filter((r) => r.status === "ok" && !r.hardFailure).length,
+      late: rows.filter((r) => r.status === "late").length,
+      missing: rows.filter((r) => r.status === "missing").length,
+      optional: rows.filter((r) => r.status === "optional").length,
+      failRows: rows.filter((r) => r.hardFailure).length,
+      gated: rows.filter((r) => r.src.mode === "gated").length,
+      wfOk: wfList.filter((w) => w.level === "ok" || w.level === "running").length,
+      wfFail: wfList.filter((w) => w.level === "fail" || w.level === "cancelled").length,
+      wfNever: wfList.filter((w) => w.level === "never").length,
+      wfUnknown: WORKFLOWS.length - wfList.length,
+      wfTotal: WORKFLOWS.length
+    };
+  }
+
+  function buildIncidents(rows, docs, actions) {
+    const list = [];
+    if (!actions || !actions.workflows || Object.keys(actions.workflows).length === 0) {
+      list.push({
+        sev: "warn", title: "Historial de GitHub Actions no disponible",
+        detail: (actions && actions.error) || "No se pudo consultar la API de GitHub; los estados se calcularon solo con los archivos publicados.",
+        link: `https://github.com/${REPO}/actions`, linkText: "ver Actions ↗"
+      });
+    } else if (actions.error) {
+      list.push({
+        sev: "warn", title: "Historial de GitHub Actions parcial o en caché",
+        detail: actions.error, link: `https://github.com/${REPO}/actions`, linkText: "ver Actions ↗"
+      });
+    }
+
+    for (const def of WORKFLOWS) {
+      const wf = (actions.workflows || {})[def.file];
+      if (!wf || wf.error) continue;
+      if (wf.level === "fail" && wf.latest) {
+        const when = wf.latest.updatedMs || wf.latest.createdMs;
+        list.push({
+          sev: "fail",
+          title: `${def.name}: la última ejecución falló ${fmtAgo(when)}`,
+          detail: `run #${wf.latest.number} · ${eventLabel(wf.latest.event)} · ${fmtChile(when)}` +
+            (wf.latest.title ? ` · ${wf.latest.title}` : ""),
+          link: wf.latest.url, linkText: "ver ejecución ↗"
+        });
+      } else if (wf.level === "cancelled" && wf.latest) {
+        const when = wf.latest.updatedMs || wf.latest.createdMs;
+        list.push({
+          sev: "warn",
+          title: `${def.name}: la última ejecución fue cancelada ${fmtAgo(when)}`,
+          detail: `run #${wf.latest.number} · ${eventLabel(wf.latest.event)} · ${fmtChile(when)}`,
+          link: wf.latest.url, linkText: "ver ejecución ↗"
+        });
+      } else if (wf.level === "never") {
+        list.push({
+          sev: "warn",
+          title: `${def.name}: sin ejecuciones registradas`,
+          detail: `Programación: ${def.schedule}${def.detail ? " · " + def.detail : ""}. ` +
+            "Puede ser normal si la cadencia es mensual y aún no llega el día 1; si es horaria, conviene revisar que el cron esté activo.",
+          link: wfUrl(def.file), linkText: "ver workflow ↗"
+        });
+      }
+    }
+
+    // Errores de pasos no-calidad en fetch_meta.json (calidad se reporta en la fila agua_calidad)
+    const meta = docs["water_monitor/data/live/fetch_meta.json"];
+    if (meta && meta.steps) {
+      const badOther = Object.entries(meta.steps)
+        .filter(([k, v]) => !k.startsWith("quality_") && v !== "ok");
+      if (badOther.length) {
+        list.push({
+          sev: "fail",
+          title: `Descarga DGA: ${badOther.length} capa(s) con error`,
+          detail: badOther.map(([k, v]) => `${k}: ${v}`).join(" · "),
+          link: "../water_monitor/data/live/fetch_meta.json", linkText: "ver fetch_meta.json"
+        });
+      }
+    }
+
+    for (const row of rows) {
+      const s = row.src;
+      if (row.issues.length) {
+        list.push({
+          sev: row.status === "fail" ? "fail" : "warn",
+          title: `${s.name}: error reportado por la fuente`,
+          detail: row.issues.join(" · "),
+          link: `../${s.file}`, linkText: "ver archivo"
+        });
+      }
+      if (row.status === "missing") {
+        list.push({
+          sev: "fail", title: `${s.name}: sin datos`,
+          detail: `${row.statusSub || "No se pudo leer el archivo"} · ${s.file}`,
+          link: `../${s.file}`, linkText: "ver archivo"
+        });
+      } else if (row.status === "late") {
+        list.push({
+          sev: "late", title: `${s.name}: dato atrasado`,
+          detail: [
+            row.statusSub,
+            row.ts ? `última marca ${fmtAgo(row.ts)} (${fmtChile(row.ts)})` : "sin marca de tiempo",
+            s.note
+          ].filter(Boolean).join(" · "),
+          link: `../${s.file}`, linkText: "ver archivo"
+        });
+      }
+    }
+    return list;
+  }
+
+  function renderSummary(rows, actions, incidents) {
+    const stats = computeStats(rows, actions);
+    const actionsTime = actions.ts
+      ? `${actions.fromCache ? "caché local" : "en vivo"} · ${fmtChile(actions.ts)}`
+      : "—";
+    $("summarySub").innerHTML =
+      `Revisado ${esc(fmtChile(new Date()))} (hora de Chile) · JSON leídos de los archivos publicados · ` +
+      `historial de Actions: ${esc(actionsTime)}` +
+      (actions.error ? ` · <span style="color:#b45309">⚠ ${esc(actions.error)}</span>` : "");
+    $("kpis").innerHTML = `
+      <div class="kpi">
+        <div class="k-label">Fuentes revisadas</div>
+        <div class="k-v">${stats.total}</div>
+        <div class="k-sub">${GROUP_ORDER.length} grupos · ${stats.gated} solo si cambia</div>
+      </div>
+      <div class="kpi ${stats.ok ? "good" : ""}">
+        <div class="k-label">Al día</div>
+        <div class="k-v">${stats.ok}</div>
+        <div class="k-sub">${stats.optional
+          ? `${stats.optional} opcional${stats.optional === 1 ? "" : "es"} inactiva${stats.optional === 1 ? "" : "s"}`
+          : "sin opcionales inactivas"}</div>
+      </div>
+      <div class="kpi ${stats.late + stats.missing ? "warn" : ""}">
+        <div class="k-label">Atrasadas / sin datos</div>
+        <div class="k-v">${stats.late + stats.missing}</div>
+        <div class="k-sub">${stats.late} atrasada(s) · ${stats.missing} sin datos</div>
+      </div>
+      <div class="kpi ${stats.wfFail + stats.wfNever ? "bad" : ""}">
+        <div class="k-label">Workflows</div>
+        <div class="k-v">${stats.wfOk}/${stats.wfTotal}</div>
+        <div class="k-sub">${stats.wfFail} fallando/cancelado · ${stats.wfNever} sin ejecuciones${stats.wfUnknown ? ` · ${stats.wfUnknown} sin historial` : ""}</div>
+      </div>
+      <div class="kpi ${incidents.length ? "bad" : "good"}">
+        <div class="k-label">Fallos y avisos</div>
+        <div class="k-v">${incidents.length}</div>
+        <div class="k-sub">workflows, descargas y atrasos</div>
+      </div>`;
+  }
+
+  function renderWorkflows(actions) {
+    const tbody = $("wfBody");
+    if (!tbody) return;
+    tbody.innerHTML = WORKFLOWS.map((def) => {
+      const wf = (actions.workflows || {})[def.file] || { level: "unknown", error: actions.error || "sin historial" };
+      const nameCell = `
+        <div class="src-name">${esc(def.name)}</div>
+        <div class="src-sub"><code>${esc(def.file)}</code></div>
+        ${def.note ? `<div class="src-note">${esc(def.note)}</div>` : ""}`;
+      const schedCell = `
+        <span class="pill ${/^Mensual/.test(def.schedule) ? "monthly" : "hourly"}">${esc(def.schedule)}</span>
+        ${def.detail ? `<div class="cell-sub">${esc(def.detail)}</div>` : ""}
+        <div class="cell-sub"><a href="${wfUrl(def.file)}" target="_blank" rel="noopener">ver archivo del workflow ↗</a></div>`;
+      let latestCell = `<span class="cell-sub">—</span>`;
+      let successCell = `<span class="cell-sub">—</span>`;
+      let failureCell = `<span class="cell-sub">—</span>`;
+      let statusCell = `<span class="pill st-unknown">Sin historial</span>`;
+      if (wf.error || wf.level === "unknown") {
+        statusCell += `<div class="cell-sub">${esc(wf.error || "sin datos")}</div>`;
+      } else if (wf.level === "never") {
+        latestCell = `<span class="cell-sub">Sin ejecuciones registradas</span>`;
+        statusCell = `<span class="pill wf-never">Sin ejecuciones</span><div class="cell-sub">sin corridas en el historial</div>`;
+      } else {
+        const r = wf.latest;
+        const when = r.updatedMs || r.createdMs;
+        if (r) {
+          latestCell = `<a href="${esc(r.url)}" target="_blank" rel="noopener" class="run-link">run #${r.number} · ${esc(eventLabel(r.event))}</a>` +
+            `<div class="cell-sub">${fmtChile(when)}</div><div class="cell-sub">${fmtAgo(when)}</div>`;
+        }
+        if (wf.lastSuccess) {
+          const sWhen = wf.lastSuccess.updatedMs || wf.lastSuccess.createdMs;
+          successCell = `<div class="cell-sub">run #${wf.lastSuccess.number} · ${fmtAgo(sWhen)}</div>` +
+            `<div class="cell-sub">${fmtChile(sWhen)}</div>`;
+        } else {
+          successCell = `<span class="cell-sub">sin éxitos en el historial</span>`;
+        }
+        if (wf.lastFailure) {
+          const fWhen = wf.lastFailure.updatedMs || wf.lastFailure.createdMs;
+          failureCell = `<a href="${esc(wf.lastFailure.url)}" target="_blank" rel="noopener" class="fail-link">run #${wf.lastFailure.number} · ${fmtAgo(fWhen)}</a>` +
+            `<div class="cell-sub">${fmtChile(fWhen)}</div>`;
+        } else {
+          failureCell = `<span class="cell-sub">sin fallos en el historial</span>`;
+        }
+        const st = wfStatusBadge(wf);
+        statusCell = st.badge + (st.sub ? `<div class="cell-sub">${st.sub}</div>` : "");
+      }
+      return `<tr data-workflow="${esc(def.file)}">
+        <td class="src-cell">${nameCell}</td>
+        <td class="cad-cell">${schedCell}</td>
+        <td class="ts-cell">${latestCell}</td>
+        <td class="ts-cell">${successCell}</td>
+        <td class="ts-cell">${failureCell}</td>
+        <td class="status-cell">${statusCell}</td>
+      </tr>`;
+    }).join("");
+
+    const wfSub = $("wfSub");
+    if (wfSub) {
+      const ts = actions.ts ? fmtChile(actions.ts) : "—";
+      wfSub.innerHTML = `Hasta 30 corridas por workflow en la rama <code>main</code> · consultado ${actions.fromCache ? "desde caché local" : "en vivo"} (${esc(ts)}, hora de Chile). ` +
+        `Cada carga hace como máximo 5 consultas a la API pública de GitHub (límite sin clave: 60/h por IP).`;
+    }
+  }
+
+  function matchesFilter(row, f) {
+    if (f === "ok") return row.status === "ok" && !row.hardFailure;
+    if (f === "late") return row.status === "late" || row.status === "missing";
+    if (f === "fail") return row.hardFailure;
+    if (f === "optional") return row.status === "optional";
+    if (f === "gated") return row.src.mode === "gated";
+    return true;
+  }
+  function matchesQuery(row, q) {
+    if (!q) return true;
+    const hay = [
+      row.src.group, row.src.name, row.src.provider, row.src.file, row.src.script,
+      row.src.cadenceLabel, row.src.note, row.src.gatedNote, row.probe.note,
+      row.statusLabel, row.statusSub,
+      (row.probe.extras || []).map((e) => e.text).join(" "),
+      row.wf && row.wf.latest ? `run #${row.wf.latest.number}` : ""
+    ].filter(Boolean).join(" ").toLowerCase();
+    return hay.includes(q);
+  }
+
+  function renderSources() {
+    const wrap = $("sourcesWrap");
+    const rows = state.rows;
+    if (!rows.length) {
+      wrap.innerHTML = `<div class="empty">Sin resultados todavía.</div>`;
+      return;
+    }
+    const q = state.q.trim().toLowerCase();
+    const filtered = rows.filter((row) => matchesFilter(row, state.filter) && matchesQuery(row, q));
+    $("filterCount").textContent = filtered.length === rows.length
+      ? `${rows.length} fuentes`
+      : `${filtered.length} de ${rows.length} fuentes`;
+    if (!filtered.length) {
+      wrap.innerHTML = `<div class="empty">Ninguna fuente coincide con el filtro actual.</div>`;
+      return;
+    }
+    let html = "";
+    for (const group of GROUP_ORDER) {
+      const gRows = filtered.filter((r) => r.src.group === group);
+      if (!gRows.length) continue;
+      html += `<div class="group-title">${esc(group)}<span class="group-count">${gRows.length} fuente${gRows.length === 1 ? "" : "s"}</span></div>
+        <div class="tbl-wrap">
+          <table class="src-table">
+            <thead><tr>
+              <th>Fuente</th><th>Archivo publicado</th><th>Cadencia</th>
+              <th>Última marca <span class="th-note">(hora de Chile)</span></th><th>Estado</th><th>Workflow</th>
+            </tr></thead>
+            <tbody>${gRows.map(sourceRowHtml).join("")}</tbody>
+          </table>
+        </div>`;
+    }
+    wrap.innerHTML = html;
+  }
+
+  function renderIncidents(incidents) {
+    const box = $("incidents");
+    if (!incidents.length) {
+      box.innerHTML = `<div class="empty-ok">✓ Sin fallos ni atrasos detectados en este momento.</div>`;
+      return;
+    }
+    const rank = { fail: 0, warn: 1, late: 2 };
+    const sorted = incidents.slice().sort((a, b) => (rank[a.sev] ?? 9) - (rank[b.sev] ?? 9));
+    box.innerHTML = `<ul class="inc-list">` + sorted.map((it) => `
+      <li class="inc ${esc(it.sev)}">
+        <span class="inc-dot" aria-hidden="true"></span>
+        <div class="inc-body">
+          <div class="inc-title">${esc(it.title)}</div>
+          ${it.detail ? `<div class="inc-detail">${esc(it.detail)}</div>` : ""}
+        </div>
+        ${it.link ? `<a class="inc-link" href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.linkText || "ver ↗")}</a>` : ""}
+      </li>`).join("") + `</ul>`;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Carga y orquestación
+  // ---------------------------------------------------------------------------
+  let docsCache = new Map();
+  let state = { rows: [], actions: null, docs: {}, incidents: [], filter: "all", q: "" };
+
+  function loadJson(file, force) {
+    if (!force && docsCache.has(file)) return docsCache.get(file);
+    const p = fetch("../" + file, { cache: "no-cache" })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .catch((err) => {
+        console.warn("[updates] no se pudo leer " + file + ":", err.message);
+        return null;
+      });
+    docsCache.set(file, p);
+    return p;
+  }
+
+  async function renderAll(force) {
+    const btn = $("refreshBtn");
+    if (btn) { btn.disabled = true; btn.textContent = "Revisando…"; }
+    if ($("summarySub")) $("summarySub").textContent = "Revisando fuentes y workflows…";
+    if (force) docsCache = new Map();
+    const uniqueFiles = [...new Set(SOURCES.map((s) => s.file))];
+    const docsPromise = Promise.all(uniqueFiles.map((f) => loadJson(f, force)));
+    const actions = await loadActions(force).catch((err) => ({
+      workflows: {}, fromCache: false, ts: Date.now(),
+      error: (err && err.message) || "error consultando la API de GitHub"
+    }));
+    const docsList = await docsPromise;
+    const docs = {};
+    uniqueFiles.forEach((f, i) => { docs[f] = docsList[i]; });
+
+    try {
+      const rows = SOURCES.map((src) => evaluateSource(src, docs, actions));
+      const incidents = buildIncidents(rows, docs, actions);
+      state = { rows, actions, docs, incidents, filter: state.filter, q: state.q };
+      renderSummary(rows, actions, incidents);
+      renderWorkflows(actions);
+      renderSources();
+      renderIncidents(incidents);
+    } catch (err) {
+      console.error("[updates]", err);
+      if ($("summarySub")) {
+        $("summarySub").textContent = "Error al revisar las fuentes: " + (err && err.message ? err.message : err);
+      }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "↻ Volver a revisar"; }
+    }
+  }
+
+  function bindUi() {
+    const input = $("filter");
+    if (input) {
+      input.addEventListener("input", (e) => {
+        state.q = e.target.value || "";
+        renderSources();
+      });
+    }
+    document.querySelectorAll("#statusFilter button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.filter = btn.dataset.f || "all";
+        document.querySelectorAll("#statusFilter button").forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle("on", on);
+          b.setAttribute("aria-pressed", on ? "true" : "false");
+        });
+        renderSources();
+      });
+    });
+    const refresh = $("refreshBtn");
+    if (refresh) refresh.addEventListener("click", () => renderAll(true));
+  }
+
+  bindUi();
+  renderAll(false);
+})();
+</script>
+</body>
+</html>

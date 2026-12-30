@@ -16,6 +16,7 @@ base de agua.
 | **`endpoints/cosechas/`** | Endpoint de gráficos y mapas de Cosechas + Humedales (Chart.js + Leaflet) respaldado por `cosechas/data/graficos.json`, `mapas.geojson` y los GeoJSON de humedales |
 | **`endpoints/`** | Página con el catálogo de todos los endpoints JSON/GeoJSON publicados y las fuentes externas consultadas por los scripts |
 | **`dataflow/`** | Página con el diagrama del flujo de datos: cadencias de GitHub Actions, scripts, DuckDB local, JSON/GeoJSON versionados y publicación en GitHub Pages |
+| **`updates/`** | Página de estado de actualización de fuentes: última marca de tiempo de cada JSON publicado, frescura según su cadencia, historial de workflows de GitHub Actions (último éxito y último fallo) y avisos de atrasos o errores |
 | **`ideas/`** | Hoja de ruta con las 5 ideas de `IDEAS.md` con prototipo y 2 ideas futuras (especies de humedales y peces/vida marina) |
 | **`test/`** | Prototipos documentados de las 5 ideas de `IDEAS.md` para revisión: `/test/idea1/` a `/test/idea5/` |
 | **`OpenWAQ_Plan.md`** | Plan de registro del repositorio de doble monitor, contratos de datos y flujos |
@@ -26,7 +27,7 @@ base de agua.
 | **`SOURCES.md`** | Catálogo de fuentes abiertas con endpoints, licencias, frescura y accesibilidad desde scripts |
 | **`water_monitor/openaq_duckdb_santiago.ipynb`** | Flujos DuckDB sobre OpenAQ v3, SINCA, el registro curado Mapocho nov–dic 2026 (Zenodo, CC-BY-4.0) y el catálogo de estaciones DGA |
 
-Estructura desplegada: `/` → inicio, `/water_monitor/` → agua, `/air_monitor/` → aire, `/residuos_monitor/` → residuos, `/mapocho/` → monitor Mapocho, `/cosechas/` → Cosechas + Humedales, `/incendios/` → monitor de incendios, `/endpoints/` → catálogo de endpoints, `/endpoints/cosechas/` → gráficos y mapas de Cosechas + Humedales, `/dataflow/` → flujo de datos, `/ideas/` → hoja de ruta de ideas, `/test/` → prototipos de ideas en revisión.
+Estructura desplegada: `/` → inicio, `/water_monitor/` → agua, `/air_monitor/` → aire, `/residuos_monitor/` → residuos, `/mapocho/` → monitor Mapocho, `/cosechas/` → Cosechas + Humedales, `/incendios/` → monitor de incendios, `/endpoints/` → catálogo de endpoints, `/endpoints/cosechas/` → gráficos y mapas de Cosechas + Humedales, `/dataflow/` → flujo de datos, `/ideas/` → hoja de ruta de ideas, `/test/` → prototipos de ideas en revisión, `/updates/` → estado de actualización de fuentes y workflows.
 
 ## Inicio rápido (local)
 
