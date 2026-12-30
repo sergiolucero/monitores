@@ -46,7 +46,8 @@
   }
   main { flex: 1; width: 100%; max-width: 1040px; margin: -26px auto 0; padding: 0 24px 30px; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
-  .cards.single { grid-template-columns: minmax(0, 360px); }
+  .cards.future-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cards.future-row .card.future { grid-column: span 2; }
   .card {
     display: flex; flex-direction: column; background: var(--panel);
     border-radius: 16px; border: 1px solid var(--line); overflow: hidden;
@@ -165,8 +166,15 @@
   @media (max-width: 760px) {
     .alerts-grid { grid-template-columns: 1fr; }
   }
+  @media (min-width: 761px) {
+    .cards.future-row .future-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 1000px) {
+    .cards.future-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
   @media (max-width: 760px) {
-    .cards, .how { grid-template-columns: 1fr; }
+    .cards, .how, .cards.future-row { grid-template-columns: 1fr; }
+    .cards.future-row .card.future { grid-column: span 1; }
     header h1 { font-size: 25px; }
     header { padding: 26px 18px 40px; }
     main { padding: 0 16px 24px; }
@@ -305,8 +313,8 @@
 
   <section class="home-section" aria-labelledby="sec-aire">
     <div class="home-section-head">
-      <h2 id="sec-aire">2 · Aire, residuos y futuro</h2>
-      <span>Aire · Residuos · Futuro</span>
+      <h2 id="sec-aire">2 · Aire, residuos e incendios</h2>
+      <span>Aire · Residuos · Incendios forestales</span>
     </div>
     <div class="cards">
     <a class="card air" href="air_monitor/">
@@ -314,7 +322,7 @@
         <div class="card-icon">🌤️</div>
         <div>
           <h2>Monitor de Aire</h2>
-          <p>Red oficial SINCA (MMA) en tiempo real · 121 estaciones en el país</p>
+          <p>Red oficial SINCA (MMA) en tiempo real</p>
         </div>
       </div>
       <div class="card-body">
@@ -357,37 +365,6 @@
       </div>
     </a>
 
-    <div class="card future">
-      <div class="card-top">
-        <div class="card-icon">🔮</div>
-        <div>
-          <h2>FUTURO</h2>
-          <p>Hoja de ruta · ideas y prototipos en revisión</p>
-        </div>
-      </div>
-      <div class="card-body">
-        <ul class="future-list">
-          <li><a href="ideas/">💡 Todas las ideas<small>/ideas/ · hoja de ruta completa</small></a></li>
-          <li><a href="test/idea1/">1 · Alertas proactivas<small>Telegram / WhatsApp / correo</small></a></li>
-          <li><a href="test/idea2/">2 · Pronóstico de crecidas<small>Lluvia–escorrentía y dilución de derrames</small></a></li>
-          <li><a href="test/idea3/">3 · Aire por comuna<small>Ranking, evolución y descarga de datos</small></a></li>
-          <li><a href="test/idea4/">4 · Episodio Los Bronces<small>Reproducción animada del Estero San Francisco</small></a></li>
-          <li><a href="test/idea5/">5 · Embalses y sequía<small>Estado histórico y reservas de riego</small></a></li>
-          <li><a href="ideas/#idea6">6 · Especies de humedales<small>Monitor de aves y biodiversidad por humedal</small></a></li>
-          <li><a href="ideas/#idea7">7 · Peces y vida marina<small>Monitor de peces y ecosistemas marinos</small></a></li>
-        </ul>
-        <a class="future-foot" href="test/">Panel de pruebas /test/ →</a>
-      </div>
-    </div>
-    </div>
-  </section>
-
-  <section class="home-section" aria-labelledby="sec-fuego">
-    <div class="home-section-head">
-      <h2 id="sec-fuego">3 · Incendios forestales</h2>
-      <span>CONAF GEPRIF · Botón Rojo · NASA FIRMS</span>
-    </div>
-    <div class="cards single">
     <a class="card fire" href="incendios/">
       <div class="card-top">
         <div class="card-icon">🔥</div>
@@ -412,6 +389,37 @@
         <span class="go">Abrir monitor de incendios →</span>
       </div>
     </a>
+    </div>
+  </section>
+
+  <section class="home-section" aria-labelledby="sec-futuro">
+    <div class="home-section-head">
+      <h2 id="sec-futuro">3 · Futuro</h2>
+      <span>Hoja de ruta · ideas y prototipos en revisión</span>
+    </div>
+    <div class="cards future-row">
+    <div class="card future">
+      <div class="card-top">
+        <div class="card-icon">🔮</div>
+        <div>
+          <h2>FUTURO</h2>
+          <p>Hoja de ruta · ideas y prototipos en revisión</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <ul class="future-list">
+          <li><a href="ideas/">💡 Todas las ideas<small>/ideas/ · hoja de ruta completa</small></a></li>
+          <li><a href="test/idea1/">1 · Alertas proactivas<small>Telegram / WhatsApp / correo</small></a></li>
+          <li><a href="test/idea2/">2 · Pronóstico de crecidas<small>Lluvia–escorrentía y dilución de derrames</small></a></li>
+          <li><a href="test/idea3/">3 · Aire por comuna<small>Ranking, evolución y descarga de datos</small></a></li>
+          <li><a href="test/idea4/">4 · Episodio Los Bronces<small>Reproducción animada del Estero San Francisco</small></a></li>
+          <li><a href="test/idea5/">5 · Embalses y sequía<small>Estado histórico y reservas de riego</small></a></li>
+          <li><a href="ideas/#idea6">6 · Especies de humedales<small>Monitor de aves y biodiversidad por humedal</small></a></li>
+          <li><a href="ideas/#idea7">7 · Peces y vida marina<small>Monitor de peces y ecosistemas marinos</small></a></li>
+        </ul>
+        <a class="future-foot" href="test/">Panel de pruebas /test/ →</a>
+      </div>
+    </div>
     </div>
   </section>
 
