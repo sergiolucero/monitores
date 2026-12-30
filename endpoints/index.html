@@ -142,6 +142,7 @@
       <a href="../mapocho/">Monitor Mapocho</a>
       <a href="../cosechas/">Cosechas + Humedales</a>
       <a href="./cosechas/">Cosechas + Humedales · gráficos y mapas</a>
+      <a href="../incendios/">Monitor de Incendios</a>
       <a href="../dataflow/">Flujo de datos</a>
       <a href="../ideas/">Ideas</a>
       <a href="../test/">Ideas en revisión</a>
@@ -164,7 +165,7 @@
         <tbody>
           <tr data-search="inicio principal water air monitor">
             <td class="ep"><a href="../"><code>/</code></a><button class="copy" data-copy="/">Copiar</button></td>
-            <td class="desc">Página de inicio con mini-KPI en vivo de agua, aire y residuos y mayores alertas activas.</td>
+            <td class="desc">Página de inicio con mini-KPI en vivo de agua, aire, residuos e incendios y mayores alertas activas.</td>
             <td><span class="pill static">HTML</span></td>
           </tr>
           <tr data-search="monitor agua water santiago">
@@ -195,6 +196,11 @@
           <tr data-search="cosechas humedales graficos mapas endpoint visualizacion chart leaflet">
             <td class="ep"><a href="./cosechas/"><code>/endpoints/cosechas/</code></a><button class="copy" data-copy="endpoints/cosechas/">Copiar</button></td>
             <td class="desc">Endpoint de gráficos y mapas de Cosechas + Humedales: Chart.js + Leaflet con KPIs, comunas, clases de riesgo, especies, cuencas, superaciones y humedales MMA por cuenca.</td>
+            <td><span class="pill static">HTML</span></td>
+          </tr>
+          <tr data-search="monitor incendios fuego conaf firms boton rojo">
+            <td class="ep"><a href="../incendios/"><code>/incendios/</code></a><button class="copy" data-copy="incendios/">Copiar</button></td>
+            <td class="desc">Monitor de incendios forestales: temporada CONAF GEPRIF, Botón Rojo, pronóstico de riesgo y focos de calor NASA FIRMS VIIRS (24 h y 7 días), con mapa nacional, buscador de ciudades, gráficos y tablas.</td>
             <td><span class="pill static">HTML</span></td>
           </tr>
           <tr data-search="endpoints catalogo api documentacion">
@@ -405,6 +411,27 @@
       </table>
     </div>
 
+    <div class="group-title">Incendios y ciudades · JSON</div>
+    <div class="tbl-wrap">
+      <table id="fireTable">
+        <thead><tr><th>Endpoint</th><th>Descripción</th><th>Actualización</th><th>Formato</th></tr></thead>
+        <tbody>
+          <tr data-search="incendios fuego conaf firms boton rojo riesgo temporada focos calor">
+            <td class="ep"><a href="../incendios/data/incendios.json"><code>incendios/data/incendios.json</code></a><button class="copy" data-copy="incendios/data/incendios.json">Copiar</button></td>
+            <td class="desc">Incendios CONAF de la temporada (estado, hectáreas, región, comuna, coordenadas), resumen Botón Rojo y pronóstico de riesgo, y focos de calor NASA FIRMS VIIRS de 7 días (con marca de 24 h) atribuidos a región.</td>
+            <td><span class="pill hourly">Horaria</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+          <tr data-search="ciudades top 100 chile buscador mapa censo 2017">
+            <td class="ep"><a href="../cities.json"><code>cities.json</code></a><button class="copy" data-copy="cities.json">Copiar</button></td>
+            <td class="desc">Top 100 ciudades/comunas de Chile por población (Censo 2017) con región, comuna, población, latitud y longitud; usado por el buscador de ciudades de todos los mapas.</td>
+            <td><span class="pill static">Manual</span></td>
+            <td><span class="pill static">JSON</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
     <div class="group-title">Monitor Mapocho · JSON y GeoJSON</div>
     <div class="tbl-wrap">
       <table id="mapochoTable">
@@ -512,7 +539,7 @@
     <h2>Fuentes externas consultadas por los scripts</h2>
     <p class="sub">
       Endpoints de terceros que usan <code>fetch_dga.py</code>, <code>build_static_data.py</code>,
-      <code>fetch_air.py</code>, <code>fetch_openaq.py</code>, <code>cosechas/scripts/fetch_humedales.py</code> y <code>residuos_monitor/scripts/fetch_residuos.py</code>.
+      <code>fetch_air.py</code>, <code>fetch_openaq.py</code>, <code>cosechas/scripts/fetch_humedales.py</code>, <code>residuos_monitor/scripts/fetch_residuos.py</code> e <code>incendios/scripts/fetch_incendios.py</code>.
       No forman parte del sitio; se listan para trazabilidad y reproducción local.
     </p>
     <div class="tbl-wrap">
@@ -530,6 +557,20 @@
             <td class="desc">MMA/SIMBIO – Inventario Nacional de Humedales (capa 0) y Humedales Urbanos Declarados (capa 1), polígonos con campo HECTAREAS y ficha SIMBIO.</td>
             <td><span class="pill waste">Sin clave</span> <span class="pill ok">Verificado</span></td>
             <td><span class="pill monthly">Mensual</span></td>
+          </tr>
+          <tr data-search="conaf geprif incendios base boton rojo riesgo arcgis">
+            <td class="ep"><span class="mono">https://services5.arcgis.com/A1ELWse9bRAi2JiV/arcgis/rest/services/</span><br />
+              <span class="mono">incendios_base · Boton_Rojo · riesgo_dissolve_point · Regiones</span></td>
+            <td class="desc">CONAF GEPRIF (ArcGIS público): incendios de la temporada en curso, pronóstico Botón Rojo, pronóstico de riesgo y polígonos regionales para atribución geográfica.</td>
+            <td><span class="pill waste">Sin clave</span> <span class="pill ok">Verificado</span></td>
+            <td><span class="pill hourly">Horaria</span></td>
+          </tr>
+          <tr data-search="nasa firms viirs noaa-20 focos calor sudamerica csv">
+            <td class="ep"><span class="mono">https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/</span><br />
+              <span class="mono">J1_VIIRS_C2_South_America_24h.csv · _7d.csv</span></td>
+            <td class="desc">NASA FIRMS – detecciones térmicas VIIRS NOAA-20 para Sudamérica (24 h y 7 días), filtradas a las 16 regiones de Chile. Datos abiertos sin API key.</td>
+            <td><span class="pill waste">Sin clave</span> <span class="pill ok">Verificado</span></td>
+            <td><span class="pill hourly">Horaria</span></td>
           </tr>
           <tr data-search="retc ckan sinader sidrep residuos mma datos abiertos">
             <td class="ep"><span class="mono">https://datosretc.mma.gob.cl/api/3/action/package_show?id={conjunto}</span></td>
@@ -634,9 +675,10 @@
       <ul>
         <li>Todos los endpoints estáticos son <b>GET</b> y se sirven con <code>Content-Type: application/json</code> desde GitHub Pages. Los navegadores los consultan con <code>cache: "no-store"</code>.</li>
         <li>Las rutas son relativas a la raíz del sitio; en local funcionan con <code>python -m http.server 8000</code> desde la raíz del repositorio (no uses <code>file://</code>).</li>
-        <li>Frecuencia de actualización: <code>update-water.yml</code> corre cada hora a los <code>:15 UTC</code> (trabajo en vivo) y el día 1 a las <code>04:30 UTC</code> (línea base mensual); <code>update-air.yml</code> corre cada hora a los <code>:25 UTC</code>; <code>update-residuos.yml</code> compila los datos del RETC el día 1 a las <code>05:10 UTC</code>; <code>update-cosechas.yml</code> corre cada hora a los <code>:40 UTC</code> (amenaza hídrica y gráficos) y el día 1 a las <code>07:00 UTC</code> (normativa, CIREN, agua, infraestructura, humedales y mapas). Los scripts de cosechas no reescriben JSON si el contenido no cambió. El monitor Mapocho se reconstruye en el mismo flujo de agua a partir de <code>water_quality_history.json</code> y solo actualiza <code>mapocho/data/</code> si cambia el contenido.</li>
+        <li>Frecuencia de actualización: <code>update-water.yml</code> corre cada hora a los <code>:15 UTC</code> (trabajo en vivo) y el día 1 a las <code>04:30 UTC</code> (línea base mensual); <code>update-air.yml</code> corre cada hora a los <code>:25 UTC</code>; <code>update-residuos.yml</code> compila los datos del RETC el día 1 a las <code>05:10 UTC</code>; <code>update-incendios.yml</code> corre cada hora a los <code>:50 UTC</code> (CONAF GEPRIF y NASA FIRMS, sin reescribir el JSON si no cambia); <code>update-cosechas.yml</code> corre cada hora a los <code>:40 UTC</code> (amenaza hídrica y gráficos) y el día 1 a las <code>07:00 UTC</code> (normativa, CIREN, agua, infraestructura, humedales y mapas). Los scripts de cosechas no reescriben JSON si el contenido no cambió. El monitor Mapocho se reconstruye en el mismo flujo de agua a partir de <code>water_quality_history.json</code> y solo actualiza <code>mapocho/data/</code> si cambia el contenido.</li>
         <li>Licencias y atribución: Zenodo 10.5281/zenodo.25573961 es CC-BY-4.0 (Galbán-Malagón, Pozo, Pérez-Matus, Chiang, Bahamonde, Rodríguez-Jorquera 2026); capas DGA/MOP (incluida «Cuencas de Chile») son datos abiertos del Estado de Chile; los ríos provienen de OpenStreetMap (© colaboradores de OpenStreetMap, ODbL); OpenAQ es CC-BY 4.0 por fuente. Ver <a href="../SOURCES.md">SOURCES.md</a>.</li>
         <li>Los valores censurados (<code>bajo_ld = 1</code>) son límites de reporte del laboratorio, no mediciones; el monitor los trata como vigilancia, no alerta.</li>
+        <li>El buscador de ciudades de todos los mapas usa <code>cities.json</code> (top 100 ciudades/comunas por población del Censo 2017, con coordenadas GeoNames/IDE-CONAF) y el helper compartido <code>map-search.js</code>; al elegir una ciudad el mapa se reenfoca y muestra su población.</li>
       </ul>
     </div>
   </div>
@@ -646,7 +688,8 @@
   Monitor Agua+Aire creado por Sergio Lucero (Quant.cl) ·
   <a href="../">Inicio</a> · <a href="../water_monitor/">Agua</a> ·
   <a href="../air_monitor/">Aire</a> · <a href="../residuos_monitor/">Residuos</a> ·
-  <a href="../mapocho/">Mapocho</a> · <a href="../cosechas/">Cosechas + Humedales</a>
+  <a href="../mapocho/">Mapocho</a> · <a href="../cosechas/">Cosechas + Humedales</a> ·
+  <a href="../incendios/">Incendios</a>
 </footer>
 
 <script>

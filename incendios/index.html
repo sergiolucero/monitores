@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OpenWAQ Incendios · Monitor de incendios forestales de Chile (CONAF + NASA FIRMS)</title>
+<link rel="icon" type="image/svg+xml" href="../logo-monitores.svg" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #faf5f2;
+    --panel: #ffffff;
+    --ink: #1f130c;
+    --muted: #78716c;
+    --line: #eadfd8;
+    --brand: #b91c1c;
+    --brand-dark: #7f1d1d;
+    --accent: #ea580c;
+    --amber: #d97706;
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 8px 24px rgba(15, 23, 42, .06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg); color: var(--ink); min-height: 100vh;
+  }
+  .credit-bar {
+    position: sticky; top: 0; z-index: 3000;
+    background: linear-gradient(90deg, #450a0a, #b91c1c, #d97706);
+    color: #fff; text-align: center;
+    font-size: 13px; font-weight: 700; letter-spacing: .2px;
+    padding: 7px 12px; box-shadow: 0 2px 8px rgba(15, 23, 42, .28);
+  }
+  .credit-bar a { color: #fde68a; text-decoration: none; }
+  .credit-bar a:hover { text-decoration: underline; }
+
+  header.topbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+    padding: 16px 20px; color: #fff;
+    background: linear-gradient(110deg, #450a0a 0%, #991b1b 55%, #ea580c 100%);
+    box-shadow: var(--shadow);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; margin-right: auto; }
+  .brand .mark {
+    width: 38px; height: 38px; border-radius: 12px; flex: none;
+    display: grid; place-items: center; font-size: 20px;
+    background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.3);
+  }
+  .brand h1 { font-size: 19px; margin: 0; font-weight: 800; letter-spacing: -.1px; }
+  .brand p { margin: 2px 0 0; font-size: 11.5px; opacity: .9; }
+  .nav-links { display: flex; flex-wrap: wrap; gap: 6px; }
+  .nav-links a {
+    color: #fff; text-decoration: none; font-size: 12px; font-weight: 600;
+    background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.22);
+    border-radius: 999px; padding: 5px 11px;
+  }
+  .nav-links a:hover { background: rgba(255,255,255,.24); }
+  .nav-links a.active { background: #fff; color: #7f1d1d; }
+  .sync { font-size: 11.5px; opacity: .92; text-align: right; line-height: 1.45; }
+  .sync b { font-size: 12.5px; }
+
+  main { width: 100%; max-width: 1240px; margin: 0 auto; padding: 16px 20px 34px; }
+  .err {
+    margin: 0 0 14px; padding: 12px 14px; border-radius: 10px;
+    background: #fff7ed; border: 1px solid #fdba74; color: #7c2d12;
+    font-size: 13px; display: none; line-height: 1.45;
+  }
+  .intro {
+    background: #fff; border: 1px solid var(--line); border-radius: 14px;
+    padding: 13px 16px; margin-bottom: 14px; box-shadow: var(--shadow);
+    font-size: 12.5px; color: #57534e; line-height: 1.55;
+  }
+  .intro b { color: #7f1d1d; }
+
+  .kpis {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px; margin-bottom: 16px;
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 12px 14px;
+    box-shadow: var(--shadow); min-width: 0;
+    border-top: 3px solid var(--kcolor, var(--brand));
+  }
+  .kpi .k-label {
+    font-size: 10px; text-transform: uppercase; letter-spacing: .5px;
+    color: var(--muted); font-weight: 800; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .kpi .k-value {
+    font-size: 22px; font-weight: 800; margin-top: 4px; line-height: 1.12;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    color: var(--kcolor, var(--ink));
+  }
+  .kpi .k-sub { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+  .kpi .k-sub b { color: #44403c; }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 16px 18px; margin-bottom: 16px;
+    box-shadow: var(--shadow);
+  }
+  .panel-head { margin-bottom: 12px; }
+  .panel-head h2 {
+    margin: 0 0 4px; font-size: 17px; display: flex; flex-wrap: wrap;
+    align-items: center; gap: 8px;
+  }
+  .panel-head p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .pill {
+    display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 8px;
+    border-radius: 999px; background: #fee2e2; color: #991b1b; white-space: nowrap;
+  }
+  .pill.amber { background: #fef3c7; color: #92400e; }
+  .pill.gray { background: #e7e5e4; color: #57534e; }
+  .pill.green { background: #dcfce7; color: #166534; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid-2 > .panel { margin-bottom: 0; }
+  .section-gap { margin-bottom: 16px; }
+
+  .chart-box { position: relative; height: 290px; min-width: 0; }
+  .chart-box.tall { height: 340px; }
+
+  .map-tools {
+    display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px;
+    font-size: 12px; color: #44403c;
+  }
+  .map-tools label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .map-wrap { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+  #map { height: 560px; width: 100%; background: #e7e5e4; }
+  .map-legend {
+    display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px;
+    font-size: 11.5px; color: #57534e;
+  }
+  .map-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .swatch { width: 11px; height: 11px; border-radius: 50%; display: inline-block; border: 1px solid rgba(15,23,42,.2); }
+
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th {
+    text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .5px;
+    color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line);
+    white-space: nowrap; font-weight: 800;
+  }
+  td { padding: 7px 8px; border-bottom: 1px solid #f1ebe7; vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  td .muted { color: var(--muted); font-size: 11px; }
+  .badge-estado {
+    display: inline-block; font-size: 10px; font-weight: 800;
+    border-radius: 999px; padding: 2px 7px; white-space: nowrap;
+  }
+  .estado-combate { background: #fee2e2; color: #991b1b; }
+  .estado-controlado { background: #fef3c7; color: #92400e; }
+  .estado-extinguido { background: #e7e5e4; color: #57534e; }
+
+  .note {
+    font-size: 12px; color: #57534e; line-height: 1.55;
+    background: #fafaf9; border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 12px; margin: 10px 0 0;
+  }
+  .note b { color: #44403c; }
+  .dl-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .dl-links a {
+    font-size: 12px; font-weight: 700; color: #7f1d1d;
+    background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px;
+    padding: 6px 10px; text-decoration: none;
+  }
+  .dl-links a:hover { background: #fee2e2; }
+  .sources-list { font-size: 12px; color: #57534e; line-height: 1.6; }
+  .sources-list a { color: #b91c1c; }
+  .sources-list li { margin-bottom: 4px; }
+
+  footer {
+    padding: 10px 20px 26px; text-align: center; font-size: 11.5px;
+    color: var(--muted); line-height: 1.5;
+  }
+  footer a { color: #b91c1c; }
+
+  @media (max-width: 1050px) {
+    .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 820px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    main { padding: 14px 14px 26px; }
+    .sync { text-align: left; }
+  }
+  @media (max-width: 560px) {
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kpi .k-value { font-size: 19px; }
+    #map { height: 420px; }
+    .brand h1 { font-size: 17px; }
+    .credit-bar { font-size: 11.5px; padding: 6px 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="credit-bar" role="banner" aria-label="Crédito">Monitor Agua+Aire+Residuos+Cosechas+Humedales+Incendios creado por Sergio Lucero (<a href="https://quant.cl" target="_blank" rel="noopener">Quant.cl</a>)</div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="mark">🔥</div>
+    <div>
+      <h1>Monitor de incendios forestales</h1>
+      <p>CONAF GEPRIF · Botón Rojo · pronóstico de riesgo · NASA FIRMS VIIRS</p>
+    </div>
+  </div>
+  <nav class="nav-links" aria-label="Navegación">
+    <a href="../">← Inicio</a>
+    <a href="../water_monitor/">Agua</a>
+    <a href="../air_monitor/">Aire</a>
+    <a href="../residuos_monitor/">Residuos</a>
+    <a href="../cosechas/">Cosechas + Humedales</a>
+    <a class="active" href="./">Incendios</a>
+    <a href="../endpoints/">Endpoints</a>
+    <a href="../ideas/">Ideas</a>
+  </nav>
+  <div class="sync">
+    Datos generados: <b id="updated">cargando…</b><br>
+    <span id="genNote"></span>
+  </div>
+</header>
+
+<main>
+  <div id="err" class="err" role="alert"></div>
+  <div class="intro">
+    <b>Monitoreo de incendios forestales</b> con la temporada oficial de CONAF GEPRIF
+    (<code>incendios_base</code>), el pronóstico <b>Botón Rojo</b>, el pronóstico de riesgo y los
+    focos de calor satelitales <b>NASA FIRMS VIIRS</b> de los últimos 7 días. Usa el buscador de
+    ciudades del mapa para enfocar las 100 localidades más pobladas de Chile.
+  </div>
+
+  <section class="kpis" id="kpis" aria-label="Indicadores clave"></section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Mapa nacional de incendios y focos de calor <span class="pill">Leaflet</span></h2>
+      <p>
+        Incendios de la temporada CONAF (color por estado, tamaño según hectáreas) y focos de
+        calor FIRMS (naranja = 24 h, amarillo = 7 días). Busca una ciudad en el mapa para reenfocar.
+      </p>
+    </div>
+    <div class="map-tools" aria-label="Capas del mapa">
+      <label><input type="checkbox" id="chkConafActive" checked /> CONAF activos / controlados</label>
+      <label><input type="checkbox" id="chkConafRest" /> CONAF extinguidos</label>
+      <label><input type="checkbox" id="chkFirms" checked /> FIRMS 7 días</label>
+      <label><input type="checkbox" id="chkFirms24" checked /> FIRMS 24 h</label>
+    </div>
+    <div class="map-wrap"><div id="map"></div></div>
+    <div class="map-legend">
+      <span><i class="swatch" style="background:#b91c1c"></i> En combate</span>
+      <span><i class="swatch" style="background:#f59e0b"></i> Controlado</span>
+      <span><i class="swatch" style="background:#78716c"></i> Extinguido</span>
+      <span><i class="swatch" style="background:#dc2626"></i> Foco FIRMS 24 h</span>
+      <span><i class="swatch" style="background:#fbbf24"></i> Foco FIRMS 7 días</span>
+      <span>Tamaño ∝ hectáreas (CONAF) o FRP (FIRMS)</span>
+    </div>
+  </section>
+
+  <section class="grid-2 section-gap">
+    <div class="panel">
+      <div class="panel-head"><h2>Incendios y hectáreas por mes</h2><p>Temporada CONAF en curso.</p></div>
+      <div class="chart-box"><canvas id="chConafMes"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Incendios por región</h2><p>Número de incendios registrados por CONAF.</p></div>
+      <div class="chart-box tall"><canvas id="chConafRegion"></canvas></div>
+    </div>
+  </section>
+
+  <section class="grid-2 section-gap">
+    <div class="panel">
+      <div class="panel-head"><h2>Comunas con más incendios</h2><p>Top 10 de la temporada, por número de eventos.</p></div>
+      <div class="chart-box"><canvas id="chConafComuna"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Estado y ámbito de los incendios</h2><p>CONAF vs. empresas y estado de control.</p></div>
+      <div class="chart-box"><canvas id="chConafEstado"></canvas></div>
+    </div>
+  </section>
+
+  <section class="grid-2 section-gap">
+    <div class="panel">
+      <div class="panel-head"><h2>Focos de calor FIRMS por día</h2><p>Detecciones VIIRS NOAA-20 dentro de Chile (últimos 7 días).</p></div>
+      <div class="chart-box"><canvas id="chFirmsDia"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Focos de calor FIRMS por región</h2><p>Últimos 7 días; un foco es una detección térmica satelital.</p></div>
+      <div class="chart-box tall"><canvas id="chFirmsRegion"></canvas></div>
+    </div>
+  </section>
+
+  <section class="grid-2 section-gap">
+    <div class="panel">
+      <div class="panel-head"><h2>Botón Rojo CONAF por fecha</h2><p>Comunas con pronóstico de Botón Rojo en los próximos días.</p></div>
+      <div class="chart-box"><canvas id="chBotonFecha"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Pronóstico de riesgo por región</h2><p>Superficie (ha) por nivel de riesgo, puntos CONAF agregados por región.</p></div>
+      <div class="chart-box tall"><canvas id="chRiskRegion"></canvas></div>
+    </div>
+  </section>
+
+  <section class="grid-2 section-gap">
+    <div class="panel">
+      <div class="panel-head"><h2>Mayores incendios de la temporada</h2><p>Ordenados por superficie CONAF (ha).</p></div>
+      <div class="tbl-wrap"><table id="tblTopFires"></table></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Comunas con más días de Botón Rojo</h2><p>Pronóstico CONAF; se muestran las 15 primeras.</p></div>
+      <div class="tbl-wrap"><table id="tblBoton"></table></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Fuentes, método y descargas</h2><p>Datos abiertos y límites de interpretación.</p></div>
+    <div class="grid-2">
+      <div>
+        <h3 style="font-size:13px;margin:0 0 8px">Fuentes</h3>
+        <ul class="sources-list" id="sourcesList"></ul>
+        <div class="dl-links">
+          <a href="data/incendios.json" target="_blank" rel="noopener">Descargar incendios.json</a>
+          <a href="../endpoints/">Ver catálogo de endpoints</a>
+          <a href="https://www.conaf.cl/incendios/situacion-actual-y-pronostico-de-incendios/" target="_blank" rel="noopener">CONAF · situación actual</a>
+          <a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank" rel="noopener">NASA FIRMS</a>
+        </div>
+        <div class="note">
+          <b>Reproducir:</b> <code>python incendios/scripts/fetch_incendios.py</code> y luego servir el
+          repositorio con <code>python -m http.server 8000</code>; abrir
+          <code>http://localhost:8000/incendios/</code>.
+        </div>
+      </div>
+      <div>
+        <h3 style="font-size:13px;margin:0 0 8px">Notas y límites</h3>
+        <ul class="sources-list" id="notesList"></ul>
+        <div class="note" id="datasetsNote"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Monitor de incendios · CONAF GEPRIF + NASA FIRMS · creado por Sergio Lucero
+  (<a href="https://quant.cl" target="_blank" rel="noopener">Quant.cl</a>) ·
+  <a href="../">Inicio</a> · <a href="../cosechas/">Cosechas + Humedales</a> ·
+  <a href="../endpoints/">Endpoints</a>
+</footer>
+
+<script src="../map-search.js"></script>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const nf = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 });
+  const nf1 = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
+  const nf2 = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 2 });
+  const fmtInt = (v) => nf.format(Number(v) || 0);
+  const fmt1 = (v) => nf1.format(Number(v) || 0);
+  const fmt2 = (v) => nf2.format(Number(v) || 0);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+  const fmtDate = (s) => {
+    if (!s) return "—";
+    const d = new Date(String(s).slice(0, 10) + "T12:00:00Z");
+    if (Number.isNaN(d.getTime())) return String(s);
+    return new Intl.DateTimeFormat("es-CL", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(d);
+  };
+  const fmtMonth = (s) => {
+    if (!s) return "";
+    const d = new Date(String(s).slice(0, 7) + "-01T12:00:00Z");
+    return new Intl.DateTimeFormat("es-CL", { month: "short", year: "numeric", timeZone: "UTC" }).format(d);
+  };
+  const statusColor = (e) => e === "En combate" ? "#b91c1c" : e === "Controlado" ? "#f59e0b" : "#78716c";
+  const statusClass = (e) => e === "En combate" ? "estado-combate" : e === "Controlado" ? "estado-controlado" : "estado-extinguido";
+  const state = { data: null, map: null, layers: {}, charts: {} };
+
+  function showErr(msg) {
+    const el = $("err");
+    if (!el) return;
+    el.textContent = msg;
+    el.style.display = "block";
+  }
+
+  function kpi(label, value, sub, color) {
+    return `<div class="kpi" style="--kcolor:${color}">
+      <div class="k-label">${esc(label)}</div>
+      <div class="k-value">${esc(value)}</div>
+      <div class="k-sub">${sub}</div>
+    </div>`;
+  }
+
+  function renderMeta(doc) {
+    const d = new Date(doc.generated_utc);
+    const ts = Number.isNaN(d.getTime()) ? doc.generated_utc : new Intl.DateTimeFormat("es-CL", {
+      day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+      hourCycle: "h23", timeZone: "America/Santiago",
+    }).format(d) + " (hora de Chile)";
+    $("updated").textContent = ts;
+    const c = doc.conaf || {};
+    $("genNote").textContent = `${fmtInt(c.total?.fires)} incendios CONAF · ${fmtInt(doc.firms?.total)} focos FIRMS 7d`;
+  }
+
+  function renderKpis(doc) {
+    const c = doc.conaf || {};
+    const t = c.total || {};
+    const b = doc.boton_rojo || {};
+    const f = doc.firms || {};
+    const r = doc.riesgo || {};
+    const activeFires = (c.fires || []).filter((x) => x.estado !== "Extinguido");
+    const activeHa = activeFires.reduce((s, x) => s + (Number(x.ha) || 0), 0);
+    const top = (c.top_fires || [])[0];
+    const veryHigh = (r.by_level || []).find((x) => x.value === 4) || { n: 0, sup_ha: 0 };
+    const html = [
+      kpi("Incendios temporada", fmtInt(t.fires),
+        `Temporada <b>${esc(c.season || "en curso")}</b> · ${fmt1(t.hectares)} ha`, "#b91c1c"),
+      kpi("En combate / controlado", `${fmtInt(t.en_combate)} / ${fmtInt(t.controlado)}`,
+        `<b>${fmt1(activeHa)} ha</b> activas · ${fmtInt(t.conaf)} CONAF · ${fmtInt(t.empresa)} empresa`, "#dc2626"),
+      kpi("Hectáreas temporada", `${fmt1(t.hectares)} ha`,
+        top ? `Mayor: <b>${esc(top.nombre)}</b> (${fmt1(top.ha)} ha)` : "Sin incendios registrados", "#d97706"),
+      kpi("Focos de calor FIRMS 7d", fmtInt(f.total),
+        `<b>${fmtInt(f.last_24h)}</b> en 24 h · FRP máx. ${fmt1(f.max_frp)} MW`, "#ea580c"),
+      kpi("Comunas con Botón Rojo", fmtInt(b.n_communes),
+        `${fmtInt(b.n_records)} registros · ${(b.dates || []).length} días de pronóstico`, "#b45309"),
+      kpi("Riesgo muy alto", fmtInt(veryHigh.n),
+        `${fmtInt(veryHigh.sup_ha)} ha pronosticadas · ${fmtInt(r.n)} puntos CONAF`, "#991b1b"),
+    ].join("");
+    $("kpis").innerHTML = html;
+  }
+
+  function renderMap(doc) {
+    if (typeof L === "undefined") return;
+    const map = L.map("map", { preferCanvas: true, scrollWheelZoom: false, minZoom: 4, maxZoom: 13 });
+    state.map = map;
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 19, maxNativeZoom: 16,
+      attribution: "Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors",
+    }).addTo(map);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 19, maxNativeZoom: 16, attribution: "",
+    }).addTo(map);
+    L.control.scale({ imperial: false }).addTo(map);
+    map.fitBounds([[-56.5, -76.0], [-17.0, -66.0]], { padding: [10, 10] });
+    if (window.OpenWAQ) window.OpenWAQ.addCitySearch(map);
+
+    const renderer = L.canvas({ padding: 0.5 });
+    const activeGroup = L.layerGroup();
+    const restGroup = L.layerGroup();
+    (doc.conaf.fires || []).forEach((f) => {
+      if (f.lat == null || f.lon == null) return;
+      const active = f.estado !== "Extinguido";
+      const radius = active
+        ? Math.max(5, Math.min(18, 4 + Math.sqrt(Math.max(0, f.ha || 0)) * 1.3))
+        : Math.max(3, Math.min(10, 2 + Math.sqrt(Math.max(0, f.ha || 0)) * 0.8));
+      const m = L.circleMarker([f.lat, f.lon], {
+        renderer, radius,
+        color: "#ffffff", weight: active ? 1.6 : 0.8,
+        fillColor: statusColor(f.estado), fillOpacity: active ? 0.95 : 0.55,
+      });
+      m.bindPopup(
+        `<b>${esc(f.nombre)}</b><br>` +
+        `<span class="badge-estado ${statusClass(f.estado)}">${esc(f.estado)}</span> · ${fmt2(f.ha)} ha<br>` +
+        `${esc(f.comuna || "—")}, ${esc(f.region || "—")}<br>` +
+        `Inicio: ${esc(fmtDate(f.inicio))}` +
+        (f.control ? `<br>Control: ${esc(fmtDate(f.control))}` : "") +
+        (f.extincion ? `<br>Extinción: ${esc(fmtDate(f.extincion))}` : "") +
+        (f.ambito ? `<br>Ámbito: ${esc(f.ambito)}` : "") +
+        (f.snaspe ? `<br>SNASPE: ${esc(f.snaspe)}` : "")
+      );
+      m.addTo(active ? activeGroup : restGroup);
+    });
+    state.layers.conafActive = activeGroup;
+    state.layers.conafRest = restGroup;
+    activeGroup.addTo(map);
+
+    const firms7 = L.layerGroup();
+    const firms24 = L.layerGroup();
+    (doc.firms.hotspots || []).forEach((h) => {
+      const radius = Math.max(2.8, Math.min(11, 2.2 + Math.sqrt(Math.max(0, h.frp || 0)) * 0.85));
+      const common = {
+        renderer, radius,
+        color: "#ffffff", weight: 1,
+        fillColor: h.recent ? "#dc2626" : "#fbbf24",
+        fillOpacity: h.confidence === "low" ? 0.62 : 0.9,
+      };
+      const popup =
+        `<b>Foco de calor FIRMS</b><br>` +
+        `${esc(h.region || "—")} · ${esc(fmtDate(h.date))} ${esc(h.time || "")} UTC<br>` +
+        `FRP: <b>${fmt2(h.frp)} MW</b> · Confianza: ${esc(h.confidence || "—")}<br>` +
+        `Satélite: ${esc(h.sat || "—")} · ${h.daynight === "D" ? "día" : "noche"}${h.recent ? " · últimas 24 h" : ""}`;
+      L.circleMarker([h.lat, h.lon], common).bindPopup(popup).addTo(firms7);
+      if (h.recent) {
+        L.circleMarker([h.lat, h.lon], {
+          renderer, radius: radius + 1.2, color: "#ffffff", weight: 1.4,
+          fillColor: "#dc2626", fillOpacity: 0.95,
+        }).bindPopup(popup).addTo(firms24);
+      }
+    });
+    state.layers.firms7 = firms7;
+    state.layers.firms24 = firms24;
+    firms7.addTo(map);
+    firms24.addTo(map);
+
+    const bind = (id, key) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener("change", (e) => {
+        if (!state.map || !state.layers[key]) return;
+        if (e.target.checked) state.layers[key].addTo(state.map);
+        else state.map.removeLayer(state.layers[key]);
+      });
+    };
+    bind("chkConafActive", "conafActive");
+    bind("chkConafRest", "conafRest");
+    bind("chkFirms", "firms7");
+    bind("chkFirms24", "firms24");
+    setTimeout(() => map.invalidateSize(), 150);
+  }
+
+  function makeChart(id, config) {
+    const canvas = $(id);
+    if (!canvas || typeof Chart === "undefined") return;
+    if (state.charts[id]) state.charts[id].destroy();
+    state.charts[id] = new Chart(canvas, config);
+  }
+
+  const baseOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } },
+  };
+
+  function renderCharts(doc) {
+    const c = doc.conaf || {};
+    const f = doc.firms || {};
+    const b = doc.boton_rojo || {};
+    const r = doc.riesgo || {};
+
+    // 1. incendios y hectáreas por mes
+    const months = c.by_month || [];
+    makeChart("chConafMes", {
+      type: "bar",
+      data: {
+        labels: months.map((m) => fmtMonth(m.month)),
+        datasets: [
+          {
+            label: "Incendios", data: months.map((m) => m.fires),
+            backgroundColor: "#dc2626", borderRadius: 4, yAxisID: "y",
+          },
+          {
+            label: "Hectáreas", data: months.map((m) => m.ha),
+            type: "line", borderColor: "#d97706", backgroundColor: "#d97706",
+            borderWidth: 2, pointRadius: 3, tension: 0.25, yAxisID: "y1",
+          },
+        ],
+      },
+      options: {
+        ...baseOptions,
+        plugins: {
+          ...baseOptions.plugins,
+          tooltip: { callbacks: { label: (ctx) => ctx.datasetIndex === 0 ? `${fmtInt(ctx.raw)} incendios` : `${fmt1(ctx.raw)} ha` } },
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+          y: { beginAtZero: true, title: { display: true, text: "Incendios" }, ticks: { precision: 0 } },
+          y1: { beginAtZero: true, position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "Hectáreas" } },
+        },
+      },
+    });
+
+    // 2. incendios por región
+    const regs = (c.by_region || []).slice(0, 16);
+    makeChart("chConafRegion", {
+      type: "bar",
+      data: {
+        labels: regs.map((x) => x.region),
+        datasets: [{ label: "Incendios", data: regs.map((x) => x.fires), backgroundColor: "#b91c1c", borderRadius: 4 }],
+      },
+      options: {
+        ...baseOptions,
+        indexAxis: "y",
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: (ctx) => `${fmtInt(ctx.raw)} incendios · ${fmt1(regs[ctx.dataIndex].ha)} ha` } },
+        },
+        scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false }, ticks: { font: { size: 10 } } } },
+      },
+    });
+
+    // 3. top comunas
+    const coms = (c.by_commune || []).slice(0, 10);
+    makeChart("chConafComuna", {
+      type: "bar",
+      data: {
+        labels: coms.map((x) => `${x.comuna} (${x.region})`),
+        datasets: [{ label: "Incendios", data: coms.map((x) => x.fires), backgroundColor: "#dc2626", borderRadius: 4 }],
+      },
+      options: {
+        ...baseOptions,
+        indexAxis: "y",
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: (ctx) => `${fmtInt(ctx.raw)} incendios · ${fmt1(coms[ctx.dataIndex].ha)} ha` } },
+        },
+        scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false }, ticks: { font: { size: 10 } } } },
+      },
+    });
+
+    // 4. estado / ámbito doughnut
+    const statuses = (c.by_status || []);
+    const ambitos = (c.by_ambito || []);
+    makeChart("chConafEstado", {
+      type: "doughnut",
+      data: {
+        labels: [...statuses.map((x) => x.estado), ...ambitos.map((x) => x.ambito)],
+        datasets: [{
+          data: [...statuses.map((x) => x.fires), ...ambitos.map((x) => x.fires)],
+          backgroundColor: [
+            ...statuses.map((x) => statusColor(x.estado)),
+            ...ambitos.map((x) => x.ambito === "CONAF" ? "#f97316" : "#0ea5e9"),
+          ],
+          borderColor: "#fff", borderWidth: 2,
+        }],
+      },
+      options: {
+        ...baseOptions,
+        cutout: "55%",
+        plugins: {
+          legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } },
+          tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${fmtInt(ctx.raw)} (${fmt1((ctx.raw / (c.total?.fires || 1)) * 100)}%)` } },
+        },
+      },
+    });
+
+    // 5. FIRMS por día
+    const fdays = (f.by_date || []);
+    makeChart("chFirmsDia", {
+      type: "bar",
+      data: {
+        labels: fdays.map((x) => fmtDate(x.date)),
+        datasets: [{ label: "Focos de calor", data: fdays.map((x) => x.n), backgroundColor: "#f59e0b", borderRadius: 4 }],
+      },
+      options: {
+        ...baseOptions,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: (ctx) => `${fmtInt(ctx.raw)} focos` } },
+        },
+        scales: { x: { grid: { display: false }, ticks: { font: { size: 10 } } }, y: { beginAtZero: true, ticks: { precision: 0 } } },
+      },
+    });
+
+    // 6. FIRMS por región
+    const fregs = (f.by_region || []).slice(0, 16);
+    makeChart("chFirmsRegion", {
+      type: "bar",
+      data: {
+        labels: fregs.map((x) => x.region),
+        datasets: [{ label: "Focos de calor", data: fregs.map((x) => x.n), backgroundColor: "#ea580c", borderRadius: 4 }],
+      },
+      options: {
+        ...baseOptions,
+        indexAxis: "y",
+        plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false }, ticks: { font: { size: 10 } } } },
+      },
+    });
+
+    // 7. Botón Rojo por fecha
+    const bdates = (b.by_date || []);
+    makeChart("chBotonFecha", {
+      type: "bar",
+      data: {
+        labels: bdates.map((x) => fmtDate(x.date)),
+        datasets: [{ label: "Comunas con Botón Rojo", data: bdates.map((x) => x.communes), backgroundColor: "#d97706", borderRadius: 4 }],
+      },
+      options: {
+        ...baseOptions,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: (ctx) => `${fmtInt(bdates[ctx.dataIndex].communes)} comunas · ${fmtInt(bdates[ctx.dataIndex].records)} registros` } },
+        },
+        scales: { x: { grid: { display: false }, ticks: { font: { size: 10 } } }, y: { beginAtZero: true, ticks: { precision: 0 } } },
+      },
+    });
+
+    // 8. riesgo por región apilado (ha)
+    const rregs = (r.by_region || []);
+    const riskDefs = [
+      ["nulo", "Nulo", "#94a3b8"],
+      ["bajo", "Bajo", "#22c55e"],
+      ["medio", "Medio", "#facc15"],
+      ["alto", "Alto", "#f97316"],
+      ["muy_alto", "Muy alto", "#b91c1c"],
+    ];
+    makeChart("chRiskRegion", {
+      type: "bar",
+      data: {
+        labels: rregs.map((x) => x.region),
+        datasets: riskDefs.map(([key, label, color]) => ({
+          label, data: rregs.map((x) => x[key] || 0), backgroundColor: color,
+        })),
+      },
+      options: {
+        ...baseOptions,
+        plugins: {
+          ...baseOptions.plugins,
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `${ctx.dataset.label}: ${fmt1(ctx.raw)} ha`,
+            },
+          },
+        },
+        scales: {
+          x: { stacked: true, grid: { display: false }, ticks: { font: { size: 9 }, maxRotation: 55, minRotation: 45 } },
+          y: { stacked: true, beginAtZero: true, title: { display: true, text: "Superficie (ha)" } },
+        },
+      },
+    });
+  }
+
+  function renderTables(doc) {
+    const top = doc.conaf.top_fires || [];
+    $("tblTopFires").innerHTML =
+      `<thead><tr><th>#</th><th>Incendio</th><th>Región</th><th>Comuna</th><th>Estado</th><th class="num">ha</th><th>Inicio</th></tr></thead><tbody>` +
+      top.map((f, i) => `<tr>
+        <td>${i + 1}</td>
+        <td><b>${esc(f.nombre)}</b>${f.ambito ? `<br><span class="muted">${esc(f.ambito)}${f.snaspe ? " · " + esc(f.snaspe) : ""}</span>` : ""}</td>
+        <td>${esc(f.region)}</td>
+        <td>${esc(f.comuna || "—")}</td>
+        <td><span class="badge-estado ${statusClass(f.estado)}">${esc(f.estado)}</span></td>
+        <td class="num">${fmt1(f.ha)}</td>
+        <td>${esc(fmtDate(f.inicio))}</td>
+      </tr>`).join("") + `</tbody>`;
+
+    const boton = (doc.boton_rojo.top_communes || []).slice(0, 15);
+    $("tblBoton").innerHTML =
+      `<thead><tr><th>#</th><th>Comuna</th><th>Región</th><th class="num">Registros</th><th class="num">Días</th><th class="num">Máx. horas</th></tr></thead><tbody>` +
+      boton.map((x, i) => `<tr>
+        <td>${i + 1}</td>
+        <td><b>${esc(x.comuna)}</b></td>
+        <td>${esc(x.region)}</td>
+        <td class="num">${fmtInt(x.records)}</td>
+        <td class="num">${fmtInt(x.days)}</td>
+        <td class="num">${fmtInt(x.max_horas)}</td>
+      </tr>`).join("") + `</tbody>`;
+  }
+
+  function renderSources(doc) {
+    $("sourcesList").innerHTML = (doc.sources || []).map((s) => {
+      const url = s.url ? ` <a href="${esc(s.url)}" target="_blank" rel="noopener">ver servicio</a>` : "";
+      return `<li><b>${esc(s.name)}</b>${url}<br><span class="muted">${esc(s.license || "")}</span></li>`;
+    }).join("");
+    $("notesList").innerHTML = (doc.notes || []).map((n) => `<li>${esc(n)}</li>`).join("");
+    $("datasetsNote").innerHTML =
+      `<b>Archivo publicado:</b> <code>incendios/data/incendios.json</code> · ` +
+      `${fmtInt((doc.conaf.fires || []).length)} incendios CONAF · ` +
+      `${fmtInt((doc.firms.hotspots || []).length)} focos FIRMS 7d · ` +
+      `${fmtInt((doc.boton_rojo.top_communes || []).length)} comunas destacadas en Botón Rojo.`;
+  }
+
+  async function init() {
+    try {
+      const r = await fetch("data/incendios.json", { cache: "no-store" });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const doc = await r.json();
+      state.data = doc;
+      renderMeta(doc);
+      renderKpis(doc);
+      renderMap(doc);
+      renderCharts(doc);
+      renderTables(doc);
+      renderSources(doc);
+    } catch (err) {
+      console.error(err);
+      showErr(`No se pudieron cargar los datos de incendios (${err.message}). Sirve el repositorio con python -m http.server 8000 y abre /incendios/.`);
+    }
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+</script>
+</body>
+</html>

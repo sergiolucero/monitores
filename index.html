@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>OpenWAQ Chile · Monitores en vivo de Agua, Aire y Residuos</title>
+<title>OpenWAQ Chile · Monitores en vivo de Agua, Aire, Residuos e Incendios</title>
 <style>
   :root {
     --bg: #f4f7fa; --panel: #fff; --ink: #0f172a; --muted: #64748b;
@@ -46,6 +46,7 @@
   }
   main { flex: 1; width: 100%; max-width: 1040px; margin: -26px auto 0; padding: 0 24px 30px; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .cards.single { grid-template-columns: minmax(0, 360px); }
   .card {
     display: flex; flex-direction: column; background: var(--panel);
     border-radius: 16px; border: 1px solid var(--line); overflow: hidden;
@@ -60,6 +61,7 @@
   .mapocho .card-top { background: linear-gradient(100deg, #0b3d6b, #0891b2); }
   .waste .card-top { background: linear-gradient(100deg, #134e4a, #0f766e 55%, #d97706); }
   .future .card-top { background: linear-gradient(100deg, #2e1065, #7c3aed); }
+  .fire .card-top { background: linear-gradient(100deg, #450a0a, #b91c1c 60%, #ea580c); }
   .home-section { margin-top: 28px; }
   .home-section:first-of-type { margin-top: 0; }
   .home-section-head {
@@ -109,6 +111,7 @@
   }
   .air .go { color: var(--air); }
   .waste .go { color: #0f766e; }
+  .fire .go { color: #b91c1c; }
   .meta { font-size: 11px; color: var(--muted); }
   .section-title { margin: 28px 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .9px; color: var(--muted); }
   .how {
@@ -183,29 +186,31 @@
 </style>
 </head>
 <body>
-<div class="credit-bar" role="banner" aria-label="Crédito">Monitor Agua+Aire creado por Sergio Lucero (<a href="https://quant.cl" target="_blank" rel="noopener">Quant.cl</a>)</div>
+<div class="credit-bar" role="banner" aria-label="Crédito">Monitor Agua+Aire+Residuos+Cosechas+Humedales+Incendios creado por Sergio Lucero (<a href="https://quant.cl" target="_blank" rel="noopener">Quant.cl</a>)</div>
 
 <header>
   <div class="wrap">
     <div class="eyebrow">OpenWAQ Chile</div>
     <div class="title-row">
       <img class="title-logo" src="logo-monitores.svg" alt="" aria-hidden="true">
-      <h1>Monitores en vivo de Agua, Aire y Residuos</h1>
+      <h1>Monitores en vivo de Agua, Aire, Residuos e Incendios</h1>
       <img class="title-logo" src="logo-monitores.svg" alt="" aria-hidden="true">
     </div>
     <p>
       Monitores construidos sobre datos abiertos oficiales de Chile. Actualización automatizada
       de forma horaria; ejecuciones mensuales reconstruyen las
       líneas base validadas y compilan los datos anuales de residuos del RETC. Vistas por
-      defecto: Santiago de Chile — cuenca Maipo–Mapocho, la red nacional de aire SINCA y el
-      registro nacional de residuos (municipales, industriales, peligrosos y lodos).
+      defecto: Santiago de Chile — cuenca Maipo–Mapocho, la red nacional de aire SINCA, el
+      registro nacional de residuos (municipales, industriales, peligrosos y lodos) y el
+      monitoreo de incendios forestales CONAF + NASA FIRMS.
     </p>
     <div class="badges">
-      <span class="badge">DGA · SINCA · SMA · RETC/SINADER · OpenAQ · Zenodo CC-BY-4.0</span>
-      <a class="badge" href="endpoints/" style="text-decoration:none;color:#fff">📡 Endpoints de datos</a>
-      <a class="badge" href="mapocho/" style="text-decoration:none;color:#fff">🌊 Monitor Mapocho</a>
-      <a class="badge" href="residuos_monitor/" style="text-decoration:none;color:#fff">♻️ Monitor de residuos</a>
+      <span class="badge">DGA · SINCA · SMA · RETC · CONAF · NASA FIRMS</span>
+      <a class="badge" href="endpoints/" style="text-decoration:none;color:#fff">📡 Endpoints</a>
+      <a class="badge" href="mapocho/" style="text-decoration:none;color:#fff">🌊 Mapocho</a>
+      <a class="badge" href="residuos_monitor/" style="text-decoration:none;color:#fff">♻️ Residuos</a>
       <a class="badge" href="endpoints/cosechas/" style="text-decoration:none;color:#fff">🌱 Cosechas + Humedales</a>
+      <a class="badge" href="incendios/" style="text-decoration:none;color:#fff">🔥 Incendios</a>
       <a class="badge" href="dataflow/" style="text-decoration:none;color:#fff">🔄 Flujo de datos</a>
       <a class="badge" href="ideas/" style="text-decoration:none;color:#fff">💡 Ideas</a>
       <a class="badge" href="test/" style="text-decoration:none;color:#fff">🧪 Ideas en revisión</a>
@@ -377,6 +382,39 @@
     </div>
   </section>
 
+  <section class="home-section" aria-labelledby="sec-fuego">
+    <div class="home-section-head">
+      <h2 id="sec-fuego">3 · Incendios forestales</h2>
+      <span>CONAF GEPRIF · Botón Rojo · NASA FIRMS</span>
+    </div>
+    <div class="cards single">
+    <a class="card fire" href="incendios/">
+      <div class="card-top">
+        <div class="card-icon">🔥</div>
+        <div>
+          <h2>Monitor de Incendios</h2>
+          <p>CONAF GEPRIF · Botón Rojo · NASA FIRMS VIIRS</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="stat-row" id="fireStats">
+          <div class="stat"><div class="l">Incendios</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">En combate</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Focos FIRMS 7d</div><div class="v">…</div></div>
+        </div>
+        <p class="desc">
+          Incendios de la temporada oficial de CONAF GEPRIF con estado, superficie y ubicación;
+          pronóstico Botón Rojo y de riesgo; y focos de calor satelitales NASA FIRMS VIIRS de
+          24 horas y 7 días, con mapa nacional, buscador de ciudades y gráficos por región,
+          comuna y fecha.
+        </p>
+        <div class="meta" id="fireMeta">cargando…</div>
+        <span class="go">Abrir monitor de incendios →</span>
+      </div>
+    </a>
+    </div>
+  </section>
+
   <div class="err" id="err"></div>
 
   <h2 class="section-title">Mayores alertas activas</h2>
@@ -396,7 +434,7 @@
   <div class="how">
     <div class="step">
       <b>1 · Descarga horaria en vivo</b>
-      <span><code>update-water.yml</code> obtiene alertas hidrométricas DGA, embalses y catálogos de estaciones; <code>update-air.yml</code> obtiene la red nacional SINCA y el contraste opcional OpenAQ.</span>
+      <span><code>update-water.yml</code> obtiene alertas hidrométricas DGA, embalses y catálogos de estaciones; <code>update-air.yml</code> obtiene la red nacional SINCA y el contraste opcional OpenAQ; <code>update-incendios.yml</code> actualiza CONAF GEPRIF, Botón Rojo, riesgo y focos NASA FIRMS.</span>
     </div>
     <div class="step">
       <b>2 · JSON estático y alertas</b>
@@ -415,6 +453,7 @@
   Datos de aire: <a href="https://sinca.mma.gob.cl/" target="_blank" rel="noopener">SINCA</a> (MMA Chile);
   contraste opcional: <a href="https://openaq.org/" target="_blank" rel="noopener">OpenAQ</a>.
   Datos de residuos: <a href="https://datosretc.mma.gob.cl/" target="_blank" rel="noopener">RETC / SINADER / SIDREP</a> (MMA Chile).
+  Datos de incendios: <a href="https://www.conaf.cl/incendios/situacion-actual-y-pronostico-de-incendios/" target="_blank" rel="noopener">CONAF GEPRIF</a> y <a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank" rel="noopener">NASA FIRMS</a>.
   Los indicadores son informativos; para decisiones de cumplimiento consulta los servicios oficiales.
 </footer>
 
@@ -601,9 +640,10 @@
       load("water_monitor/data/alerts.json"),
       load("air_monitor/data/air.json"),
       load("air_monitor/data/openaq.json").catch(() => null),
-      load("residuos_monitor/data/residuos.json")
+      load("residuos_monitor/data/residuos.json"),
+      load("incendios/data/incendios.json")
     ]);
-    const [w, wa, a, oa, rz] = results;
+    const [w, wa, a, oa, rz, fi] = results;
     const waterDoc = w.status === "fulfilled" ? w.value : null;
     const waterAlertsDoc = wa.status === "fulfilled" ? wa.value : null;
     let waterF = null;
@@ -669,6 +709,23 @@
       document.getElementById("wasteMeta").textContent = "compilado de residuos no disponible";
     }
 
+    if (fi && fi.status === "fulfilled" && fi.value) {
+      const d = fi.value, c = d.conaf || {}, t = c.total || {}, f = d.firms || {};
+      const active = Number(t.en_combate || 0) + Number(t.controlado || 0);
+      const fmtInt = (v) => Number(v || 0).toLocaleString("es-CL");
+      document.getElementById("fireStats").innerHTML =
+        stat("Incendios", fmtInt(t.fires)) +
+        stat("En combate", `${Number(t.en_combate || 0)} / ${Number(t.controlado || 0)}`,
+             Number(t.en_combate || 0) > 0 ? "alert" : (active > 0 ? "watch" : "ok")) +
+        stat("Focos FIRMS 7d", fmtInt(f.total), Number(f.last_24h || 0) > 0 ? "watch" : "ok");
+      document.getElementById("fireMeta").textContent =
+        `Datos CONAF al ${fmtChile(d.generated_utc)} (hora de Chile) · ` +
+        `${Number(t.hectares || 0).toLocaleString("es-CL", { maximumFractionDigits: 0 })} ha · ` +
+        `${Number(f.last_24h || 0)} focos FIRMS en 24 h`;
+    } else {
+      document.getElementById("fireMeta").textContent = "datos de incendios no disponibles";
+    }
+
     const waterAlertCtx = (x) => {
       const cid = x && x.city;
       const ck = cid && waterAlertsDoc && waterAlertsDoc.cities ? waterAlertsDoc.cities[cid] : null;
@@ -714,7 +771,7 @@
         : undefined
     });
 
-    const stamps = [w, a, oa, rz]
+    const stamps = [w, a, oa, rz, fi]
       .filter((r) => r.status === "fulfilled" && r.value && r.value.generated_utc)
       .map((r) => r.value.generated_utc)
       .filter((t) => !Number.isNaN(new Date(t).getTime()))

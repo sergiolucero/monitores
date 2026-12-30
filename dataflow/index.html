@@ -106,6 +106,8 @@
   .lane.water-live .lane-head { background: linear-gradient(90deg, #f0f8ff, #f8fbff); border-left: 4px solid var(--water); }
   .lane.air .lane-head { background: linear-gradient(90deg, #ecfeff, #f8fbff); border-left: 4px solid var(--air); }
   .lane.water-baseline .lane-head { background: linear-gradient(90deg, #fefce8, #f8fbff); border-left: 4px solid #ca8a04; }
+  .lane.fire .lane-head { background: linear-gradient(90deg, #fef2f2, #fff7ed); border-left: 4px solid #b91c1c; }
+  .lane.fire .cron-badge { background: #fee2e2; color: #991b1b; }
   .lane-head h3 { margin: 0; font-size: 14px; }
   .lane-head .desc { font-size: 11.5px; color: var(--muted); }
   .wf-badge {
@@ -239,20 +241,22 @@
 </head>
 <body>
 <div class="credit-bar" role="banner" aria-label="Crédito">
-  Monitor Agua+Aire creado por <a href="https://quant.cl" target="_blank" rel="noopener">Sergio Lucero (Quant.cl)</a>
+  Monitor Agua+Aire+Residuos+Cosechas+Humedales+Incendios creado por <a href="https://quant.cl" target="_blank" rel="noopener">Sergio Lucero (Quant.cl)</a>
 </div>
 
 <header>
   <div class="wrap">
     <div class="eyebrow">OpenWAQ Chile</div>
     <h1>Flujo de datos</h1>
-    <p>Cómo se refrescan, procesan y almacenan los datos de agua, aire y residuos: fuentes abiertas → GitHub Actions → scripts Python → JSON/GeoJSON versionados en git (+ DuckDB local para la línea base) → GitHub Pages → navegador.</p>
+    <p>Cómo se refrescan, procesan y almacenan los datos de agua, aire, residuos, cosechas/humedales e incendios: fuentes abiertas → GitHub Actions → scripts Python → JSON/GeoJSON versionados en git (+ DuckDB local para la línea base) → GitHub Pages → navegador.</p>
     <div class="nav-links">
       <a href="../">Inicio</a>
       <a href="../water_monitor/">Monitor de agua</a>
       <a href="../air_monitor/">Monitor de aire</a>
       <a href="../residuos_monitor/">Monitor de residuos</a>
       <a href="../mapocho/">Monitor Mapocho</a>
+      <a href="../cosechas/">Cosechas + Humedales</a>
+      <a href="../incendios/">Monitor de Incendios</a>
       <a href="../endpoints/">Endpoints</a>
       <a href="../ideas/">Ideas</a>
       <a href="../test/">Ideas en revisión</a>
@@ -269,13 +273,13 @@
       <div class="pnode">
         <span class="ico" aria-hidden="true">🌐</span>
         <b>Fuentes abiertas</b>
-        <small>SINCA · DGA/MOP · Zenodo · OpenAQ · RETC/SINADER · OpenStreetMap</small>
+        <small>SINCA · DGA/MOP · Zenodo · OpenAQ · RETC/SINADER · CONAF GEPRIF · NASA FIRMS · OpenStreetMap</small>
       </div>
       <div class="parrow" aria-hidden="true">→</div>
       <div class="pnode gha">
         <img class="logo gha" src="github-actions.svg" alt="Logo de GitHub Actions" />
         <b>GitHub Actions</b>
-        <small>Cron horario (:15 agua, :25 aire) y mensual (día 1; residuos 05:10 UTC)</small>
+        <small>Cron horario (:15 agua, :25 aire, :40 cosechas, :50 incendios) y mensual (día 1; residuos 05:10 UTC)</small>
       </div>
       <div class="parrow" aria-hidden="true">→</div>
       <div class="pnode">
@@ -302,14 +306,15 @@
         <button type="button" class="active" data-lane="all" aria-pressed="true">Todos</button>
         <button type="button" data-lane="water-live" aria-pressed="false">Agua en vivo</button>
         <button type="button" data-lane="air" aria-pressed="false">Aire</button>
+        <button type="button" data-lane="fire" aria-pressed="false">Incendios</button>
         <button type="button" data-lane="water-baseline" aria-pressed="false">Línea base mensual</button>
       </span>
     </div>
   </section>
 
   <section class="panel">
-    <h2>Tres flujos, dos cadencias</h2>
-    <p class="sub">Definidos en <code>.github/workflows/update-water.yml</code> y <code>.github/workflows/update-air.yml</code>. Cada uno corre en un runner de GitHub Actions, hace commit solo si hay cambios y empuja a <code>main</code>.</p>
+    <h2>Cuatro flujos, tres cadencias</h2>
+    <p class="sub">Definidos en <code>.github/workflows/update-water.yml</code>, <code>update-air.yml</code>, <code>update-cosechas.yml</code>, <code>update-residuos.yml</code> y <code>update-incendios.yml</code>. Cada uno corre en un runner de GitHub Actions, hace commit solo si hay cambios y empuja a <code>main</code>.</p>
 
     <div class="lanes">
       <article class="lane water-live" data-lane="water-live">
@@ -391,6 +396,45 @@
             <div class="step-k">3 · commit &amp; push</div>
             <div class="step-t">Commit condicional a <code>main</code></div>
             <p>Confirma cambios en <code>air.json</code> y <code>openaq.json</code> con <code>chore(aire): actualización horaria SINCA / OpenAQ</code> y dispara la publicación.</p>
+            <div class="outs">
+              <span class="out-pill">GitHub Pages publica</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lane fire" data-lane="fire">
+        <div class="lane-head">
+          <h3>🔥 Incendios forestales</h3>
+          <span class="cron-badge">⏱ cada hora · cron 50 * * * *</span>
+          <span class="wf-badge"><img src="github-actions.svg" alt="" aria-hidden="true" /> update-incendios.yml</span>
+        </div>
+        <div class="lane-body">
+          <div class="step">
+            <div class="step-k">1 · CONAF</div>
+            <div class="step-t"><code>incendios/scripts/fetch_incendios.py</code></div>
+            <p>Consulta los servicios ArcGIS públicos de CONAF GEPRIF: incendios de la temporada (<code>incendios_base</code>), pronóstico Botón Rojo (<code>Boton_Rojo</code>), riesgo (<code>riesgo_dissolve_point</code>) y regiones para atribuir focos.</p>
+            <div class="outs">
+              <span class="out-pill">CONAF temporada</span>
+              <span class="out-pill">Botón Rojo</span>
+              <span class="out-pill">riesgo por región</span>
+            </div>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="step">
+            <div class="step-k">2 · NASA FIRMS</div>
+            <div class="step-t"><code>VIIRS NOAA-20 · South America 24 h / 7d</code></div>
+            <p>Descarga los CSV abiertos de focos de calor, los filtra a las 16 regiones de Chile y marca los de las últimas 24 horas.</p>
+            <div class="outs">
+              <span class="out-pill">focos 7d</span>
+              <span class="out-pill">focos 24 h</span>
+            </div>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="step commit">
+            <div class="step-k">3 · commit &amp; push</div>
+            <div class="step-t">Commit condicional a <code>main</code></div>
+            <p>Escribe <code>incendios/data/incendios.json</code> solo si cambia el contenido y publica el monitor en <code>/incendios/</code>.</p>
             <div class="outs">
               <span class="out-pill">GitHub Pages publica</span>
             </div>
@@ -529,6 +573,20 @@
             <td><span class="pill yes">Sí</span></td>
           </tr>
           <tr>
+            <td class="path"><code>incendios/data/incendios.json</code></td>
+            <td>Incendios CONAF de la temporada, Botón Rojo, pronóstico de riesgo y focos de calor NASA FIRMS VIIRS (7 días, marca 24 h) atribuidos a región.</td>
+            <td><code>fetch_incendios.py</code></td>
+            <td><span class="pill hourly">Horaria</span></td>
+            <td><span class="pill yes">Sí</span></td>
+          </tr>
+          <tr>
+            <td class="path"><code>cities.json</code> · <code>map-search.js</code></td>
+            <td>Top 100 ciudades/comunas de Chile por población (Censo 2017) y buscador Leaflet compartido por todos los mapas.</td>
+            <td>Datos curados · helper estático</td>
+            <td><span class="pill static">Manual</span></td>
+            <td><span class="pill yes">Sí</span></td>
+          </tr>
+          <tr>
             <td class="path"><code>water_monitor/data/santiago.duckdb</code></td>
             <td>Almacén analítico DuckDB: tablas <code>wq_sma_2026</code>, <code>wq_sensores_30min</code>, <code>wq_caudal_lluvia</code>, <code>wq_limites</code>, <code>sinca_air</code>, <code>dga_estaciones_rm</code>, entre otras.</td>
             <td>Cuaderno <code>openaq_duckdb_santiago.ipynb</code></td>
@@ -614,13 +672,13 @@
       <div class="pub-node">
         <span class="num">2</span>
         <b>Build de GitHub Pages</b>
-        <p>Pages sirve la rama <code>main</code> desde la raíz: <code>/</code>, <code>/water_monitor/</code>, <code>/air_monitor/</code>, <code>/residuos_monitor/</code>, <code>/endpoints/</code> y <code>/dataflow/</code>.</p>
+        <p>Pages sirve la rama <code>main</code> desde la raíz: <code>/</code>, <code>/water_monitor/</code>, <code>/air_monitor/</code>, <code>/residuos_monitor/</code>, <code>/mapocho/</code>, <code>/cosechas/</code>, <code>/incendios/</code>, <code>/endpoints/</code> y <code>/dataflow/</code>.</p>
       </div>
       <div class="parrow" aria-hidden="true">→</div>
       <div class="pub-node">
         <span class="num">3</span>
         <b>Fetch estático</b>
-        <p>El navegador pide los JSON con <code>cache: no-store</code>: latest, alerts, standards, stations_geo, hydrology, geo, air, openaq y residuos.</p>
+        <p>El navegador pide los JSON con <code>cache: no-store</code>: latest, alerts, standards, stations_geo, hydrology, geo, air, openaq, residuos, mapocho, cosechas, humedales, incendios y cities.json.</p>
       </div>
       <div class="parrow" aria-hidden="true">→</div>
       <div class="pub-node">
@@ -652,8 +710,10 @@
 
 <footer>
   <a href="../">Inicio</a> · <a href="../water_monitor/">Agua</a> · <a href="../air_monitor/">Aire</a> ·
-  <a href="../residuos_monitor/">Residuos</a> · <a href="../mapocho/">Mapocho</a> · <a href="../endpoints/">Endpoints</a><br>
-  Monitor Agua+Aire creado por Sergio Lucero (Quant.cl) · Fuentes: DGA/MOP, SMA/Zenodo, SINCA, OpenAQ, OpenStreetMap (ODbL).
+  <a href="../residuos_monitor/">Residuos</a> · <a href="../mapocho/">Mapocho</a> ·
+  <a href="../cosechas/">Cosechas + Humedales</a> · <a href="../incendios/">Incendios</a> ·
+  <a href="../endpoints/">Endpoints</a><br>
+  Monitor Agua+Aire+Residuos+Cosechas+Humedales+Incendios creado por Sergio Lucero (Quant.cl) · Fuentes: DGA/MOP, SMA/Zenodo, SINCA, OpenAQ, CONAF, NASA FIRMS, OpenStreetMap (ODbL).
 </footer>
 <script>
 (function () {

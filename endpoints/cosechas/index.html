@@ -358,6 +358,7 @@
   <a href="../../water_monitor/">Agua</a> · <a href="../../air_monitor/">Aire</a>
 </footer>
 
+<script src="../../map-search.js"></script>
 <script>
 (() => {
   const BASE = "https://sergiolucero.github.io/monitores/";
@@ -786,6 +787,7 @@
 
   function initMap(g, mapas) {
     const map = L.map("map", { preferCanvas: true }).setView([-33.6, -70.9], 8);
+    if (window.OpenWAQ) window.OpenWAQ.addCitySearch(map);
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 19,
       maxNativeZoom: 16,
@@ -1024,3 +1026,4 @@
 </script>
 </body>
 </html>
+

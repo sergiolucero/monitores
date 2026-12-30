@@ -1,4 +1,4 @@
-# OpenWAQ Chile — Monitores en vivo de Agua, Aire y Residuos
+# OpenWAQ Chile — Monitores en vivo de Agua, Aire, Residuos e Incendios
 
 Monorepositorio con tableros sin backend publicados en GitHub Pages sobre datos
 abiertos oficiales de Chile, más el cuaderno DuckDB original que genera la línea
@@ -6,10 +6,11 @@ base de agua.
 
 | Ruta | Qué es |
 |---|---|
-| **`index.html`** | Página de inicio con mini-KPI en vivo de ambos monitores |
+| **`index.html`** | Página de inicio con secciones de agua/territorio, aire/residuos/futuro e incendios, y mini-KPI en vivo de los monitores |
 | **`water_monitor/`** | Monitor de agua GEMStat / DGA: Santiago por defecto + 5 regiones, Leaflet + Chart.js, datos en dos niveles (en vivo / validado) |
 | **`air_monitor/`** | Monitor de aire SINCA (MMA): 121 estaciones, 15 regiones, PM2.5/PM10/NO₂/SO₂/CO/O₃ horarios con ICAP + marcas OMS 24 h y contraste opcional con OpenAQ |
 | **`residuos_monitor/`** | Monitor de residuos RETC/SINADER/SIDREP: municipales, industriales no peligrosos, peligrosos y lodos PTAS con series anuales, gráficos, mapa nacional, gestores y Ley REP |
+| **`incendios/`** | Monitor de incendios forestales: temporada CONAF GEPRIF, Botón Rojo, pronóstico de riesgo y focos de calor NASA FIRMS VIIRS (24 h / 7 días), con mapa nacional, buscador de ciudades, gráficos y tablas |
 | **`mapocho/`** | Monitor Mapocho: mediciones de calidad de agua del río Mapocho y sus afluentes (laboratorio SMA 2026, red DGA 2020–2025 y sensores diarios DGA), mapa de estaciones, series por parámetro, superaciones NCh 1333 / DS 53/2013 y descarga CSV |
 | **`cosechas/`** | Tablero **Cosechas + Humedales** del Valle Central: catastro hortícola 2021 CIREN/ODEPA por comuna, riesgo por cultivo, cuencas, canales/bocatomas, estaciones DGA, superaciones NCh 1333 e Inventario Nacional de Humedales (MMA) con capas opcionales por cuenca y estadística de superficie |
 | **`endpoints/cosechas/`** | Endpoint de gráficos y mapas de Cosechas + Humedales (Chart.js + Leaflet) respaldado por `cosechas/data/graficos.json`, `mapas.geojson` y los GeoJSON de humedales |
@@ -20,10 +21,12 @@ base de agua.
 | **`OpenWAQ_Plan.md`** | Plan de registro del repositorio de doble monitor, contratos de datos y flujos |
 | **`GemStat_Plan.md`** | Plan detallado del monitor de agua, adaptaciones a fuentes verificadas y advertencias |
 | **`PLANS/Cosecha.md`** | Plan y estado de avance del tablero de cosechas (impacto de la minería en hortalizas del Valle Central) |
+| **`cities.json`** | Top 100 ciudades/comunas de Chile por población (Censo 2017) con región, comuna, población y coordenadas; usado por el buscador de todos los mapas |
+| **`map-search.js`** | Helper Leaflet compartido que agrega el buscador de ciudades (datalist + reenfoque + marcador) a cada mapa |
 | **`SOURCES.md`** | Catálogo de fuentes abiertas con endpoints, licencias, frescura y accesibilidad desde scripts |
 | **`water_monitor/openaq_duckdb_santiago.ipynb`** | Flujos DuckDB sobre OpenAQ v3, SINCA, el registro curado Mapocho nov–dic 2026 (Zenodo, CC-BY-4.0) y el catálogo de estaciones DGA |
 
-Estructura desplegada: `/` → inicio, `/water_monitor/` → agua, `/air_monitor/` → aire, `/residuos_monitor/` → residuos, `/mapocho/` → monitor Mapocho, `/cosechas/` → Cosechas + Humedales, `/endpoints/` → catálogo de endpoints, `/endpoints/cosechas/` → gráficos y mapas de Cosechas + Humedales, `/dataflow/` → flujo de datos, `/ideas/` → hoja de ruta de ideas, `/test/` → prototipos de ideas en revisión.
+Estructura desplegada: `/` → inicio, `/water_monitor/` → agua, `/air_monitor/` → aire, `/residuos_monitor/` → residuos, `/mapocho/` → monitor Mapocho, `/cosechas/` → Cosechas + Humedales, `/incendios/` → monitor de incendios, `/endpoints/` → catálogo de endpoints, `/endpoints/cosechas/` → gráficos y mapas de Cosechas + Humedales, `/dataflow/` → flujo de datos, `/ideas/` → hoja de ruta de ideas, `/test/` → prototipos de ideas en revisión.
 
 ## Inicio rápido (local)
 
@@ -55,6 +58,9 @@ python cosechas/scripts/build_graficos.py
 # Residuos: compilar RETC / SINADER / SIDREP / REP en JSON y CSV
 python residuos_monitor/scripts/fetch_residuos.py
 
+# Incendios: CONAF GEPRIF + Botón Rojo + riesgo + focos NASA FIRMS
+python incendios/scripts/fetch_incendios.py
+
 # Servir todo el repositorio
 python -m http.server 8000
 # abrir http://localhost:8000/  (inicio)
@@ -63,12 +69,14 @@ python -m http.server 8000
 #       http://localhost:8000/residuos_monitor/
 #       http://localhost:8000/mapocho/
 #       http://localhost:8000/cosechas/
+#       http://localhost:8000/incendios/
 #       http://localhost:8000/endpoints/cosechas/
 ```
 
 GitHub Actions: `update-water.yml` (trabajo en vivo cada hora a los `:15`, trabajo
 de línea base mensual el día 1 a las 04:30 UTC), `update-air.yml` (cada hora a
-los `:25`, incluye el contraste opcional OpenAQ), `update-residuos.yml` (día 1 a
+los `:25`, incluye el contraste opcional OpenAQ), `update-incendios.yml` (cada hora
+a los `:50`, CONAF GEPRIF + NASA FIRMS), `update-residuos.yml` (día 1 a
 las 05:10 UTC, compila los conjuntos anuales del RETC) y `update-cosechas.yml`
 (amenaza hídrica y gráficos cada hora a los `:40`; actualización completa de
 normativa, CIREN, agua, infraestructura, humedales MMA y mapas el día 1 a las 07:00 UTC). Cada
@@ -172,6 +180,30 @@ diferencia real).
   el conteo de registros marcados como `es_outlier` en la serie municipal. La
   categoría «Recepción y almacenamiento» son transferencias intermedias y no
   deben sumarse como destino final.
+
+## Monitor de incendios
+
+* **Fuentes oficiales/abiertas:** CONAF GEPRIF (ArcGIS público) –
+  `incendios_base` con los incendios de la temporada en curso (estado, hectáreas,
+  región, comuna, coordenadas, ámbito CONAF/empresa), `Boton_Rojo` con el
+  pronóstico de los próximos días, `riesgo_dissolve_point` con el pronóstico de
+  riesgo y `Regiones` para atribuir los focos; NASA FIRMS VIIRS NOAA-20
+  (archivos CSV abiertos de Sudamérica 24 h y 7 días, sin API key).
+* **Datos (`incendios/data/incendios.json`):** resumen y detalle de incendios
+  CONAF, Botón Rojo por fecha/región/comuna, pronóstico de riesgo por nivel y
+  región, y focos de calor FIRMS filtrados a las 16 regiones de Chile (marca de
+  últimas 24 h).
+* **Página (`/incendios/`):** KPIs, mapa nacional con capas activables (CONAF
+  activos/controlados, extinguidos, FIRMS 7 días y 24 h), buscador de ciudades,
+  gráficos por mes/región/comuna/estado, FIRMS por día/región, Botón Rojo por
+  fecha, riesgo por región y tablas de mayores incendios y comunas.
+* **Buscador de ciudades:** `cities.json` reúne las 100 ciudades/comunas más
+  pobladas (Censo 2017, coordenadas GeoNames y centroides comunales IDE/CONAF) y
+  `map-search.js` agrega el control Leaflet a cada mapa (agua, aire, Mapocho,
+  residuos, cosechas y incendios), reenfocando el mapa y mostrando la población.
+* **Límites:** los focos FIRMS son detecciones térmicas satelitales, no
+  necesariamente incendios confirmados por CONAF; las fechas CONAF se muestran
+  en UTC y el pronóstico Botón Rojo/riesgo cambia según la fecha de ejecución.
 
 ## Prototipos de ideas (`/test/`)
 

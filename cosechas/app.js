@@ -88,6 +88,7 @@ async function loadJSON(url) {
 function initMap() {
   map = L.map('map', { preferCanvas: true, zoomControl: true })
     .setView([-33.55, -70.95], 8);
+  if (window.OpenWAQ) window.OpenWAQ.addCitySearch(map);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 19,
     maxNativeZoom: 16,

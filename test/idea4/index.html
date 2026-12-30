@@ -144,6 +144,7 @@
   <a href="../">Todas las ideas</a> · <a href="../../">Inicio</a> · <a href="../../endpoints/">Endpoints</a> ·
   Monitor Agua+Aire creado por Sergio Lucero (Quant.cl)
 </footer>
+<script src="../../map-search.js"></script>
 <script>
 (function () {
   "use strict";
@@ -222,6 +223,7 @@
 
   function initMap() {
     map = L.map("eventMap", { zoomControl: true, scrollWheelZoom: false, minZoom: 4 });
+    if (window.OpenWAQ) window.OpenWAQ.addCitySearch(map);
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16,
       attribution: "Tiles &copy; Esri"

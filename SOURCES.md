@@ -76,6 +76,19 @@ En el tablero se filtran los polígonos por centroide en las cuencas 054/057/060
 publican estadísticas de **superficie** (`HECTAREAS`); la capa no trae un campo de longitud.
 Los GeoJSON por cuenca se simplifican (~100 m) y se cargan de forma opcional en el mapa.
 
+
+## 5. Incendios forestales y buscador de ciudades
+
+| Fuente | Qué entrega | Acceso | Estado |
+|---|---|---|---|
+| **CONAF GEPRIF – incendios_base** | Incendios de la temporada en curso: nombre, estado (En combate/Controlado/Extinguido), región, comuna, lat/lon, hectáreas, fechas, ámbito CONAF/empresa y SNASPE | `https://services5.arcgis.com/A1ELWse9bRAi2JiV/arcgis/rest/services/incendios_base/FeatureServer/0/query` | **verificado** |
+| **CONAF GEPRIF – Boton_Rojo** | Pronóstico Botón Rojo por fecha, región, provincia y comuna (polígonos; se resume sin geometrías) | `https://services5.arcgis.com/A1ELWse9bRAi2JiV/arcgis/rest/services/Boton_Rojo/FeatureServer/0/query` | **verificado** |
+| **CONAF GEPRIF – riesgo_dissolve_point** | Pronóstico de riesgo (Nulo, Bajo, Medio, Alto, Muy alto) con superficie `sup_ha` por región/comuna | `https://services5.arcgis.com/A1ELWse9bRAi2JiV/arcgis/rest/services/riesgo_dissolve_point/FeatureServer/0/query` | **verificado** |
+| **CONAF GEPRIF – Regiones** | 16 polígonos regionales (WGS84) usados para atribuir los focos FIRMS a región | `https://services5.arcgis.com/A1ELWse9bRAi2JiV/arcgis/rest/services/Regiones/FeatureServer/0/query` | **verificado** |
+| **NASA FIRMS – VIIRS NOAA-20 NRT South America** | Focos de calor activos (lat, lon, fecha/hora UTC, confianza, FRP, día/noche) en CSV abiertos de 24 h y 7 días; se filtran a Chile | `https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_South_America_7d.csv` (y `_24h.csv`) | **verificado** |
+| **CONAF – situación actual** | Página oficial con reporte de incendios, pronóstico, Botón Rojo y acceso a los tableros CONAF | `https://www.conaf.cl/incendios/situacion-actual-y-pronostico-de-incendios/` | **verificado** |
+| **INE Censo 2017 / GeoNames / IDE-CONAF** | Top 100 ciudades/comunas de Chile por población y coordenadas para el buscador de mapas (`cities.json`) | Anexo:Ciudades de Chile (Wikipedia), `download.geonames.org/export/dump/CL.zip`, centroides del servicio CONAF `Comunas` | **verificado** |
+
 ---
 
 ## Notas prácticas

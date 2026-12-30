@@ -1,0 +1,41 @@
+name: Actualizar monitor de incendios
+
+on:
+  schedule:
+    - cron: '50 * * * *'   # cada hora a los :50 UTC (CONAF GEPRIF + NASA FIRMS)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: incendios-monitor
+  cancel-in-progress: false
+
+jobs:
+  fetch-incendios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencia liviana
+        run: pip install requests
+
+      - name: Compilar incendios CONAF, Botón Rojo, riesgo y focos NASA FIRMS
+        run: python incendios/scripts/fetch_incendios.py
+
+      - name: Confirmar datos de incendios actualizados
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add incendios/data/
+          git diff --staged --quiet || \
+            git commit -m "chore(incendios): actualización horaria CONAF GEPRIF y NASA FIRMS"
+          git push
