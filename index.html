@@ -52,6 +52,28 @@
   .cosechas .card-top { background: linear-gradient(100deg, #0c3b24, #157f4b); }
   .mapocho .card-top { background: linear-gradient(100deg, #0b3d6b, #0891b2); }
   .waste .card-top { background: linear-gradient(100deg, #134e4a, #0f766e 55%, #d97706); }
+  .future .card-top { background: linear-gradient(100deg, #2e1065, #7c3aed); }
+  .home-section { margin-top: 28px; }
+  .home-section:first-of-type { margin-top: 0; }
+  .home-section-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    flex-wrap: wrap; margin: 0 0 10px;
+  }
+  .home-section-head h2 {
+    margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .9px;
+    color: var(--muted);
+  }
+  .home-section-head span { font-size: 11px; color: var(--muted); }
+  .future-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .future-list a {
+    display: block; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px;
+    background: #f8fafc; color: #0f172a; text-decoration: none; font-size: 12px;
+    font-weight: 600; line-height: 1.35; transition: border-color .15s, background .15s, color .15s;
+  }
+  .future-list a:hover { border-color: #7c3aed; background: #f5f3ff; color: #5b21b6; }
+  .future-list small { display: block; margin-top: 1px; font-size: 10.5px; font-weight: 500; color: var(--muted); }
+  .future-foot { margin-top: 2px; font-size: 11.5px; font-weight: 700; color: #6d28d9; text-decoration: none; }
+  .future-foot:hover { text-decoration: underline; }
   .card-icon {
     width: 42px; height: 42px; border-radius: 12px; flex: none;
     background: rgba(255,255,255,.18); display: grid; place-items: center;
@@ -183,7 +205,12 @@
 </header>
 
 <main>
-  <div class="cards">
+  <section class="home-section" aria-labelledby="sec-agua">
+    <div class="home-section-head">
+      <h2 id="sec-agua">1 · Agua y territorio</h2>
+      <span>Agua · Mapocho · Cosechas</span>
+    </div>
+    <div class="cards">
     <a class="card water" href="water_monitor/">
       <div class="card-top">
         <div class="card-icon">💧</div>
@@ -207,54 +234,6 @@
         </p>
         <div class="meta" id="waterMeta">cargando…</div>
         <span class="go">Abrir monitor de agua →</span>
-      </div>
-    </a>
-
-    <a class="card air" href="air_monitor/">
-      <div class="card-top">
-        <div class="card-icon">🌤️</div>
-        <div>
-          <h2>Monitor de Aire</h2>
-          <p>Red oficial SINCA (MMA) en tiempo real · 121 estaciones en el país</p>
-        </div>
-      </div>
-      <div class="card-body">
-        <div class="stat-row" id="airStats">
-          <div class="stat"><div class="l">Estaciones</div><div class="v">…</div></div>
-          <div class="stat"><div class="l">Peor ICAP</div><div class="v">…</div></div>
-          <div class="stat"><div class="l">PM2.5 24 h</div><div class="v">…</div></div>
-        </div>
-        <p class="desc">
-          PM2.5, PM10, NO₂, SO₂, CO y O₃ horarios en 15 regiones, con etiquetas ICAP oficiales de
-          SINCA, comparación con guías OMS 2021 a 24 horas y contraste opcional con OpenAQ.
-          Filtra por región o por las seis ciudades de estudio.
-        </p>
-        <div class="meta" id="airMeta">cargando…</div>
-        <span class="go">Abrir monitor de aire →</span>
-      </div>
-    </a>
-
-    <a class="card waste" href="residuos_monitor/">
-      <div class="card-top">
-        <div class="card-icon">♻️</div>
-        <div>
-          <h2>Monitor de Residuos</h2>
-          <p>RETC / SINADER / SIDREP · compilado nacional anual</p>
-        </div>
-      </div>
-      <div class="card-body">
-        <div class="stat-row" id="wasteStats">
-          <div class="stat"><div class="l">Municipal 2025</div><div class="v">…</div></div>
-          <div class="stat"><div class="l">Valorización</div><div class="v">…</div></div>
-          <div class="stat"><div class="l">Peligrosos 2025</div><div class="v">…</div></div>
-        </div>
-        <p class="desc">
-          Residuos municipales e industriales no peligrosos, residuos peligrosos y lodos de PTAS
-          con series anuales, composición por material LER, tratamiento, regiones, comunas y mapa
-          de gestores e instalaciones de destino. Datos abiertos del Ministerio del Medio Ambiente.
-        </p>
-        <div class="meta" id="wasteMeta">cargando…</div>
-        <span class="go">Abrir monitor de residuos →</span>
       </div>
     </a>
 
@@ -305,7 +284,86 @@
         <span class="go">Abrir tablero de cosechas →</span>
       </div>
     </a>
-  </div>
+    </div>
+  </section>
+
+  <section class="home-section" aria-labelledby="sec-aire">
+    <div class="home-section-head">
+      <h2 id="sec-aire">2 · Aire, residuos y futuro</h2>
+      <span>Aire · Residuos · Futuro</span>
+    </div>
+    <div class="cards">
+    <a class="card air" href="air_monitor/">
+      <div class="card-top">
+        <div class="card-icon">🌤️</div>
+        <div>
+          <h2>Monitor de Aire</h2>
+          <p>Red oficial SINCA (MMA) en tiempo real · 121 estaciones en el país</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="stat-row" id="airStats">
+          <div class="stat"><div class="l">Estaciones</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Peor ICAP</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">PM2.5 24 h</div><div class="v">…</div></div>
+        </div>
+        <p class="desc">
+          PM2.5, PM10, NO₂, SO₂, CO y O₃ horarios en 15 regiones, con etiquetas ICAP oficiales de
+          SINCA, comparación con guías OMS 2021 a 24 horas y contraste opcional con OpenAQ.
+          Filtra por región o por las seis ciudades de estudio.
+        </p>
+        <div class="meta" id="airMeta">cargando…</div>
+        <span class="go">Abrir monitor de aire →</span>
+      </div>
+    </a>
+
+    <a class="card waste" href="residuos_monitor/">
+      <div class="card-top">
+        <div class="card-icon">♻️</div>
+        <div>
+          <h2>Monitor de Residuos</h2>
+          <p>RETC / SINADER / SIDREP · compilado nacional anual</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="stat-row" id="wasteStats">
+          <div class="stat"><div class="l">Municipal 2025</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Valorización</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Peligrosos 2025</div><div class="v">…</div></div>
+        </div>
+        <p class="desc">
+          Residuos municipales e industriales no peligrosos, residuos peligrosos y lodos de PTAS
+          con series anuales, composición por material LER, tratamiento, regiones, comunas y mapa
+          de gestores e instalaciones de destino. Datos abiertos del Ministerio del Medio Ambiente.
+        </p>
+        <div class="meta" id="wasteMeta">cargando…</div>
+        <span class="go">Abrir monitor de residuos →</span>
+      </div>
+    </a>
+
+    <div class="card future">
+      <div class="card-top">
+        <div class="card-icon">🔮</div>
+        <div>
+          <h2>FUTURO</h2>
+          <p>Hoja de ruta · ideas y prototipos en revisión</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <ul class="future-list">
+          <li><a href="ideas/">💡 Todas las ideas<small>/ideas/ · hoja de ruta completa</small></a></li>
+          <li><a href="test/idea1/">1 · Alertas proactivas<small>Telegram / WhatsApp / correo</small></a></li>
+          <li><a href="test/idea2/">2 · Pronóstico de crecidas<small>Lluvia–escorrentía y dilución de derrames</small></a></li>
+          <li><a href="test/idea3/">3 · Aire por comuna<small>Ranking, evolución y descarga de datos</small></a></li>
+          <li><a href="test/idea4/">4 · Episodio Los Bronces<small>Reproducción animada del Estero San Francisco</small></a></li>
+          <li><a href="test/idea5/">5 · Embalses y sequía<small>Estado histórico y reservas de riego</small></a></li>
+        </ul>
+        <a class="future-foot" href="test/">Panel de pruebas /test/ →</a>
+      </div>
+    </div>
+    </div>
+  </section>
+
   <div class="err" id="err"></div>
 
   <h2 class="section-title">Mayores alertas activas</h2>
