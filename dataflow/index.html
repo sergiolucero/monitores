@@ -246,11 +246,12 @@
   <div class="wrap">
     <div class="eyebrow">github.com/sergiolucero/monitores</div>
     <h1>Flujo de datos</h1>
-    <p>Cómo se refrescan, procesan y almacenan los datos de agua y aire: fuentes abiertas → GitHub Actions → scripts Python → JSON/GeoJSON versionados en git (+ DuckDB local para la línea base) → GitHub Pages → navegador.</p>
+    <p>Cómo se refrescan, procesan y almacenan los datos de agua, aire y residuos: fuentes abiertas → GitHub Actions → scripts Python → JSON/GeoJSON versionados en git (+ DuckDB local para la línea base) → GitHub Pages → navegador.</p>
     <div class="nav-links">
       <a href="../">Inicio</a>
       <a href="../water_monitor/">Monitor de agua</a>
       <a href="../air_monitor/">Monitor de aire</a>
+      <a href="../residuos_monitor/">Monitor de residuos</a>
       <a href="../mapocho/">Monitor Mapocho</a>
       <a href="../endpoints/">Endpoints</a>
       <a href="../ideas/">Ideas</a>
@@ -268,13 +269,13 @@
       <div class="pnode">
         <span class="ico" aria-hidden="true">🌐</span>
         <b>Fuentes abiertas</b>
-        <small>SINCA · DGA/MOP · Zenodo · OpenAQ · OpenStreetMap</small>
+        <small>SINCA · DGA/MOP · Zenodo · OpenAQ · RETC/SINADER · OpenStreetMap</small>
       </div>
       <div class="parrow" aria-hidden="true">→</div>
       <div class="pnode gha">
         <img class="logo gha" src="github-actions.svg" alt="Logo de GitHub Actions" />
         <b>GitHub Actions</b>
-        <small>Cron horario (:15 agua, :25 aire) y mensual (día 1, 04:30 UTC)</small>
+        <small>Cron horario (:15 agua, :25 aire) y mensual (día 1; residuos 05:10 UTC)</small>
       </div>
       <div class="parrow" aria-hidden="true">→</div>
       <div class="pnode">
@@ -521,6 +522,13 @@
             <td><span class="pill yes">Sí</span></td>
           </tr>
           <tr>
+            <td class="path"><code>residuos_monitor/data/residuos.json</code> · CSV</td>
+            <td>Compilado nacional RETC/SINADER/SIDREP: municipales, industriales, peligrosos, lodos, gestores, destinatarios, IRAR y REP.</td>
+            <td><code>fetch_residuos.py</code></td>
+            <td><span class="pill monthly">Mensual</span></td>
+            <td><span class="pill yes">Sí</span></td>
+          </tr>
+          <tr>
             <td class="path"><code>water_monitor/data/santiago.duckdb</code></td>
             <td>Almacén analítico DuckDB: tablas <code>wq_sma_2026</code>, <code>wq_sensores_30min</code>, <code>wq_caudal_lluvia</code>, <code>wq_limites</code>, <code>sinca_air</code>, <code>dga_estaciones_rm</code>, entre otras.</td>
             <td>Cuaderno <code>openaq_duckdb_santiago.ipynb</code></td>
@@ -606,13 +614,13 @@
       <div class="pub-node">
         <span class="num">2</span>
         <b>Build de GitHub Pages</b>
-        <p>Pages sirve la rama <code>main</code> desde la raíz: <code>/</code>, <code>/water_monitor/</code>, <code>/air_monitor/</code>, <code>/endpoints/</code> y <code>/dataflow/</code>.</p>
+        <p>Pages sirve la rama <code>main</code> desde la raíz: <code>/</code>, <code>/water_monitor/</code>, <code>/air_monitor/</code>, <code>/residuos_monitor/</code>, <code>/endpoints/</code> y <code>/dataflow/</code>.</p>
       </div>
       <div class="parrow" aria-hidden="true">→</div>
       <div class="pub-node">
         <span class="num">3</span>
         <b>Fetch estático</b>
-        <p>El navegador pide los JSON con <code>cache: no-store</code>: latest, alerts, standards, stations_geo, hydrology, geo, air y openaq.</p>
+        <p>El navegador pide los JSON con <code>cache: no-store</code>: latest, alerts, standards, stations_geo, hydrology, geo, air, openaq y residuos.</p>
       </div>
       <div class="parrow" aria-hidden="true">→</div>
       <div class="pub-node">
@@ -644,7 +652,7 @@
 
 <footer>
   <a href="../">Inicio</a> · <a href="../water_monitor/">Agua</a> · <a href="../air_monitor/">Aire</a> ·
-  <a href="../mapocho/">Mapocho</a> · <a href="../endpoints/">Endpoints</a> · <a href="https://github.com/sergiolucero/monitores" target="_blank" rel="noopener">GitHub</a><br>
+  <a href="../residuos_monitor/">Residuos</a> · <a href="../mapocho/">Mapocho</a> · <a href="../endpoints/">Endpoints</a> · <a href="https://github.com/sergiolucero/monitores" target="_blank" rel="noopener">GitHub</a><br>
   Monitor Agua+Aire creado por Sergio Lucero (Quant.cl) · Fuentes: DGA/MOP, SMA/Zenodo, SINCA, OpenAQ, OpenStreetMap (ODbL).
 </footer>
 <script>

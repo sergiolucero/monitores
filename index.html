@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>OpenWAQ Chile · Monitores en vivo de Agua y Aire</title>
+<title>OpenWAQ Chile · Monitores en vivo de Agua, Aire y Residuos</title>
 <style>
   :root {
     --bg: #f4f7fa; --panel: #fff; --ink: #0f172a; --muted: #64748b;
@@ -51,6 +51,7 @@
   .air .card-top { background: linear-gradient(100deg, #075985, #0ea5e9); }
   .cosechas .card-top { background: linear-gradient(100deg, #0c3b24, #157f4b); }
   .mapocho .card-top { background: linear-gradient(100deg, #0b3d6b, #0891b2); }
+  .waste .card-top { background: linear-gradient(100deg, #134e4a, #0f766e 55%, #d97706); }
   .card-icon {
     width: 42px; height: 42px; border-radius: 12px; flex: none;
     background: rgba(255,255,255,.18); display: grid; place-items: center;
@@ -78,6 +79,7 @@
     font-size: 13px; font-weight: 700; color: var(--water);
   }
   .air .go { color: var(--air); }
+  .waste .go { color: #0f766e; }
   .meta { font-size: 11px; color: var(--muted); }
   .section-title { margin: 28px 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .9px; color: var(--muted); }
   .how {
@@ -157,18 +159,20 @@
 <header>
   <div class="wrap">
     <div class="eyebrow">OpenWAQ Chile · github.com/sergiolucero/monitores</div>
-    <h1>Monitores en vivo de Agua y Aire</h1>
+    <h1>Monitores en vivo de Agua, Aire y Residuos</h1>
     <p>
-      Dos tableros sin backend sobre datos abiertos oficiales de Chile, publicados en GitHub Pages.
+      Monitores sin backend sobre datos abiertos oficiales de Chile, publicados en GitHub Pages.
       GitHub Actions actualiza cada hora las capas en vivo; ejecuciones mensuales reconstruyen las
-      líneas base validadas. Vistas por defecto: Santiago de Chile — cuenca Maipo–Mapocho y la red
-      nacional de aire SINCA.
+      líneas base validadas y compilan los datos anuales de residuos del RETC. Vistas por
+      defecto: Santiago de Chile — cuenca Maipo–Mapocho, la red nacional de aire SINCA y el
+      registro nacional de residuos (municipales, industriales, peligrosos y lodos).
     </p>
     <div class="badges">
       <span class="badge">JSON estático + Leaflet + Chart.js</span>
-      <span class="badge">DGA · SINCA · SMA · OpenAQ · Zenodo CC-BY-4.0</span>
+      <span class="badge">DGA · SINCA · SMA · RETC/SINADER · OpenAQ · Zenodo CC-BY-4.0</span>
       <a class="badge" href="endpoints/" style="text-decoration:none;color:#fff">📡 Endpoints de datos</a>
       <a class="badge" href="mapocho/" style="text-decoration:none;color:#fff">🌊 Monitor Mapocho</a>
+      <a class="badge" href="residuos_monitor/" style="text-decoration:none;color:#fff">♻️ Monitor de residuos</a>
       <a class="badge" href="endpoints/cosechas/" style="text-decoration:none;color:#fff">🌱 Gráficos y mapas de cosechas</a>
       <a class="badge" href="dataflow/" style="text-decoration:none;color:#fff">🔄 Flujo de datos</a>
       <a class="badge" href="ideas/" style="text-decoration:none;color:#fff">💡 Ideas</a>
@@ -227,6 +231,30 @@
         </p>
         <div class="meta" id="airMeta">cargando…</div>
         <span class="go">Abrir monitor de aire →</span>
+      </div>
+    </a>
+
+    <a class="card waste" href="residuos_monitor/">
+      <div class="card-top">
+        <div class="card-icon">♻️</div>
+        <div>
+          <h2>Monitor de Residuos</h2>
+          <p>RETC / SINADER / SIDREP · compilado nacional anual</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="stat-row" id="wasteStats">
+          <div class="stat"><div class="l">Municipal 2025</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Valorización</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Peligrosos 2025</div><div class="v">…</div></div>
+        </div>
+        <p class="desc">
+          Residuos municipales e industriales no peligrosos, residuos peligrosos y lodos de PTAS
+          con series anuales, composición por material LER, tratamiento, regiones, comunas y mapa
+          de gestores e instalaciones de destino. Datos abiertos del Ministerio del Medio Ambiente.
+        </p>
+        <div class="meta" id="wasteMeta">cargando…</div>
+        <span class="go">Abrir monitor de residuos →</span>
       </div>
     </a>
 
@@ -315,6 +343,7 @@
   <a href="https://doi.org/10.5281/zenodo.25573961" target="_blank" rel="noopener">10.5281/zenodo.25573961</a>, CC-BY-4.0).
   Datos de aire: <a href="https://sinca.mma.gob.cl/" target="_blank" rel="noopener">SINCA</a> (MMA Chile);
   contraste opcional: <a href="https://openaq.org/" target="_blank" rel="noopener">OpenAQ</a>.
+  Datos de residuos: <a href="https://datosretc.mma.gob.cl/" target="_blank" rel="noopener">RETC / SINADER / SIDREP</a> (MMA Chile).
   Los indicadores son informativos; para decisiones de cumplimiento consulta los servicios oficiales.
 </footer>
 
@@ -500,9 +529,10 @@
       load("water_monitor/data/latest/santiago.json"),
       load("water_monitor/data/alerts.json"),
       load("air_monitor/data/air.json"),
-      load("air_monitor/data/openaq.json").catch(() => null)
+      load("air_monitor/data/openaq.json").catch(() => null),
+      load("residuos_monitor/data/residuos.json")
     ]);
-    const [w, wa, a, oa] = results;
+    const [w, wa, a, oa, rz] = results;
     const waterDoc = w.status === "fulfilled" ? w.value : null;
     const waterAlertsDoc = wa.status === "fulfilled" ? wa.value : null;
     let waterF = null;
@@ -550,6 +580,24 @@
       document.getElementById("airMeta").textContent = "instantánea de aire no disponible";
     }
 
+    if (rz && rz.status === "fulfilled" && rz.value) {
+      const d = rz.value, k = d.kpis || {};
+      const mt = (v) => (Number(v) / 1e6).toLocaleString(undefined, { maximumFractionDigits: 2 }) + " Mt";
+      const kt = (v) => (Number(v) / 1e3).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " kt";
+      const mun = k.municipal || {}, haz = k.hazardous || {};
+      document.getElementById("wasteStats").innerHTML =
+        stat("Municipal " + (mun.year || ""), mt(mun.tonnes)) +
+        stat("Valorización", (Number(mun.valorization_pct) || 0).toLocaleString(undefined, { maximumFractionDigits: 1 }) + "%",
+             (Number(mun.valorization_pct) || 0) >= 10 ? "ok" : "watch") +
+        stat("Peligrosos " + (haz.year || ""), kt(haz.tonnes), "watch");
+      document.getElementById("wasteMeta").textContent =
+        `Datos RETC al ${fmtChile(d.meta && d.meta.generated_utc)} (hora de Chile) · ` +
+        `${Number(mun.communes || 0).toLocaleString("es-CL")} comunas municipales · ` +
+        `${Number(haz.records || 0).toLocaleString("es-CL")} declaraciones peligrosas`;
+    } else {
+      document.getElementById("wasteMeta").textContent = "compilado de residuos no disponible";
+    }
+
     const waterAlertCtx = (x) => {
       const cid = x && x.city;
       const ck = cid && waterAlertsDoc && waterAlertsDoc.cities ? waterAlertsDoc.cities[cid] : null;
@@ -595,7 +643,7 @@
         : undefined
     });
 
-    const stamps = [w, a, oa]
+    const stamps = [w, a, oa, rz]
       .filter((r) => r.status === "fulfilled" && r.value && r.value.generated_utc)
       .map((r) => r.value.generated_utc)
       .filter((t) => !Number.isNaN(new Date(t).getTime()))

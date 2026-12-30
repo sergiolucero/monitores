@@ -1,6 +1,6 @@
-# OpenWAQ Chile — Monitores en vivo de Agua y Aire
+# OpenWAQ Chile — Monitores en vivo de Agua, Aire y Residuos
 
-Monorepositorio con dos tableros sin backend publicados en GitHub Pages sobre datos
+Monorepositorio con tableros sin backend publicados en GitHub Pages sobre datos
 abiertos oficiales de Chile, más el cuaderno DuckDB original que genera la línea
 base de agua.
 
@@ -9,6 +9,7 @@ base de agua.
 | **`index.html`** | Página de inicio con mini-KPI en vivo de ambos monitores |
 | **`water_monitor/`** | Monitor de agua GEMStat / DGA: Santiago por defecto + 5 regiones, Leaflet + Chart.js, datos en dos niveles (en vivo / validado) |
 | **`air_monitor/`** | Monitor de aire SINCA (MMA): 121 estaciones, 15 regiones, PM2.5/PM10/NO₂/SO₂/CO/O₃ horarios con ICAP + marcas OMS 24 h y contraste opcional con OpenAQ |
+| **`residuos_monitor/`** | Monitor de residuos RETC/SINADER/SIDREP: municipales, industriales no peligrosos, peligrosos y lodos PTAS con series anuales, gráficos, mapa nacional, gestores y Ley REP |
 | **`mapocho/`** | Monitor Mapocho: mediciones de calidad de agua del río Mapocho y sus afluentes (laboratorio SMA 2026, red DGA 2020–2025 y sensores diarios DGA), mapa de estaciones, series por parámetro, superaciones NCh 1333 / DS 53/2013 y descarga CSV |
 | **`cosechas/`** | Tablero de impacto de la minería en la inocuidad de cosechas del Valle Central: catastro hortícola 2021 CIREN/ODEPA por comuna, riesgo por cultivo, cuencas, canales/bocatomas, estaciones DGA y superaciones NCh 1333; umbrales DS 977/96 y Codex/UE |
 | **`endpoints/cosechas/`** | Endpoint de gráficos y mapas de cosechas (Chart.js + Leaflet) respaldado por `cosechas/data/graficos.json` y `cosechas/data/mapas.geojson` |
@@ -22,7 +23,7 @@ base de agua.
 | **`SOURCES.md`** | Catálogo de fuentes abiertas con endpoints, licencias, frescura y accesibilidad desde scripts |
 | **`water_monitor/openaq_duckdb_santiago.ipynb`** | Flujos DuckDB sobre OpenAQ v3, SINCA, el registro curado Mapocho nov–dic 2026 (Zenodo, CC-BY-4.0) y el catálogo de estaciones DGA |
 
-Estructura desplegada: `/` → inicio, `/water_monitor/` → agua, `/air_monitor/` → aire, `/mapocho/` → monitor Mapocho, `/cosechas/` → cosechas, `/endpoints/` → catálogo de endpoints, `/endpoints/cosechas/` → gráficos y mapas de cosechas, `/dataflow/` → flujo de datos, `/ideas/` → hoja de ruta de ideas, `/test/` → prototipos de ideas en revisión.
+Estructura desplegada: `/` → inicio, `/water_monitor/` → agua, `/air_monitor/` → aire, `/residuos_monitor/` → residuos, `/mapocho/` → monitor Mapocho, `/cosechas/` → cosechas, `/endpoints/` → catálogo de endpoints, `/endpoints/cosechas/` → gráficos y mapas de cosechas, `/dataflow/` → flujo de datos, `/ideas/` → hoja de ruta de ideas, `/test/` → prototipos de ideas en revisión.
 
 ## Inicio rápido (local)
 
@@ -50,11 +51,15 @@ python cosechas/scripts/fetch_agua.py
 python cosechas/scripts/fetch_infraestructura.py
 python cosechas/scripts/build_graficos.py
 
+# Residuos: compilar RETC / SINADER / SIDREP / REP en JSON y CSV
+python residuos_monitor/scripts/fetch_residuos.py
+
 # Servir todo el repositorio
 python -m http.server 8000
 # abrir http://localhost:8000/  (inicio)
 #       http://localhost:8000/water_monitor/
 #       http://localhost:8000/air_monitor/
+#       http://localhost:8000/residuos_monitor/
 #       http://localhost:8000/mapocho/
 #       http://localhost:8000/cosechas/
 #       http://localhost:8000/endpoints/cosechas/
@@ -62,7 +67,8 @@ python -m http.server 8000
 
 GitHub Actions: `update-water.yml` (trabajo en vivo cada hora a los `:15`, trabajo
 de línea base mensual el día 1 a las 04:30 UTC), `update-air.yml` (cada hora a
-los `:25`, incluye el contraste opcional OpenAQ) y `update-cosechas.yml`
+los `:25`, incluye el contraste opcional OpenAQ), `update-residuos.yml` (día 1 a
+las 05:10 UTC, compila los conjuntos anuales del RETC) y `update-cosechas.yml`
 (amenaza hídrica y gráficos cada hora a los `:40`; actualización completa de
 normativa, CIREN, agua, infraestructura y mapas el día 1 a las 07:00 UTC). Cada
 flujo confirma solo los archivos `data/` de su monitor y no reescribe JSON si el
@@ -136,6 +142,35 @@ diferencia real).
   en las unidades nativas de SINCA).
 * Filtra por todo Chile, las seis ciudades de estudio o cualquiera de las 15
   regiones; el detalle de estación muestra series horarias con líneas de guía.
+
+## Monitor de residuos
+
+* **Fuente:** portal CKAN del RETC (MMA), sin clave y con licencia de datos abiertos
+  (ODbL según metadatos): `https://datosretc.mma.gob.cl/`.
+* **Flujos compilados (`residuos_monitor/data/residuos.json`):**
+  * **Municipales no peligrosos** (SINADER, 2014–2025): toneladas por región,
+    comuna, material LER, tratamiento declarado y destino; serie mensual 2025.
+  * **Industriales no peligrosos** (SINADER, 2019–2025): por región, rubro,
+    material LER y tratamiento nivel 2.
+  * **Residuos peligrosos** (SIDREP/MINSAL, 2019–2025): por región, peligrosidad,
+    tipo de residuo y rubro; los kilos de 2025 se convierten a toneladas.
+  * **Lodos de PTAS** (2014–2025): por región, tipo de lodo y tratamiento.
+  * **Infraestructura:** gestores destinatarios (2025), destinatarios finales
+    (2024) e instalaciones de recepción y almacenamiento IRAR (2024), con
+    coordenadas para el mapa Leaflet.
+  * **Ley REP:** productores registrados por producto prioritario (2024). El
+    archivo de cantidades comercializadas 2022 se conserva como referencia en el
+    JSON, pero no se grafica porque el origen mezcla escalas/unidades.
+* **Página (`/residuos_monitor/`):** KPIs, mapa nacional con capas activables,
+  evolución anual, gráficos por región/material/tratamiento/peligrosidad y
+  descargas CSV.
+* **Endpoints:** `residuos_monitor/data/residuos.json`,
+  `residuos_series.csv`, `residuos_municipal_regiones.csv`,
+  `residuos_municipal_comunas_2025.csv`, `residuos_peligrosos_regiones.csv`.
+* **Lectura:** sin filtrar duplicados ni valores atípicos del origen; se informa
+  el conteo de registros marcados como `es_outlier` en la serie municipal. La
+  categoría «Recepción y almacenamiento» son transferencias intermedias y no
+  deben sumarse como destino final.
 
 ## Prototipos de ideas (`/test/`)
 

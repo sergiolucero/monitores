@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OpenWAQ Residuos · Monitor de Residuos Chile (RETC / SINADER / SIDREP)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f3f7f4;
+    --panel: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #dde7e2;
+    --brand: #0f766e;
+    --brand-dark: #134e4a;
+    --accent: #d97706;
+    --blue: #2563eb;
+    --red: #dc2626;
+    --green: #16a34a;
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 8px 24px rgba(15, 23, 42, .06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg); color: var(--ink); min-height: 100vh;
+  }
+  .credit-bar {
+    position: sticky; top: 0; z-index: 3000;
+    background: linear-gradient(90deg, var(--brand-dark), var(--brand));
+    color: #fff; text-align: center;
+    font-size: 13px; font-weight: 700; letter-spacing: .2px;
+    padding: 7px 12px; box-shadow: 0 2px 8px rgba(15, 23, 42, .28);
+  }
+  .credit-bar a { color: #fde68a; text-decoration: none; }
+  .credit-bar a:hover { text-decoration: underline; }
+
+  header.topbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+    padding: 16px 20px; color: #fff;
+    background: linear-gradient(110deg, #134e4a 0%, #0f766e 50%, #0ea5a4 100%);
+    box-shadow: var(--shadow);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; margin-right: auto; }
+  .brand .mark {
+    width: 38px; height: 38px; border-radius: 12px; flex: none;
+    display: grid; place-items: center; font-size: 20px;
+    background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.3);
+  }
+  .brand h1 { font-size: 19px; margin: 0; font-weight: 800; letter-spacing: -.1px; }
+  .brand p { margin: 2px 0 0; font-size: 11.5px; opacity: .88; }
+  .nav-links { display: flex; flex-wrap: wrap; gap: 6px; }
+  .nav-links a {
+    color: #fff; text-decoration: none; font-size: 12px; font-weight: 600;
+    background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.22);
+    border-radius: 999px; padding: 5px 11px;
+  }
+  .nav-links a:hover { background: rgba(255,255,255,.24); }
+  .sync { font-size: 11.5px; opacity: .9; text-align: right; line-height: 1.45; }
+  .sync b { font-size: 12.5px; }
+
+  main { width: 100%; max-width: 1240px; margin: 0 auto; padding: 16px 20px 34px; }
+  .err {
+    margin: 0 0 14px; padding: 12px 14px; border-radius: 10px;
+    background: #fff7ed; border: 1px solid #fdba74; color: #7c2d12;
+    font-size: 13px; display: none; line-height: 1.45;
+  }
+
+  .kpis {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px; margin-bottom: 16px;
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 12px 14px;
+    box-shadow: var(--shadow); min-width: 0;
+    border-top: 3px solid var(--kcolor, var(--brand));
+  }
+  .kpi .k-label {
+    font-size: 10px; text-transform: uppercase; letter-spacing: .55px;
+    color: var(--muted); font-weight: 800; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .kpi .k-value {
+    font-size: 22px; font-weight: 800; margin-top: 4px; line-height: 1.12;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    color: var(--kcolor, var(--ink));
+  }
+  .kpi .k-sub { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+  .kpi .k-sub b { color: #334155; }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 16px 18px; margin-bottom: 16px;
+    box-shadow: var(--shadow);
+  }
+  .panel-head { margin-bottom: 12px; }
+  .panel-head h2 {
+    margin: 0 0 4px; font-size: 17px; display: flex; flex-wrap: wrap;
+    align-items: center; gap: 8px;
+  }
+  .panel-head p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  h3 { font-size: 14px; margin: 0 0 10px; }
+  h4 { font-size: 12px; margin: 0 0 8px; color: #334155; text-transform: uppercase; letter-spacing: .5px; }
+  .pill {
+    display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 8px;
+    border-radius: 999px; background: #ccfbf1; color: #115e59; white-space: nowrap;
+  }
+  .pill.red { background: #fee2e2; color: #991b1b; }
+  .pill.blue { background: #dbeafe; color: #1e40af; }
+  .pill.amber { background: #fef3c7; color: #92400e; }
+  .pill.gray { background: #e2e8f0; color: #475569; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid-2 > .panel { margin-bottom: 0; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .section-gap { margin-bottom: 16px; }
+
+  .chart-box { position: relative; height: 300px; min-width: 0; }
+  .chart-box.tall { height: 360px; }
+  .chart-box.short { height: 250px; }
+
+  .map-wrap { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+  #map { height: 460px; width: 100%; background: #e2e8f0; }
+  .map-legend {
+    display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px;
+    font-size: 11.5px; color: #475569;
+  }
+  .map-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .swatch { width: 11px; height: 11px; border-radius: 50%; display: inline-block; border: 1px solid rgba(15,23,42,.2); }
+
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th {
+    text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .5px;
+    color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line);
+    white-space: nowrap; font-weight: 800;
+  }
+  td { padding: 7px 8px; border-bottom: 1px solid #eef3f0; vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  td .muted { color: var(--muted); font-size: 11px; }
+  .bar-cell { position: relative; min-width: 110px; }
+  .bar-cell .bar {
+    position: absolute; left: 0; top: 2px; bottom: 2px;
+    background: rgba(15, 118, 110, .12); border-radius: 4px; z-index: 0;
+  }
+  .bar-cell span { position: relative; z-index: 1; }
+
+  .note {
+    font-size: 12px; color: #475569; line-height: 1.55;
+    background: #f8fafc; border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 12px; margin: 10px 0 0;
+  }
+  .note b { color: #334155; }
+  .dl-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .dl-links a {
+    font-size: 12px; font-weight: 700; color: var(--brand-dark);
+    background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 8px;
+    padding: 6px 10px; text-decoration: none;
+  }
+  .dl-links a:hover { background: #ccfbf1; }
+  .sources-list { font-size: 12px; color: #475569; line-height: 1.6; }
+  .sources-list a { color: #0f766e; }
+  .sources-list li { margin-bottom: 4px; }
+
+  footer {
+    padding: 10px 20px 26px; text-align: center; font-size: 11.5px;
+    color: var(--muted); line-height: 1.5;
+  }
+  footer a { color: #0f766e; }
+
+  @media (max-width: 1050px) {
+    .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 820px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .grid-2 > .panel { margin-bottom: 0; }
+    main { padding: 14px 14px 26px; }
+    .sync { text-align: left; }
+  }
+  @media (max-width: 560px) {
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kpi .k-value { font-size: 19px; }
+    #map { height: 380px; }
+    .brand h1 { font-size: 17px; }
+    .credit-bar { font-size: 11.5px; padding: 6px 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="credit-bar" role="banner" aria-label="Crédito">Monitor Agua+Aire+Residuos creado por Sergio Lucero (<a href="https://quant.cl" target="_blank" rel="noopener">Quant.cl</a>)</div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="mark">♻️</div>
+    <div>
+      <h1>Monitor de Residuos Chile</h1>
+      <p>RETC · SINADER · SIDREP · datos abiertos del Ministerio del Medio Ambiente</p>
+    </div>
+  </div>
+  <nav class="nav-links" aria-label="Navegación">
+    <a href="../">← Inicio</a>
+    <a href="../water_monitor/">Agua</a>
+    <a href="../air_monitor/">Aire</a>
+    <a href="../endpoints/">Endpoints</a>
+    <a href="../ideas/">Ideas</a>
+  </nav>
+  <div class="sync">
+    Datos generados: <b id="updated">cargando…</b><br>
+    <span id="genNote"></span>
+  </div>
+</header>
+
+<main>
+  <div id="err" class="err" role="alert"></div>
+
+  <section class="kpis" id="kpis" aria-label="Indicadores clave"></section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Mapa nacional de residuos <span class="pill">Leaflet</span></h2>
+      <p>
+        Capas activables: generación municipal por comuna (2025, tamaño = toneladas y color = % de valorización),
+        generación industrial por comuna (2025), generadores de residuos peligrosos (2025),
+        gestores destinatarios de residuos no peligrosos (2025) y destinatarios finales (2024).
+        El tamaño de cada círculo es proporcional a las toneladas declaradas.
+      </p>
+    </div>
+    <div class="map-wrap"><div id="map"></div></div>
+    <div class="map-legend">
+      <span><i class="swatch" style="background:#16a34a"></i> Municipal · mayor valorización</span>
+      <span><i class="swatch" style="background:#dc2626"></i> Municipal · baja valorización / eliminación</span>
+      <span><i class="swatch" style="background:#2563eb"></i> Industrial no peligroso</span>
+      <span><i class="swatch" style="background:#b91c1c"></i> Generador peligroso</span>
+      <span><i class="swatch" style="background:#0ea5e9"></i> Gestor destinatario</span>
+      <span><i class="swatch" style="background:#7c3aed"></i> Destinatario final</span>
+    </div>
+  </section>
+
+  <section class="grid-2 section-gap">
+    <div class="panel">
+      <h3>Evolución anual · municipal e industrial no peligroso</h3>
+      <div class="chart-box"><canvas id="chSeriesMajor"></canvas></div>
+      <p class="note">
+        El flujo municipal cubre 2014–2025; el industrial no peligroso, 2019–2025.
+        Los aumentos recientes pueden reflejar mejor cobertura y reporte, no solo más generación.
+      </p>
+    </div>
+    <div class="panel">
+      <h3>Evolución anual · residuos peligrosos y lodos PTAS</h3>
+      <div class="chart-box"><canvas id="chSeriesMinor"></canvas></div>
+      <p class="note">
+        Residuos peligrosos declarados al SIDREP (2019–2025) y lodos de plantas de tratamiento de
+        aguas servidas (2014–2025), en toneladas métricas.
+      </p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Residuos municipales <span class="pill" id="munYear">—</span></h2>
+      <p>
+        Generación municipal declarada al RETC/SINADER: destino final, tratamiento, materiales LER,
+        estacionalidad y principales instalaciones de destino.
+      </p>
+    </div>
+    <div class="grid-2">
+      <div><h4>Por región · stacked por tratamiento</h4><div class="chart-box tall"><canvas id="chMunRegion"></canvas></div></div>
+      <div><h4>Tratamiento declarado</h4><div class="chart-box tall"><canvas id="chMunTreat"></canvas></div></div>
+      <div><h4>Materiales LER principales</h4><div class="chart-box tall"><canvas id="chMunMat"></canvas></div></div>
+      <div><h4>Estacionalidad mensual</h4><div class="chart-box tall"><canvas id="chMunMonth"></canvas></div></div>
+    </div>
+    <div style="margin-top:16px">
+      <h4>Principales destinos declarados</h4>
+      <div class="tbl-wrap"><table id="tblMunDest"></table></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Residuos industriales no peligrosos <span class="pill blue" id="indYear">—</span></h2>
+      <p>
+        Residuos generados y transferidos por establecimientos industriales (SINADER).
+        Se excluyen residuos peligrosos y el detalle municipal.
+      </p>
+    </div>
+    <div class="grid-2">
+      <div><h4>Por región · stacked por tratamiento</h4><div class="chart-box tall"><canvas id="chIndRegion"></canvas></div></div>
+      <div><h4>Tratamiento (nivel 2)</h4><div class="chart-box tall"><canvas id="chIndTreat"></canvas></div></div>
+      <div><h4>Rubros industriales</h4><div class="chart-box tall"><canvas id="chIndRubro"></canvas></div></div>
+      <div><h4>Materiales LER principales</h4><div class="chart-box tall"><canvas id="chIndMat"></canvas></div></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Residuos peligrosos <span class="pill red" id="hazYear">—</span></h2>
+      <p>
+        Declaraciones de generación/transferencia de residuos peligrosos del SIDREP (MINSAL)
+        publicadas por el RETC. Las categorías de peligrosidad pueden combinarse.
+      </p>
+    </div>
+    <div class="grid-2">
+      <div><h4>Por región</h4><div class="chart-box tall"><canvas id="chHazRegion"></canvas></div></div>
+      <div><h4>Peligrosidad declarada</h4><div class="chart-box tall"><canvas id="chHazPelig"></canvas></div></div>
+      <div><h4>Tipos de residuo peligroso</h4><div class="chart-box tall"><canvas id="chHazType"></canvas></div></div>
+      <div><h4>Rubros generadores</h4><div class="chart-box tall"><canvas id="chHazRubro"></canvas></div></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Lodos de plantas de tratamiento de aguas servidas <span class="pill amber" id="sludgeYear">—</span></h2>
+      <p>Lodos generados por PTAS según tipo de lodo y tratamiento declarado (SINADER).</p>
+    </div>
+    <div class="grid-3">
+      <div><h4>Por región</h4><div class="chart-box"><canvas id="chSludgeRegion"></canvas></div></div>
+      <div><h4>Tipo de lodo</h4><div class="chart-box"><canvas id="chSludgeType"></canvas></div></div>
+      <div><h4>Tratamiento</h4><div class="chart-box"><canvas id="chSludgeTreat"></canvas></div></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Infraestructura, gestores y Ley REP <span class="pill gray">último año disponible</span></h2>
+      <p>
+        Instalaciones que reciben residuos no peligrosos (gestores y destinatarios finales),
+        instalaciones de recepción y almacenamiento (IRAR) y productores de productos prioritarios
+        de la Ley REP.
+      </p>
+    </div>
+    <div class="grid-2">
+      <div>
+        <h4>Gestores destinatarios por región · <span id="manYear">—</span></h4>
+        <div class="chart-box"><canvas id="chManRegion"></canvas></div>
+      </div>
+      <div>
+        <h4>Tratamiento de gestores (nivel 2)</h4>
+        <div class="chart-box"><canvas id="chManTreat"></canvas></div>
+      </div>
+    </div>
+    <div class="grid-2" style="margin-top:16px">
+      <div>
+        <h4>Productores REP registrados por producto prioritario · 2024</h4>
+        <div class="chart-box"><canvas id="chRepProd"></canvas></div>
+      </div>
+      <div>
+        <h4>Top gestores destinatarios 2025</h4>
+        <div class="tbl-wrap"><table id="tblManTop"></table></div>
+      </div>
+    </div>
+    <p class="note">
+      <b>Nota Ley REP:</b> el archivo de cantidades comercializadas de productos prioritarios
+      publicado por el RETC mezcla escalas/unidades en la columna de toneladas (valores no
+      comparables), por lo que no se grafica; se conserva en el JSON como referencia. El listado de
+      productores registrados (2024) sí se muestra.
+    </p>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Fuentes, descargas y metodología</h2>
+      <p>
+        Todos los datos se compilan desde el portal CKAN del RETC (MMA Chile) sin clave.
+        El script <code>residuos_monitor/scripts/fetch_residuos.py</code> reconstruye el JSON y los CSV.
+      </p>
+    </div>
+    <div class="dl-links">
+      <a href="data/residuos.json" download>⬇ JSON compilado</a>
+      <a href="data/residuos_series.csv" download>⬇ Serie anual CSV</a>
+      <a href="data/residuos_municipal_regiones.csv" download>⬇ Municipal por región CSV</a>
+      <a href="data/residuos_municipal_comunas_2025.csv" download>⬇ Municipal por comuna CSV</a>
+      <a href="data/residuos_peligrosos_regiones.csv" download>⬇ Peligrosos por región CSV</a>
+    </div>
+    <div class="grid-2" style="margin-top:14px">
+      <div>
+        <h4>Conjuntos de datos RETC</h4>
+        <ul class="sources-list" id="datasetsList"></ul>
+      </div>
+      <div>
+        <h4>Notas metodológicas</h4>
+        <ul class="sources-list" id="notesList"></ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Monitor Agua+Aire+Residuos creado por Sergio Lucero (Quant.cl) ·
+  <a href="../">Inicio</a> · <a href="../water_monitor/">Agua</a> ·
+  <a href="../air_monitor/">Aire</a> ·
+  <a href="../endpoints/">Endpoints</a> ·
+  <a href="https://datosretc.mma.gob.cl/" target="_blank" rel="noopener">RETC / MMA Chile</a>
+  <br>Datos abiertos del Estado de Chile (RETC, SINADER, SIDREP/MINSAL); licencia ODbL según metadatos CKAN.
+  Los indicadores son informativos y no reemplazan los reportes oficiales.
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = (id) => document.getElementById(id);
+
+  const fmtT = (t) => {
+    const n = Number(t) || 0;
+    if (Math.abs(n) >= 1e6) return (n / 1e6).toLocaleString("es-CL", { maximumFractionDigits: 2 }) + " Mt";
+    if (Math.abs(n) >= 1e3) return (n / 1e3).toLocaleString("es-CL", { maximumFractionDigits: 1 }) + " kt";
+    return n.toLocaleString("es-CL", { maximumFractionDigits: 0 }) + " t";
+  };
+  const fmtFull = (t) => (Number(t) || 0).toLocaleString("es-CL", { maximumFractionDigits: 0 }) + " t";
+  const fmtPct = (p) => (Number(p) || 0).toLocaleString("es-CL", { maximumFractionDigits: 1 }) + "%";
+  const fmtAxis = (v) => {
+    const n = Math.abs(Number(v) || 0);
+    if (n >= 1e6) return (v / 1e6).toLocaleString("es-CL", { maximumFractionDigits: 1 }) + " Mt";
+    if (n >= 1e3) return (v / 1e3).toLocaleString("es-CL", { maximumFractionDigits: 0 }) + " kt";
+    return String(v);
+  };
+  const short = (s, n = 42) => {
+    s = String(s ?? "");
+    return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s;
+  };
+  const pctChange = (cur, prev) => {
+    if (!prev) return null;
+    return ((cur - prev) / prev) * 100;
+  };
+  const fmtChile = (ts) => {
+    if (!ts) return "—";
+    const d = new Date(ts);
+    if (Number.isNaN(d.getTime())) return String(ts);
+    return new Intl.DateTimeFormat("es-CL", {
+      timeZone: "America/Santiago", day: "2-digit", month: "2-digit",
+      year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+    }).format(d);
+  };
+
+  const PALETTE = {
+    municipal: "#0f766e",
+    industrial: "#2563eb",
+    hazardous: "#dc2626",
+    sludge: "#d97706",
+    valorization: "#16a34a",
+    disposal: "#dc2626",
+    storage: "#64748b",
+    other: "#d97706",
+    unclassified: "#cbd5e1",
+    grid: "#e2e8f0",
+    ink: "#475569"
+  };
+  const TREAT_COLORS = {
+    "Eliminación": "#dc2626",
+    "Valorización": "#16a34a",
+    "Recepción y almacenamiento": "#64748b",
+    "Sin clasificar": "#cbd5e1",
+    "Otros": "#d97706"
+  };
+  const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+  Chart.defaults.font.family = 'Inter, ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif';
+  Chart.defaults.font.size = 11;
+  Chart.defaults.color = PALETTE.ink;
+  Chart.defaults.maintainAspectRatio = false;
+  Chart.defaults.plugins.legend.labels.boxWidth = 11;
+  Chart.defaults.plugins.legend.labels.usePointStyle = true;
+  Chart.defaults.plugins.tooltip.backgroundColor = "rgba(15,23,42,.92)";
+  Chart.defaults.plugins.tooltip.padding = 9;
+  Chart.defaults.plugins.tooltip.cornerRadius = 8;
+
+  const charts = {};
+  function makeChart(id, config) {
+    const el = $(id);
+    if (!el) return null;
+    if (charts[id]) charts[id].destroy();
+    charts[id] = new Chart(el.getContext("2d"), config);
+    return charts[id];
+  }
+  function noData(canvasId, msg) {
+    const el = $(canvasId);
+    if (!el) return;
+    const box = el.parentElement;
+    if (box) box.innerHTML = `<div style="height:100%;display:grid;place-items:center;color:#94a3b8;font-size:12px">${esc(msg || "Sin datos")}</div>`;
+  }
+
+  const horizontalBar = (labels, values, colors, tooltipFn, opts = {}) => ({
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        backgroundColor: colors,
+        borderRadius: 4,
+        borderSkipped: false,
+        barPercentage: 0.78,
+        categoryPercentage: 0.82
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => tooltipFn ? tooltipFn(ctx) : fmtFull(ctx.raw)
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: PALETTE.grid },
+          ticks: { callback: (v) => fmtAxis(v) },
+          beginAtZero: true
+        },
+        y: {
+          grid: { display: false },
+          ticks: { autoSkip: false, callback: function (v) { return short(this.getLabelForValue(v), opts.labelLen || 34); } }
+        }
+      }
+    }
+  });
+
+  const stackedRegionBar = (items, tooltipLabel) => {
+    const rows = items.slice(0, 16);
+    const labels = rows.map((r) => r.region);
+    const datasets = [
+      { label: "Valorización", key: "valorization_tonnes", color: PALETTE.valorization },
+      { label: "Eliminación", key: "disposal_tonnes", color: PALETTE.disposal },
+      { label: "Recepción / almacenamiento", key: "storage_tonnes", color: PALETTE.storage },
+      { label: "Otros / sin clasificar", key: "other_tonnes", color: PALETTE.other }
+    ];
+    return {
+      type: "bar",
+      data: {
+        labels,
+        datasets: datasets.map((d) => ({
+          label: d.label,
+          data: rows.map((r) => Number(r[d.key]) || 0),
+          backgroundColor: d.color,
+          borderRadius: 3,
+          borderSkipped: false,
+          stack: "t"
+        }))
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        plugins: {
+          legend: { position: "bottom" },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `${ctx.dataset.label}: ${fmtFull(ctx.raw)}`
+            }
+          }
+        },
+        scales: {
+          x: { stacked: true, grid: { color: PALETTE.grid }, ticks: { callback: (v) => fmtAxis(v) } },
+          y: { stacked: true, grid: { display: false }, ticks: { autoSkip: false } }
+        }
+      }
+    };
+  };
+
+  const doughnut = (labels, values, colors) => ({
+    type: "doughnut",
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        backgroundColor: colors,
+        borderColor: "#fff",
+        borderWidth: 2,
+        hoverOffset: 6
+      }]
+    },
+    options: {
+      cutout: "58%",
+      responsive: true,
+      plugins: {
+        legend: { position: "bottom", labels: { padding: 10, font: { size: 11 } } },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => {
+              const total = ctx.dataset.data.reduce((a, b) => a + (Number(b) || 0), 0);
+              const pct = total ? (Number(ctx.raw) / total) * 100 : 0;
+              return `${ctx.label}: ${fmtFull(ctx.raw)} (${pct.toLocaleString("es-CL", { maximumFractionDigits: 1 })}%)`;
+            }
+          }
+        }
+      }
+    }
+  });
+
+  function kpiHtml(label, value, sub, color) {
+    return `<div class="kpi" style="--kcolor:${color}">
+      <div class="k-label">${esc(label)}</div>
+      <div class="k-value">${esc(value)}</div>
+      <div class="k-sub">${sub}</div>
+    </div>`;
+  }
+
+  function tableHtml(id, cols, rows) {
+    const tbl = $(id);
+    if (!tbl) return;
+    if (!rows.length) {
+      tbl.innerHTML = `<tbody><tr><td colspan="${cols.length}" style="color:#94a3b8;text-align:center;padding:14px">Sin datos</td></tr></tbody>`;
+      return;
+    }
+    const maxByKey = {};
+    cols.forEach((c) => {
+      if (c.bar) maxByKey[c.key] = Math.max(...rows.map((r) => Number(r[c.key]) || 0), 1);
+    });
+    tbl.innerHTML = `<thead><tr>${cols.map((c) => `<th class="${c.num ? "num" : ""}">${esc(c.label)}</th>`).join("")}</tr></thead>` +
+      `<tbody>${rows.map((r, i) => `<tr>${cols.map((c) => {
+        if (c.idx) return `<td class="num">${i + 1}</td>`;
+        if (c.bar) {
+          const v = Number(r[c.key]) || 0;
+          const w = Math.max(0, Math.min(100, (v / maxByKey[c.key]) * 100));
+          return `<td class="${c.num ? "num" : ""}"><div class="bar-cell"><div class="bar" style="width:${w}%"></div><span>${c.fmt ? c.fmt(v, r) : esc(r[c.key])}</span></div></td>`;
+        }
+        return `<td class="${c.num ? "num" : ""}">${c.html ? c.html(r) : esc(r[c.key] ?? "—")}</td>`;
+      }).join("")}</tr>`).join("")}</tbody>`;
+  }
+
+  function renderKpis(doc) {
+    const k = doc.kpis || {};
+    const munSeries = doc.series.municipal || [];
+    const prevMun = munSeries.find((r) => r.year === (k.municipal?.year || 0) - 1);
+    const varMun = prevMun ? pctChange(k.municipal.tonnes, prevMun.tonnes) : null;
+    const varTxt = varMun == null ? "" :
+      `${varMun >= 0 ? "▲" : "▼"} ${Math.abs(varMun).toLocaleString("es-CL", { maximumFractionDigits: 1 })}% vs ${prevMun.year}`;
+    const munPct = k.municipal?.valorization_pct ?? 0;
+    const indPct = k.industrial?.valorization_pct ?? 0;
+    const hazTop = k.hazardous?.top_peligrosidad;
+    const sludgeTreatTop = (doc.sludge?.by_treatment || [])[0];
+
+    const cards = [
+      kpiHtml(
+        "Residuos municipales " + (k.municipal?.year ?? ""),
+        fmtT(k.municipal?.tonnes),
+        `${esc(varTxt)} · <b>${k.municipal?.communes ?? 0}</b> comunas`,
+        PALETTE.municipal
+      ),
+      kpiHtml(
+        "Valorización municipal declarada",
+        fmtPct(munPct),
+        `${fmtFull(k.municipal?.valorization_tonnes)} valorizados · eliminación ${fmtPct(k.municipal?.disposal_pct)}`,
+        PALETTE.valorization
+      ),
+      kpiHtml(
+        "Industriales no peligrosos " + (k.industrial?.year ?? ""),
+        fmtT(k.industrial?.tonnes),
+        `valorización <b>${fmtPct(indPct)}</b> · ${Number(k.industrial?.facilities || 0).toLocaleString("es-CL")} instalaciones`,
+        PALETTE.industrial
+      ),
+      kpiHtml(
+        "Residuos peligrosos " + (k.hazardous?.year ?? ""),
+        fmtT(k.hazardous?.tonnes),
+        `${Number(k.hazardous?.records || 0).toLocaleString("es-CL")} declaraciones · ${Number(k.hazardous?.facilities || 0).toLocaleString("es-CL")} instalaciones` +
+          (hazTop ? ` · <b>${esc(hazTop.name)}</b> ${fmtPct(hazTop.pct)}` : ""),
+        PALETTE.hazardous
+      ),
+      kpiHtml(
+        "Lodos PTAS " + (k.sludge?.year ?? ""),
+        fmtT(k.sludge?.tonnes),
+        sludgeTreatTop ? `principal destino: <b>${esc(sludgeTreatTop.name)}</b> ${fmtPct(sludgeTreatTop.pct)}` : `${k.sludge?.facilities ?? 0} instalaciones`,
+        PALETTE.sludge
+      ),
+      kpiHtml(
+        "Gestores no peligrosos " + (k.managers?.year ?? ""),
+        fmtT(k.managers?.tonnes),
+        `${k.managers?.facilities ?? 0} instalaciones · recepción declarada`,
+        "#0ea5e9"
+      )
+    ];
+    $("kpis").innerHTML = cards.join("");
+  }
+
+  function renderSeries(doc) {
+    const s = doc.series || {};
+    const allYears = Array.from(new Set([
+      ...(s.municipal || []).map((r) => r.year),
+      ...(s.industrial || []).map((r) => r.year)
+    ])).sort((a, b) => a - b);
+
+    const mapByYear = (arr) => Object.fromEntries((arr || []).map((r) => [r.year, r.tonnes]));
+    const mun = mapByYear(s.municipal);
+    const ind = mapByYear(s.industrial);
+    const haz = mapByYear(s.hazardous);
+    const slu = mapByYear(s.sludge);
+
+    makeChart("chSeriesMajor", {
+      type: "bar",
+      data: {
+        labels: allYears,
+        datasets: [
+          {
+            label: "Municipal (no peligroso)",
+            data: allYears.map((y) => mun[y] ?? null),
+            backgroundColor: PALETTE.municipal,
+            borderRadius: 4,
+            barPercentage: 0.8,
+            categoryPercentage: 0.8
+          },
+          {
+            label: "Industrial no peligroso",
+            data: allYears.map((y) => ind[y] ?? null),
+            backgroundColor: PALETTE.industrial,
+            borderRadius: 4,
+            barPercentage: 0.8,
+            categoryPercentage: 0.8
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { position: "bottom" },
+          tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${fmtFull(ctx.raw)}` } }
+        },
+        scales: {
+          x: { grid: { display: false } },
+          y: { beginAtZero: true, grid: { color: PALETTE.grid }, ticks: { callback: (v) => fmtAxis(v) } }
+        }
+      }
+    });
+
+    const allYearsMinor = Array.from(new Set([
+      ...(s.hazardous || []).map((r) => r.year),
+      ...(s.sludge || []).map((r) => r.year)
+    ])).sort((a, b) => a - b);
+    makeChart("chSeriesMinor", {
+      type: "bar",
+      data: {
+        labels: allYearsMinor,
+        datasets: [
+          {
+            label: "Residuos peligrosos",
+            data: allYearsMinor.map((y) => haz[y] ?? null),
+            backgroundColor: PALETTE.hazardous,
+            borderRadius: 4,
+            barPercentage: 0.8,
+            categoryPercentage: 0.8
+          },
+          {
+            label: "Lodos PTAS",
+            data: allYearsMinor.map((y) => slu[y] ?? null),
+            backgroundColor: PALETTE.sludge,
+            borderRadius: 4,
+            barPercentage: 0.8,
+            categoryPercentage: 0.8
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { position: "bottom" },
+          tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${fmtFull(ctx.raw)}` } }
+        },
+        scales: {
+          x: { grid: { display: false } },
+          y: { beginAtZero: true, grid: { color: PALETTE.grid }, ticks: { callback: (v) => fmtAxis(v) } }
+        }
+      }
+    });
+  }
+
+  function renderMunicipal(doc) {
+    const m = doc.municipal || {};
+    $("munYear").textContent = m.latest_year || "—";
+    const total = m.tonnes || 0;
+
+    if ((m.by_region || []).length) {
+      makeChart("chMunRegion", stackedRegionBar(m.by_region));
+    } else noData("chMunRegion");
+
+    if ((m.by_treatment1 || []).length) {
+      const items = m.by_treatment1;
+      makeChart("chMunTreat", doughnut(
+        items.map((x) => x.name),
+        items.map((x) => x.tonnes),
+        items.map((x) => TREAT_COLORS[x.name] || PALETTE.other)
+      ));
+    } else noData("chMunTreat");
+
+    const mats = (m.by_material || []).slice(0, 10);
+    if (mats.length) {
+      makeChart("chMunMat", horizontalBar(
+        mats.map((x) => x.code ? `${x.code} · ${short(x.name, 42)}` : short(x.name, 48)),
+        mats.map((x) => x.tonnes),
+        mats.map(() => PALETTE.municipal),
+        (ctx) => {
+          const item = mats[ctx.dataIndex];
+          return `${item.code ? item.code + " · " : ""}${item.name}: ${fmtFull(item.tonnes)} (${fmtPct(item.pct)})`;
+        },
+        { labelLen: 46 }
+      ));
+    } else noData("chMunMat");
+
+    const months = m.by_month || [];
+    if (months.length) {
+      makeChart("chMunMonth", {
+        type: "line",
+        data: {
+          labels: months.map((x) => MONTHS[(x.month || 1) - 1] || x.month),
+          datasets: [{
+            label: "Toneladas declaradas",
+            data: months.map((x) => x.tonnes),
+            borderColor: PALETTE.municipal,
+            backgroundColor: "rgba(15,118,110,.14)",
+            fill: true,
+            tension: 0.25,
+            pointRadius: 3,
+            pointBackgroundColor: PALETTE.municipal
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: (ctx) => fmtFull(ctx.raw) } }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, grid: { color: PALETTE.grid }, ticks: { callback: (v) => fmtAxis(v) } }
+          }
+        }
+      });
+    } else noData("chMunMonth");
+
+    tableHtml("tblMunDest", [
+      { idx: true, label: "#" },
+      { key: "name", label: "Destino declarado" },
+      { key: "region", label: "Región" },
+      { key: "comuna", label: "Comuna" },
+      { key: "tonnes", label: "Toneladas", num: true, bar: true, fmt: (v) => fmtFull(v) },
+      { key: "pct", label: "% del total", num: true, html: (r) => fmtPct(r.pct) }
+    ], (m.by_destination || []).slice(0, 10));
+  }
+
+  function renderIndustrial(doc) {
+    const d = doc.industrial || {};
+    $("indYear").textContent = d.latest_year || "—";
+    if ((d.by_region || []).length) {
+      makeChart("chIndRegion", stackedRegionBar(d.by_region));
+    } else noData("chIndRegion");
+
+    const treats = (d.by_treatment2 || []).slice(0, 8);
+    if (treats.length) {
+      const colors = ["#2563eb", "#16a34a", "#0ea5e9", "#d97706", "#7c3aed", "#64748b", "#dc2626", "#94a3b8"];
+      makeChart("chIndTreat", doughnut(
+        treats.map((x) => x.name),
+        treats.map((x) => x.tonnes),
+        treats.map((_, i) => colors[i % colors.length])
+      ));
+    } else noData("chIndTreat");
+
+    const rubros = (d.by_rubro || []).slice(0, 10);
+    if (rubros.length) {
+      makeChart("chIndRubro", horizontalBar(
+        rubros.map((x) => x.name),
+        rubros.map((x) => x.tonnes),
+        rubros.map(() => PALETTE.industrial),
+        (ctx) => {
+          const item = rubros[ctx.dataIndex];
+          return `${item.name}: ${fmtFull(item.tonnes)} (${fmtPct(item.pct)})`;
+        },
+        { labelLen: 32 }
+      ));
+    } else noData("chIndRubro");
+
+    const mats = (d.by_material || []).slice(0, 10);
+    if (mats.length) {
+      makeChart("chIndMat", horizontalBar(
+        mats.map((x) => x.code ? `${x.code} · ${short(x.name, 42)}` : short(x.name, 48)),
+        mats.map((x) => x.tonnes),
+        mats.map(() => "#1d4ed8"),
+        (ctx) => {
+          const item = mats[ctx.dataIndex];
+          return `${item.code ? item.code + " · " : ""}${item.name}: ${fmtFull(item.tonnes)} (${fmtPct(item.pct)})`;
+        },
+        { labelLen: 46 }
+      ));
+    } else noData("chIndMat");
+  }
+
+  function renderHazardous(doc) {
+    const h = doc.hazardous || {};
+    $("hazYear").textContent = h.latest_year || "—";
+    const region = (h.by_region || []).slice(0, 12);
+    if (region.length) {
+      makeChart("chHazRegion", horizontalBar(
+        region.map((x) => x.region),
+        region.map((x) => x.tonnes),
+        region.map(() => PALETTE.hazardous),
+        (ctx) => {
+          const item = region[ctx.dataIndex];
+          return `${item.region}: ${fmtFull(item.tonnes)} (${fmtPct(item.pct)})`;
+        },
+        { labelLen: 24 }
+      ));
+    } else noData("chHazRegion");
+
+    const pel = (h.by_peligrosidad || []).slice(0, 8);
+    if (pel.length) {
+      const colors = ["#b91c1c", "#dc2626", "#ef4444", "#f97316", "#f59e0b", "#fbbf24", "#7c3aed", "#64748b"];
+      makeChart("chHazPelig", horizontalBar(
+        pel.map((x) => x.name),
+        pel.map((x) => x.tonnes),
+        pel.map((_, i) => colors[i % colors.length]),
+        (ctx) => {
+          const item = pel[ctx.dataIndex];
+          return `${item.name}: ${fmtFull(item.tonnes)} (${fmtPct(item.pct)})`;
+        },
+        { labelLen: 30 }
+      ));
+    } else noData("chHazPelig");
+
+    const types = (h.by_type || []).slice(0, 10);
+    if (types.length) {
+      makeChart("chHazType", horizontalBar(
+        types.map((x) => short(x.name, 44)),
+        types.map((x) => x.tonnes),
+        types.map(() => "#b45309"),
+        (ctx) => {
+          const item = types[ctx.dataIndex];
+          return `${item.name}: ${fmtFull(item.tonnes)} (${fmtPct(item.pct)})`;
+        },
+        { labelLen: 46 }
+      ));
+    } else noData("chHazType");
+
+    const rubros = (h.by_rubro || []).slice(0, 10);
+    if (rubros.length) {
+      makeChart("chHazRubro", horizontalBar(
+        rubros.map((x) => short(x.name, 34)),
+        rubros.map((x) => x.tonnes),
+        rubros.map(() => "#334155"),
+        (ctx) => {
+          const item = rubros[ctx.dataIndex];
+          return `${item.name}: ${fmtFull(item.tonnes)} (${fmtPct(item.pct)})`;
+        },
+        { labelLen: 34 }
+      ));
+    } else noData("chHazRubro");
+  }
+
+  function renderSludge(doc) {
+    const s = doc.sludge || {};
+    $("sludgeYear").textContent = s.latest_year || "—";
+    const region = (s.by_region || []).slice(0, 10);
+    if (region.length) {
+      makeChart("chSludgeRegion", horizontalBar(
+        region.map((x) => x.region),
+        region.map((x) => x.tonnes),
+        region.map(() => PALETTE.sludge),
+        (ctx) => {
+          const item = region[ctx.dataIndex];
+          return `${item.region}: ${fmtFull(item.tonnes)} (${fmtPct(item.pct)})`;
+        },
+        { labelLen: 24 }
+      ));
+    } else noData("chSludgeRegion");
+
+    const types = s.by_type || [];
+    if (types.length) {
+      makeChart("chSludgeType", doughnut(
+        types.map((x) => x.name),
+        types.map((x) => x.tonnes),
+        ["#92400e", "#d97706", "#fbbf24", "#fde68a"]
+      ));
+    } else noData("chSludgeType");
+
+    const treats = s.by_treatment || [];
+    if (treats.length) {
+      makeChart("chSludgeTreat", doughnut(
+        treats.map((x) => x.name),
+        treats.map((x) => x.tonnes),
+        ["#16a34a", "#dc2626", "#d97706", "#2563eb", "#64748b", "#7c3aed"]
+      ));
+    } else noData("chSludgeTreat");
+  }
+
+  function renderFacilities(doc) {
+    const f = doc.facilities || {};
+    const managers = f.managers || {};
+    $("manYear").textContent = managers.year || "—";
+    const region = (managers.by_region || []).slice(0, 10);
+    if (region.length) {
+      makeChart("chManRegion", horizontalBar(
+        region.map((x) => x.region),
+        region.map((x) => x.tonnes),
+        region.map(() => "#0ea5e9"),
+        (ctx) => {
+          const item = region[ctx.dataIndex];
+          return `${item.region}: ${fmtFull(item.tonnes)} (${fmtPct(item.pct)})`;
+        },
+        { labelLen: 24 }
+      ));
+    } else noData("chManRegion");
+
+    const treats = (managers.by_treatment2 || []).slice(0, 8);
+    if (treats.length) {
+      makeChart("chManTreat", doughnut(
+        treats.map((x) => x.name),
+        treats.map((x) => x.tonnes),
+        ["#dc2626", "#64748b", "#16a34a", "#d97706", "#2563eb", "#7c3aed", "#0ea5e9", "#94a3b8"]
+      ));
+    } else noData("chManTreat");
+
+    const prod = doc.rep?.producers?.by_product || [];
+    if (prod.length) {
+      makeChart("chRepProd", horizontalBar(
+        prod.map((x) => x.name),
+        prod.map((x) => x.producers),
+        prod.map(() => "#7c3aed"),
+        (ctx) => {
+          const item = prod[ctx.dataIndex];
+          return `${item.name}: ${Number(item.producers).toLocaleString("es-CL")} productores`;
+        },
+        { labelLen: 30 }
+      ));
+    } else noData("chRepProd");
+
+    tableHtml("tblManTop", [
+      { idx: true, label: "#" },
+      { key: "name", label: "Instalación" },
+      { key: "region", label: "Región" },
+      { key: "tonnes", label: "Toneladas recibidas", num: true, bar: true, fmt: (v) => fmtFull(v) }
+    ], (managers.top || []).slice(0, 10));
+  }
+
+  function renderSources(doc) {
+    const meta = doc.meta || {};
+    $("updated").textContent = fmtChile(meta.generated_utc);
+    $("genNote").textContent = "Hora de Chile · " + (meta.units || "toneladas métricas");
+
+    const ds = meta.datasets || {};
+    $("datasetsList").innerHTML = Object.values(ds).map((d) =>
+      `<li><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title || d.id)}</a>` +
+      ` <span class="muted">· ${esc(d.license || "datos abiertos")}</span></li>`
+    ).join("");
+    $("notesList").innerHTML = (meta.notes || []).map((n) => `<li>${esc(n)}</li>`).join("");
+  }
+
+  function renderMap(doc) {
+    if (typeof L === "undefined") return;
+    const map = L.map("map", { scrollWheelZoom: false, minZoom: 3, maxZoom: 12 });
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; colaboradores de OpenStreetMap (ODbL)"
+    }).addTo(map);
+    map.fitBounds([[-56, -76], [-17, -66]]);
+
+    const layers = {};
+    const addLayer = (key, label, features, colorFn, radiusFn, popupFn) => {
+      if (!features || !features.length) return;
+      const group = L.layerGroup();
+      features.forEach((f) => {
+        if (!Number.isFinite(f.lat) || !Number.isFinite(f.lon)) return;
+        const r = radiusFn(f);
+        const marker = L.circleMarker([f.lat, f.lon], {
+          radius: r,
+          color: "#ffffff",
+          weight: 1,
+          fillColor: colorFn(f),
+          fillOpacity: 0.72
+        });
+        marker.bindPopup(popupFn(f), { maxWidth: 320 });
+        marker.addTo(group);
+      });
+      if (key === "municipal") group.addTo(map);
+      layers[label] = group;
+    };
+
+    const scaleRadius = (value, maxValue, minR, maxR) => {
+      const v = Math.max(0, Number(value) || 0);
+      const m = Math.max(1, Number(maxValue) || 1);
+      return minR + (maxR - minR) * Math.sqrt(v / m);
+    };
+
+    // Municipal por comuna (capa por defecto)
+    const mun = (doc.municipal?.communes || []);
+    if (mun.length) {
+      const maxMun = Math.max(...mun.map((x) => x.tonnes), 1);
+      addLayer(
+        "municipal", "Municipal por comuna (2025)", mun,
+        (f) => {
+          const p = Number(f.valorization_pct) || 0;
+          if (p >= 10) return "#15803d";
+          if (p >= 3) return "#65a30d";
+          if (p >= 1) return "#eab308";
+          return "#dc2626";
+        },
+        (f) => scaleRadius(f.tonnes, maxMun, 3, 17),
+        (f) => `<b>${esc(f.comuna)}</b> <span style="color:#64748b">· ${esc(f.region)}</span><br>` +
+          `Residuos municipales 2025: <b>${fmtFull(f.tonnes)}</b><br>` +
+          `Valorización declarada: <b>${fmtPct(f.valorization_pct)}</b><br>` +
+          `Participación nacional: ${fmtPct(f.pct)}`
+      );
+    }
+
+    // Industrial por comuna
+    const ind = (doc.industrial?.communes || []);
+    if (ind.length) {
+      const maxInd = Math.max(...ind.map((x) => x.tonnes), 1);
+      addLayer(
+        "industrial", "Industrial no peligroso por comuna (2025)", ind,
+        () => "#2563eb",
+        (f) => scaleRadius(f.tonnes, maxInd, 2, 16),
+        (f) => `<b>${esc(f.comuna)}</b> <span style="color:#64748b">· ${esc(f.region)}</span><br>` +
+          `Residuos industriales 2025: <b>${fmtFull(f.tonnes)}</b><br>` +
+          `Valorización declarada: <b>${fmtPct(f.valorization_pct)}</b>`
+      );
+    }
+
+    // Generadores peligrosos (top 120)
+    const haz = (doc.hazardous?.generators || []);
+    if (haz.length) {
+      const maxHaz = Math.max(...haz.map((x) => x.tonnes), 1);
+      addLayer(
+        "haz", "Generadores de residuos peligrosos (2025)", haz,
+        () => "#b91c1c",
+        (f) => scaleRadius(f.tonnes, maxHaz, 2, 13),
+        (f) => `<b>${esc(f.name)}</b><br>` +
+          `<span style="color:#64748b">${esc(f.comuna || "")} · ${esc(f.region || "")}</span><br>` +
+          `Residuos peligrosos declarados: <b>${fmtFull(f.tonnes)}</b>`
+      );
+    }
+
+    // Gestores 2025
+    const man = (doc.facilities?.managers?.map || []);
+    if (man.length) {
+      const maxMan = Math.max(...man.map((x) => x.tonnes), 1);
+      addLayer(
+        "managers", "Gestores destinatarios (2025)", man,
+        () => "#0ea5e9",
+        (f) => scaleRadius(f.tonnes, maxMan, 2, 14),
+        (f) => `<b>${esc(f.name)}</b><br>` +
+          `<span style="color:#64748b">${esc(f.comuna || "")} · ${esc(f.region || "")}</span><br>` +
+          `Toneladas recibidas 2025: <b>${fmtFull(f.tonnes)}</b><br>` +
+          `Tratamientos: ${esc((f.treatments || []).join(", ") || "—")}`
+      );
+    }
+
+    // Destinatarios finales 2024
+    const dest = (doc.facilities?.destinations?.map || []);
+    if (dest.length) {
+      const maxDest = Math.max(...dest.map((x) => x.tonnes), 1);
+      addLayer(
+        "destinations", "Destinatarios finales (2024)", dest,
+        () => "#7c3aed",
+        (f) => scaleRadius(f.tonnes, maxDest, 2, 14),
+        (f) => `<b>${esc(f.name)}</b><br>` +
+          `<span style="color:#64748b">${esc(f.comuna || "")} · ${esc(f.region || "")}</span><br>` +
+          `Toneladas recibidas 2024: <b>${fmtFull(f.tonnes)}</b>`
+      );
+    }
+
+    if (Object.keys(layers).length) {
+      L.control.layers(null, layers, { collapsed: false, position: "topright" }).addTo(map);
+    }
+    setTimeout(() => map.invalidateSize(), 120);
+  }
+
+  async function load() {
+    try {
+      const r = await fetch("data/residuos.json", { cache: "no-store" });
+      if (!r.ok) throw new Error("data/residuos.json → HTTP " + r.status);
+      const doc = await r.json();
+      renderKpis(doc);
+      renderSources(doc);
+      renderSeries(doc);
+      renderMunicipal(doc);
+      renderIndustrial(doc);
+      renderHazardous(doc);
+      renderSludge(doc);
+      renderFacilities(doc);
+      renderMap(doc);
+    } catch (err) {
+      const box = $("err");
+      box.style.display = "block";
+      box.textContent =
+        "No se pudo cargar data/residuos.json. Sirve el repositorio con " +
+        "`python -m http.server 8000` desde la raíz (no uses file://). Detalle: " + err.message;
+      $("updated").textContent = "no disponible";
+    }
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>

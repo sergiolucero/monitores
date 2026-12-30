@@ -5,3 +5,5 @@ matplotlib>=3.7
 nbformat>=5.9       # solo para tools/build_notebook.py
 nbconvert>=7.0      # solo para reejecutar el notebook
 jupyterlab>=4.0
+openpyxl>=3.1        # lectura XLSX del RETC (residuos)
+python-calamine>=0.2 # lectura rápida de XLSX grandes del RETC
