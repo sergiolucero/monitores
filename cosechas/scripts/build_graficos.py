@@ -118,6 +118,7 @@ def main() -> None:
     agua = read_json(DATA / "estaciones_agua.json")
     normativa = read_json(DATA / "normativa.json")
     cuencas = read_json(DATA / "cuencas.geojson")
+    humedales = read_json(DATA / "humedales.json") or {}
     if not cultivos or not agua or not normativa or not cuencas:
         raise SystemExit(
             "Faltan insumos: ejecuta build_normativa.py, fetch_cultivos.py y fetch_agua.py"
@@ -290,10 +291,11 @@ def main() -> None:
 
     graficos = {
         "generated_utc": now_utc(),
-        "title": "Gráficos y mapas de cosechas (Valle Central de Chile)",
+        "title": "Gráficos y mapas de Cosechas + Humedales (Valle Central de Chile)",
         "fuentes": [
             "CIREN/ODEPA Censo Agropecuario 2021 (cultivos de hortalizas y superficie bajo riego)",
             "DGA/MOP estaciones de calidad de aguas y cuencas",
+            "MMA/SIMBIO Inventario Nacional de Humedales y Humedales Urbanos Declarados",
             "Registro curado SMA 2026 / DGA 2020–2025 (Zenodo 10.5281/zenodo.25573961, CC-BY-4.0)",
             "BCN Ley Chile idNorma=71271 (DS 977/96 Art. 160) y NCh 1333",
         ],
@@ -302,6 +304,7 @@ def main() -> None:
             "Clasificación de riesgo: alto = hoja/raíz/bulbo, medio = hongos/especias, bajo = fruto/grano.",
             "Riesgo ponderado por comuna = Σ(ha × peso de clase).",
             "19 comunas costeras quedan fuera de las cuencas 054/057/060 y se agrupan aparte.",
+            "Humedales: superficie (HECTAREAS) del Inventario Nacional de Humedales MMA, filtrada por centroide en las cuencas 054/057/060; no hay campo de longitud en la capa.",
         ],
         "kpis": kpis,
         "ventana_superaciones": agua.get("ventana_superaciones"),
@@ -332,6 +335,16 @@ def main() -> None:
             "alimentos_chile": normativa.get("alimentos_chile"),
             "referencia_internacional": normativa.get("referencia_internacional"),
         },
+        "humedales": {
+            "title": humedales.get("title"),
+            "source": humedales.get("source"),
+            "units": humedales.get("units"),
+            "notes": humedales.get("notes"),
+            "total": humedales.get("total"),
+            "by_type": humedales.get("by_type"),
+            "by_basin": humedales.get("by_basin"),
+            "urbanos_declarados": humedales.get("urbanos_declarados"),
+        } if humedales else None,
     }
 
     mapas = {

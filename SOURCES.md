@@ -63,6 +63,19 @@ contraste independiente** frente a la red oficial SINCA del monitor de aire:
 | **Archivo abierto S3** `https://openaq-data-archive.s3.amazonaws.com/records/csv.gz/locationid=<ID>/year=<Y>/month=<M>/location-<ID>-<YMMDD>.csv.gz` | Sin clave, histórico, un CSV gzipeado por ubicación-día. Columnas: `location_id, sensors_id, location, datetime, lat, lon, parameter, units, value`. Requiere IDs de ubicación conocidos (de la API o de una URL `explore.openaq.org/locations/<id>`) | **verificado** (200) |
 | API v1 / v2 | Retiradas (`410 Gone`) | verificado |
 
+
+## 4. Humedales (Cosechas + Humedales)
+
+| Fuente | Qué entrega | Acceso | Estado |
+|---|---|---|---|
+| **MMA – SIMBIO_HUMEDALES (capa 0)** | Inventario Nacional de Humedales: polígonos con código, nombre, tipo (ORDEN_1), `HECTAREAS`, hectáreas en límite urbano y URL ficha SIMBIO | `https://arcgis.mma.gob.cl/server/rest/services/SIMBIO/SIMBIO_HUMEDALES/MapServer/0/query` (ArcGIS REST, paginado 2000, GeoJSON WGS84) | **verificado** |
+| **MMA – SIMBIO_HUMEDALES (capa 1)** | Humedales Urbanos Declarados: nombre, comuna, región, `HECTAREAS`, resolución exenta y enlace BCN | `https://arcgis.mma.gob.cl/server/rest/services/SIMBIO/SIMBIO_HUMEDALES/MapServer/1/query` | **verificado** |
+| Visor MMA | Geoportal de Humedales (web app) | `https://arcgis.mma.gob.cl/portal/apps/webappviewer/index.html?id=6a79f6b535154991895f2bb2204b83bb` | **verificado** |
+
+En el tablero se filtran los polígonos por centroide en las cuencas 054/057/060 y se
+publican estadísticas de **superficie** (`HECTAREAS`); la capa no trae un campo de longitud.
+Los GeoJSON por cuenca se simplifican (~100 m) y se cargan de forma opcional en el mapa.
+
 ---
 
 ## Notas prácticas

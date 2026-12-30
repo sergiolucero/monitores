@@ -3,7 +3,7 @@ const nf = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 });
 const nf1 = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 1 });
 const nf2 = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 });
 
-const state = { cultivos: null, agua: null, normativa: null, cuencas: null, red: null };
+const state = { cultivos: null, agua: null, normativa: null, cuencas: null, red: null, humedales: null };
 let map, layers = {}, comunaLayer = null;
 const CUENCA_NOMBRE = {
   '054': 'Río Aconcagua',
@@ -21,6 +21,18 @@ function iconoHortaliza(k) {
   const key = String(k || '').toLowerCase().replace(/\s+/g, '_');
   return HORTALIZA_ICON[key] || HORTALIZA_ICON[key.split('_')[0]] || '🌱';
 }
+
+const HUM_FILES = {
+  '054': 'data/humedales_054.geojson',
+  '057': 'data/humedales_057.geojson',
+  '060': 'data/humedales_060.geojson',
+};
+const HUM_COLOR = {
+  'Artificiales': '#0891b2',
+  'Continentales': '#0d9488',
+  'Marinos y Costeros': '#38bdf8',
+  'Sin clasificar': '#94a3b8',
+};
 
 /* ---------- utilidades ---------- */
 function colorEscala(t) {
@@ -217,6 +229,82 @@ function loadRedRiego() {
   });
 }
 
+/* ---------- Humedales (capa opcional) ---------- */
+function loadHumedalesCuenca(code, checkbox) {
+  const key = `hum_${code}`;
+  if (!checkbox.checked) {
+    if (layers[key]) map.removeLayer(layers[key]);
+    return;
+  }
+  if (layers[key]) {
+    layers[key].addTo(map);
+    return;
+  }
+  checkbox.disabled = true;
+  loadJSON(HUM_FILES[code]).then((fc) => {
+    const group = L.layerGroup();
+    L.geoJSON(fc, {
+      style: (ft) => {
+        const tipo = (ft.properties || {}).t || 'Sin clasificar';
+        return {
+          color: '#0f766e', weight: 0.35, opacity: 0.45,
+          fillColor: HUM_COLOR[tipo] || '#94a3b8', fillOpacity: 0.5,
+        };
+      },
+      onEachFeature: (ft, layer) => {
+        const p = ft.properties || {};
+        layer.bindTooltip(
+          `<b>${p.n || 'Humedal'}</b><br>${p.t || 'Sin clasificar'} · ${nf1.format(p.ha || 0)} ha` +
+          (p.s ? `<br>${p.s}` : '') +
+          (p.cod ? `<br>Código ${p.cod}` : ''),
+          { sticky: true });
+      },
+    }).addTo(group);
+    layers[key] = group;
+    if (checkbox.checked) group.addTo(map);
+    checkbox.disabled = false;
+  }).catch((err) => {
+    console.error(err);
+    checkbox.checked = false;
+    checkbox.disabled = false;
+  });
+}
+
+function loadHumedalesUrbanos(checkbox) {
+  if (!checkbox.checked) {
+    if (layers.hum_urbanos) map.removeLayer(layers.hum_urbanos);
+    return;
+  }
+  if (layers.hum_urbanos) {
+    layers.hum_urbanos.addTo(map);
+    return;
+  }
+  checkbox.disabled = true;
+  loadJSON('data/humedales_urbanos.geojson').then((fc) => {
+    const group = L.layerGroup();
+    L.geoJSON(fc, {
+      style: () => ({
+        color: '#6d28d9', weight: 1.1, opacity: 0.8,
+        fillColor: '#7c3aed', fillOpacity: 0.3,
+      }),
+      onEachFeature: (ft, layer) => {
+        const p = ft.properties || {};
+        layer.bindTooltip(
+          `<b>${p.n || 'Humedal urbano'}</b><br>${p.com || ''} · ${nf1.format(p.ha || 0)} ha` +
+          (p.res ? `<br>${p.res}` : ''),
+          { sticky: true });
+      },
+    }).addTo(group);
+    layers.hum_urbanos = group;
+    if (checkbox.checked) group.addTo(map);
+    checkbox.disabled = false;
+  }).catch((err) => {
+    console.error(err);
+    checkbox.checked = false;
+    checkbox.disabled = false;
+  });
+}
+
 /* ---------- KPIs ---------- */
 function fillKPIs() {
   const r = state.cultivos.resumen;
@@ -236,6 +324,12 @@ function fillKPIs() {
     document.getElementById('kpiMaxSub').textContent =
       `${peor.peor_parametro} · ${peor.station.slice(0, 34)}`;
   }
+  const hum = state.humedales;
+  if (hum && hum.total) {
+    document.getElementById('kpiHum').textContent = `${nf.format(hum.total.area_ha)} ha`;
+    document.getElementById('kpiHumSub').textContent =
+      `${nf.format(hum.total.n)} polígonos · ${hum.by_basin.length} cuencas`;
+  }
   const g = state.cultivos.generated_utc || '';
   document.getElementById('syncInfo').innerHTML =
     `Actualizado ${g.slice(0, 10)}<br>cultivos ${state.cultivos.year} · agua ${(state.agua.ventana_superaciones || {}).fin || ''}`;
@@ -254,6 +348,7 @@ function renderTab() {
   const body = document.getElementById('tabBody');
   if (activeTab === 'cultivos') return renderCultivos(body);
   if (activeTab === 'agua') return renderAgua(body);
+  if (activeTab === 'humedales') return renderHumedales(body);
   if (activeTab === 'normativa') return renderNormativa(body);
   return renderMetodo(body);
 }
@@ -389,6 +484,86 @@ function renderAgua(body) {
     hoy solo existe catálogo de estaciones; no hay resultados químicos abiertos descargables por script.</p>`;
 }
 
+function renderHumedales(body) {
+  const d = state.humedales;
+  if (!d || !d.total) {
+    body.innerHTML = '<p class="note">No hay datos de humedales disponibles.</p>';
+    return;
+  }
+  const t = d.total;
+  const fmtHa = (v) => `${v >= 100 ? nf.format(v) : nf1.format(v || 0)} ha`;
+  const typeMax = Math.max(...(d.by_type || []).map(x => x.area_ha || 0), 1);
+  const topMax = Math.max(
+    ...(d.by_basin || []).flatMap(b => (b.top || []).map(x => x.area_ha || 0)), 1);
+  const typesHtml = (d.by_type || []).map(x => `
+    <div class="bar-row">
+      <span class="lbl" title="${x.tipo}">${x.tipo}</span>
+      <span class="track"><span class="fill" style="width:${((x.area_ha || 0) / typeMax * 100).toFixed(1)}%;background:${x.color}"></span></span>
+      <span class="val">${fmtHa(x.area_ha || 0)}</span>
+    </div>`).join('');
+  const basinTopHtml = (d.by_basin || []).map(b => `
+    <h4 style="margin:12px 0 4px;font-size:12.5px;color:var(--brand-dark)">${b.cuenca}</h4>
+    ${(b.top || []).slice(0, 6).map(x => `
+      <div class="bar-row">
+        <span class="lbl" title="${x.nombre}">${x.nombre}</span>
+        <span class="track"><span class="fill" style="width:${((x.area_ha || 0) / topMax * 100).toFixed(1)}%"></span></span>
+        <span class="val">${fmtHa(x.area_ha || 0)}</span>
+      </div>`).join('')}
+  `).join('');
+  const urbanTop = ((d.urbanos_declarados || {}).top || []).slice(0, 12);
+  const urbanRows = urbanTop.map(u => `
+    <tr>
+      <td>${u.nombre}</td>
+      <td>${u.cuenca}</td>
+      <td>${u.comuna || '—'}</td>
+      <td class="num">${fmtHa(u.ha || 0)}</td>
+      <td>${u.resolucion || '—'}</td>
+    </tr>`).join('');
+
+  body.innerHTML = `
+    <h3>Inventario Nacional de Humedales (MMA) · 3 cuencas</h3>
+    <p>El inventario oficial registra <b>${nf.format(t.n)} polígonos</b> de humedales en
+    Aconcagua, Maipo-Mapocho y Cachapoal, con una superficie total de
+    <b>${nf.format(t.area_ha)} ha</b> (${nf1.format(t.area_km2)} km²). La capa es de polígonos
+    y entrega el campo <code>HECTAREAS</code>; por eso la estadística es de superficie total
+    (no de longitud de cauce).</p>
+    <p class="note">${nf.format(t.sin_info_n)} polígonos (${nf.format(t.sin_info_area_ha)} ha)
+    aparecen como “Sin Información” en la fuente; ${nf.format(t.named_area_ha)} ha tienen un
+    sistema nombrado. ${nf.format(t.urban_area_ha)} ha están dentro de límite urbano según el
+    inventario.</p>
+    <h3>Superficie por cuenca</h3>
+    <table class="data">
+      <thead><tr><th>Cuenca</th><th class="num">Polígonos</th><th class="num">Superficie ha</th>
+        <th class="num">% de la cuenca</th><th class="num">Urbanos declarados</th></tr></thead>
+      <tbody>
+      ${(d.by_basin || []).map(b => `
+        <tr>
+          <td><b>${b.cuenca}</b>${b.basin_area_km2 ? `<br><span class="note">${nf.format(b.basin_area_km2)} km² de cuenca</span>` : ''}</td>
+          <td class="num">${nf.format(b.n)}</td>
+          <td class="num">${nf.format(b.area_ha)}</td>
+          <td class="num">${nf1.format(b.area_pct_basin)}%</td>
+          <td class="num">${(b.urbanos_declarados || {}).n || 0} · ${fmtHa((b.urbanos_declarados || {}).area_ha || 0)}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+    <h3>Superficie por tipo de humedal</h3>
+    ${typesHtml}
+    <h3>Principales sistemas por cuenca (ha)</h3>
+    ${basinTopHtml}
+    <h3>Humedales urbanos declarados (${nf.format((d.urbanos_declarados || {}).n || 0)})</h3>
+    <p>${nf.format((d.urbanos_declarados || {}).area_ha || 0)} ha declaradas en las tres cuencas
+    según la capa MMA de Humedales Urbanos Declarados.</p>
+    <table class="data">
+      <thead><tr><th>Humedal urbano</th><th>Cuenca</th><th>Comuna</th>
+        <th class="num">Superficie</th><th>Resolución</th></tr></thead>
+      <tbody>${urbanRows || '<tr><td colspan="5">Sin registros</td></tr>'}</tbody>
+    </table>
+    <p class="note" style="margin-top:8px">Activa en el mapa las capas opcionales
+    <b>Humedales Aconcagua</b>, <b>Humedales Maipo-Mapocho</b>, <b>Humedales Cachapoal</b>
+    y <b>Urbanos declarados</b> para desplegar sus polígonos. Los archivos por cuenca se cargan
+    de forma diferida. Fuente: MMA, Inventario Nacional de Humedales (SIMBIO_HUMEDALES).</p>`;
+}
+
 function renderNormativa(body) {
   const d = state.normativa;
   const nch = d.agua_riego.limits || [];
@@ -436,8 +611,8 @@ function renderMetodo(body) {
       <li><b>Fase 1 · Normativa:</b> NCh 1333 (riego) y DS 977/96 Art. 160 (alimentos, texto
         consolidado BCN) + Codex/UE como referencia.</li>
       <li><b>Fase 2 · Datos:</b> catastro hortícola 2021 CIREN/ODEPA por comuna, superficie bajo
-        riego 2021, catálogo DGA de estaciones de calidad, canales y bocatomas CIREN, y superaciones
-        NCh 1333 del registro SMA 2026 / DGA 2020–2025.</li>
+        riego 2021, catálogo DGA de estaciones de calidad, canales y bocatomas CIREN, Inventario
+        Nacional de Humedales MMA/SIMBIO y superaciones NCh 1333 del registro SMA 2026 / DGA 2020–2025.</li>
       <li><b>Fase 3 · Vulnerabilidad:</b> clasificación de especies por parte cosechada:
         hoja/raíz/bulbo (alto, peso 1,0), hongos/especias (medio, 0,5), fruto/vaina/grano
         (bajo, 0,15). El riesgo ponderado = Σ ha × peso.</li>
@@ -458,6 +633,10 @@ function renderMetodo(body) {
       <li>Las superaciones usan NCh 1333 de riego como umbral; no equivalen directamente a
         concentración en el cultivo (falta factor de bioconcentración por suelo/especie).</li>
       <li>Los valores censurados (<code>bajo_ld = 1</code>) son límites de reporte, no mediciones.</li>
+      <li>Los humedales provienen del Inventario Nacional de Humedales (MMA) y se filtran por
+        centroide dentro de las cuencas 054/057/060. El campo disponible es superficie
+        (<code>HECTAREAS</code>), no longitud; la fuente incluye polígonos “Sin Información”
+        y la geometría se simplifica (~100 m) para la web.</li>
     </ul>
     <h3>Reproducir</h3>
     <p class="note">
@@ -465,10 +644,13 @@ function renderMetodo(body) {
       <code>python cosechas/scripts/fetch_cultivos.py</code><br>
       <code>python cosechas/scripts/fetch_agua.py</code><br>
       <code>python cosechas/scripts/fetch_infraestructura.py</code><br>
+      <code>python cosechas/scripts/fetch_humedales.py</code><br>
+      <code>python cosechas/scripts/build_graficos.py</code><br>
       Luego <code>python -m http.server 8000</code> y abrir <code>/cosechas/</code>.
     </p>
     <h3>Fuentes</h3>
     <p class="note">CIREN/ODEPA (Censo Agropecuario 2021); DGA/MOP (estaciones de calidad y cuencas);
+    MMA/SIMBIO (Inventario Nacional de Humedales y Humedales Urbanos Declarados);
     SMA/Zenodo 10.5281/zenodo.25573961 (CC-BY-4.0, Galbán-Malagón et al. 2026);
     BCN Ley Chile idNorma=71271; NCh 1333.</p>`;
 }
@@ -477,16 +659,18 @@ function renderMetodo(body) {
 async function init() {
   initMap();
   try {
-    const [normativa, cultivos, agua, cuencas] = await Promise.all([
+    const [normativa, cultivos, agua, cuencas, humedales] = await Promise.all([
       loadJSON('data/normativa.json'),
       loadJSON('data/cultivos.json'),
       loadJSON('data/estaciones_agua.json'),
       loadJSON('data/cuencas.geojson'),
+      loadJSON('data/humedales.json'),
     ]);
     state.normativa = normativa;
     state.cultivos = cultivos;
     state.agua = agua;
     state.cuencas = cuencas;
+    state.humedales = humedales;
 
     buildCuencas();
     buildComunas();
@@ -512,6 +696,12 @@ async function init() {
       if (e.target.checked) loadRedRiego();
       else if (layers.red) map.removeLayer(layers.red);
     });
+    ['054', '057', '060'].forEach(code => {
+      const el = document.getElementById('chkHum' + code);
+      if (el) el.addEventListener('change', e => loadHumedalesCuenca(code, e.target));
+    });
+    const chkUrb = document.getElementById('chkHumUrbanos');
+    if (chkUrb) chkUrb.addEventListener('change', e => loadHumedalesUrbanos(e.target));
 
     // Ajustar vista a las comunas hortícolas
     const pts = state.cultivos.comunas

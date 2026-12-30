@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       full:
-        description: 'Ejecutar actualización completa (normativa, CIREN, agua, infraestructura y gráficos)'
+        description: 'Ejecutar actualización completa (normativa, CIREN, agua, infraestructura, humedales y gráficos)'
         type: boolean
         default: false
 
@@ -81,6 +81,9 @@ jobs:
       - name: Obtener canales y bocatomas CIREN
         run: python cosechas/scripts/fetch_infraestructura.py
 
+      - name: Obtener inventario de humedales MMA
+        run: python cosechas/scripts/fetch_humedales.py
+
       - name: Reconstruir gráficos y mapas
         run: python cosechas/scripts/build_graficos.py
 
@@ -90,5 +93,5 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add cosechas/data cosechas/docs/normativa.md
           git diff --staged --quiet || \
-            git commit -m "chore(cosechas): sincronización mensual de datos CIREN, normativa y gráficos"
+            git commit -m "chore(cosechas): sincronización mensual de datos CIREN, humedales, normativa y gráficos"
           git push

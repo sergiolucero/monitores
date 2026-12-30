@@ -11,11 +11,11 @@ base de agua.
 | **`air_monitor/`** | Monitor de aire SINCA (MMA): 121 estaciones, 15 regiones, PM2.5/PM10/NO₂/SO₂/CO/O₃ horarios con ICAP + marcas OMS 24 h y contraste opcional con OpenAQ |
 | **`residuos_monitor/`** | Monitor de residuos RETC/SINADER/SIDREP: municipales, industriales no peligrosos, peligrosos y lodos PTAS con series anuales, gráficos, mapa nacional, gestores y Ley REP |
 | **`mapocho/`** | Monitor Mapocho: mediciones de calidad de agua del río Mapocho y sus afluentes (laboratorio SMA 2026, red DGA 2020–2025 y sensores diarios DGA), mapa de estaciones, series por parámetro, superaciones NCh 1333 / DS 53/2013 y descarga CSV |
-| **`cosechas/`** | Tablero de impacto de la minería en la inocuidad de cosechas del Valle Central: catastro hortícola 2021 CIREN/ODEPA por comuna, riesgo por cultivo, cuencas, canales/bocatomas, estaciones DGA y superaciones NCh 1333; umbrales DS 977/96 y Codex/UE |
-| **`endpoints/cosechas/`** | Endpoint de gráficos y mapas de cosechas (Chart.js + Leaflet) respaldado por `cosechas/data/graficos.json` y `cosechas/data/mapas.geojson` |
+| **`cosechas/`** | Tablero **Cosechas + Humedales** del Valle Central: catastro hortícola 2021 CIREN/ODEPA por comuna, riesgo por cultivo, cuencas, canales/bocatomas, estaciones DGA, superaciones NCh 1333 e Inventario Nacional de Humedales (MMA) con capas opcionales por cuenca y estadística de superficie |
+| **`endpoints/cosechas/`** | Endpoint de gráficos y mapas de Cosechas + Humedales (Chart.js + Leaflet) respaldado por `cosechas/data/graficos.json`, `mapas.geojson` y los GeoJSON de humedales |
 | **`endpoints/`** | Página con el catálogo de todos los endpoints JSON/GeoJSON publicados y las fuentes externas consultadas por los scripts |
 | **`dataflow/`** | Página con el diagrama del flujo de datos: cadencias de GitHub Actions, scripts, DuckDB local, JSON/GeoJSON versionados y publicación en GitHub Pages |
-| **`ideas/`** | Hoja de ruta con la tabla de las 5 ideas de `IDEAS.md`, endpoint de prueba, implementación y estado |
+| **`ideas/`** | Hoja de ruta con las 5 ideas de `IDEAS.md` con prototipo y 2 ideas futuras (especies de humedales y peces/vida marina) |
 | **`test/`** | Prototipos documentados de las 5 ideas de `IDEAS.md` para revisión: `/test/idea1/` a `/test/idea5/` |
 | **`OpenWAQ_Plan.md`** | Plan de registro del repositorio de doble monitor, contratos de datos y flujos |
 | **`GemStat_Plan.md`** | Plan detallado del monitor de agua, adaptaciones a fuentes verificadas y advertencias |
@@ -23,7 +23,7 @@ base de agua.
 | **`SOURCES.md`** | Catálogo de fuentes abiertas con endpoints, licencias, frescura y accesibilidad desde scripts |
 | **`water_monitor/openaq_duckdb_santiago.ipynb`** | Flujos DuckDB sobre OpenAQ v3, SINCA, el registro curado Mapocho nov–dic 2026 (Zenodo, CC-BY-4.0) y el catálogo de estaciones DGA |
 
-Estructura desplegada: `/` → inicio, `/water_monitor/` → agua, `/air_monitor/` → aire, `/residuos_monitor/` → residuos, `/mapocho/` → monitor Mapocho, `/cosechas/` → cosechas, `/endpoints/` → catálogo de endpoints, `/endpoints/cosechas/` → gráficos y mapas de cosechas, `/dataflow/` → flujo de datos, `/ideas/` → hoja de ruta de ideas, `/test/` → prototipos de ideas en revisión.
+Estructura desplegada: `/` → inicio, `/water_monitor/` → agua, `/air_monitor/` → aire, `/residuos_monitor/` → residuos, `/mapocho/` → monitor Mapocho, `/cosechas/` → Cosechas + Humedales, `/endpoints/` → catálogo de endpoints, `/endpoints/cosechas/` → gráficos y mapas de Cosechas + Humedales, `/dataflow/` → flujo de datos, `/ideas/` → hoja de ruta de ideas, `/test/` → prototipos de ideas en revisión.
 
 ## Inicio rápido (local)
 
@@ -44,11 +44,12 @@ python mapocho/scripts/build_mapocho.py
 python air_monitor/scripts/fetch_air.py
 python air_monitor/scripts/fetch_openaq.py   # opcional; requiere OPENAQ_API_KEY
 
-# Cosechas: normativa, catastro hortícola CIREN, agua DGA/SMA e infraestructura de riego
+# Cosechas + Humedales: normativa, catastro CIREN, agua DGA/SMA, riego y humedales MMA
 python cosechas/scripts/build_normativa.py
 python cosechas/scripts/fetch_cultivos.py
 python cosechas/scripts/fetch_agua.py
 python cosechas/scripts/fetch_infraestructura.py
+python cosechas/scripts/fetch_humedales.py
 python cosechas/scripts/build_graficos.py
 
 # Residuos: compilar RETC / SINADER / SIDREP / REP en JSON y CSV
@@ -70,7 +71,7 @@ de línea base mensual el día 1 a las 04:30 UTC), `update-air.yml` (cada hora a
 los `:25`, incluye el contraste opcional OpenAQ), `update-residuos.yml` (día 1 a
 las 05:10 UTC, compila los conjuntos anuales del RETC) y `update-cosechas.yml`
 (amenaza hídrica y gráficos cada hora a los `:40`; actualización completa de
-normativa, CIREN, agua, infraestructura y mapas el día 1 a las 07:00 UTC). Cada
+normativa, CIREN, agua, infraestructura, humedales MMA y mapas el día 1 a las 07:00 UTC). Cada
 flujo confirma solo los archivos `data/` de su monitor y no reescribe JSON si el
 contenido no cambió (solo se actualiza la marca `generated_utc` cuando hay
 diferencia real).

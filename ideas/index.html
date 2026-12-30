@@ -111,13 +111,14 @@
   <div class="wrap">
     <div class="eyebrow">Hoja de ruta · /ideas/</div>
     <h1>Ideas para OpenWAQ Chile</h1>
-    <p>Cinco ideas para seguir mejorando los monitores de agua y aire. Cada una ya tiene un prototipo funcional y documentado bajo <code>/test/ideaX/</code>; permanece en revisión hasta su aprobación e integración a producción.</p>
+    <p>Siete ideas para seguir mejorando los monitores de agua, aire y residuos: cinco ya tienen un prototipo funcional bajo <code>/test/ideaX/</code> y dos son líneas futuras de biodiversidad y vida marina.</p>
     <div class="nav-links">
       <a href="../">← Inicio</a>
       <a href="../water_monitor/">Monitor de agua</a>
       <a href="../air_monitor/">Monitor de aire</a>
       <a href="../endpoints/">Endpoints</a>
       <a href="../dataflow/">Flujo de datos</a>
+      <a href="../cosechas/">Cosechas + Humedales</a>
       <a href="../test/">Panel de pruebas</a>
     </div>
   </div>
@@ -125,7 +126,7 @@
 <main>
   <section class="panel">
     <h2>Ideas y prototipos</h2>
-    <p class="sub">Estado actual de las cinco ideas de <code>IDEAS.md</code>. Todas están implementadas como prototipos pendientes de aprobación.</p>
+    <p class="sub">Estado actual de las ideas de <code>IDEAS.md</code>: las ideas 1–5 tienen prototipo pendiente de aprobación; 6 y 7 son ideas futuras.</p>
     <div class="table-wrap">
       <table class="data">
         <thead>
@@ -161,6 +162,18 @@
             <td><a href="../test/idea5/"><code>/test/idea5/</code></a></td>
             <td>Instantánea DGA de embalses, decretos de escasez históricos y vigentes e inventario de lagos y embalses; brecha histórica documentada.</td>
             <td><span class="pill review">En revisión</span></td>
+          </tr>
+          <tr>
+            <td class="idea"><b>6 · Especies de humedales</b><small>Monitoreo de aves y biodiversidad por humedal</small></td>
+            <td><a href="#idea6"><code>#idea6</code></a></td>
+            <td>Monitor de aves y otras especies asociadas a cada humedal, integrando Inventario Nacional de Humedales, SBAP/SIMBIO, iNaturalist y GBIF.</td>
+            <td><span class="pill info">Idea futura</span></td>
+          </tr>
+          <tr>
+            <td class="idea"><b>7 · Peces y vida marina</b><small>Peces, aves marinas y ecosistemas costeros</small></td>
+            <td><a href="#idea7"><code>#idea7</code></a></td>
+            <td>Monitor de peces y vida marina con distribución, estado de conservación, vedas y alertas, usando Sernapesca/Subpesca, SBAP, GBIF/OBIS y ciencia ciudadana.</td>
+            <td><span class="pill info">Idea futura</span></td>
           </tr>
         </tbody>
       </table>
@@ -201,6 +214,18 @@
         <p><b>Datos:</b> <code>ESTACION_EMBALSE</code>, decretos de escasez DGA, inventario de embalses. <b>Límite:</b> la capa actual entrega una sola instantánea (2019-11-12) sin serie histórica.</p>
         <div class="links"><a href="../test/idea5/">Abrir idea 5 →</a></div>
       </article>
+      <article class="card" id="idea6">
+        <h3>6 · Monitor de especies de humedales, destacando aves</h3>
+        <p>Extender Cosechas + Humedales con la biodiversidad de cada humedal: riqueza y abundancia de aves (migratorias, endémicas y amenazadas), más flora, anfibios, reptiles e insectos asociados. Permitiría pasar del polígono del humedal a las especies que lo habitan.</p>
+        <p><b>Datos propuestos:</b> Inventario Nacional de Humedales (MMA), Sistema de Información de la Biodiversidad (SBAP/SIMBIO), iNaturalist y GBIF. <b>Estado:</b> idea futura.</p>
+        <div class="links"><a href="../cosechas/">Ver Cosechas + Humedales →</a></div>
+      </article>
+      <article class="card" id="idea7">
+        <h3>7 · Monitor de peces y vida marina</h3>
+        <p>Monitor de peces y vida marina para la costa y cuencas del sitio: especies nativas e introducidas, hábitat, estado de conservación, vedas, zonas de pesca y varamientos, con capas por cuenca costera y fichas de especies.</p>
+        <p><b>Datos propuestos:</b> Sernapesca/Subpesca, SBAP/SIMBIO, GBIF/OBIS y registros ciudadanos. <b>Estado:</b> idea futura.</p>
+        <div class="links"><a href="../cosechas/">Contexto costero y de cuencas →</a></div>
+      </article>
       <article class="card">
         <h3>Revisión y aprobación</h3>
         <p>Cada prototipo incluye su sección “Documentación del prototipo” y vive bajo <code>/test/</code> sin modificar los monitores de producción. Al aprobar una idea se integra a la navegación y a los flujos de producción.</p>
@@ -214,7 +239,7 @@
 
   <section class="panel">
     <h2>Estado de revisión</h2>
-    <div class="banner">Las cinco ideas están en estado <span class="pill review">En revisión</span>. Los datos que usan son los mismos JSON públicos del sitio; se puede revisar localmente con <code>python -m http.server 8000</code> y abriendo <code>/ideas/</code> o <code>/test/</code>.</div>
+    <div class="banner">Las ideas 1–5 están en estado <span class="pill review">En revisión</span>; las ideas 6 y 7 son <span class="pill info">Ideas futuras</span>. Los datos que usan son los mismos JSON públicos del sitio; se puede revisar localmente con <code>python -m http.server 8000</code> y abriendo <code>/ideas/</code> o <code>/test/</code>.</div>
     <p class="note">Documentación técnica en <code>test/README.md</code>; estado editable en <code>IDEAS.md</code>. Este endpoint resume la hoja de ruta y enlaza cada prototipo.</p>
   </section>
 </main>

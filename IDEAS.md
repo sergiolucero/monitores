@@ -1,8 +1,8 @@
 # Ideas para OpenWAQ Chile
 
-Ideas nuevas para seguir mejorando los monitores de agua y aire.
+Ideas nuevas para seguir mejorando los monitores de agua, aire y residuos.
 
-Vista web: `/ideas/` · prototipos documentados: `/test/idea1/` a `/test/idea5/`.
+Vista web: `/ideas/` · prototipos documentados: `/test/idea1/` a `/test/idea5/` · ideas futuras: 6 y 7.
 
 ## 1. Alertas proactivas por Telegram / WhatsApp / correo
 
@@ -52,3 +52,22 @@ tendencias estacionales y un semáforo por embalse, integrada al selector de ciu
 monitor de agua.
 
 **Estado:** prototipo implementado en `/test/idea5/` (pendiente de aprobación).
+
+## 6. Monitor de especies de humedales, destacando aves
+
+Incorporar a Cosechas + Humedales un monitor de biodiversidad por humedal: aves como grupo
+destacado (riqueza, abundancia, especies migratorias y endémicas) y registros de flora,
+anfibios, reptiles e insectos asociados. Integraría el Inventario Nacional de Humedales (MMA),
+el Sistema de Información de la Biodiversidad (SBAP/SIMBIO) y registros ciudadanos de iNaturalist
+y GBIF, con búsqueda por cuenca/humedal, serie temporal y fichas de especies.
+
+**Estado:** idea futura (sin prototipo); requiere evaluar cobertura y calidad de registros por humedal.
+
+## 7. Monitor de peces y vida marina
+
+Desarrollar un monitor de peces y vida marina para la costa y las cuencas del sitio: especies
+nativas e introducidas, hábitat, estado de conservación, vedas y alertas, zonas de pesca y
+varamientos. Usaría datos abiertos de Sernapesca/Subpesca, SBAP/SIMBIO, GBIF/OBIS y registros
+ciudadanos, con capas por cuenca costera, mapas de distribución y fichas de especies.
+
+**Estado:** idea futura (sin prototipo); requiere priorizar fuentes marinas y costeras.

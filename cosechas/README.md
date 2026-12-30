@@ -1,9 +1,10 @@
-# Cosechas · Impacto de la minería en la inocuidad de cosechas
+# Cosechas + Humedales · Minería, inocuidad y humedales por cuenca
 
 Tablero estático y flujo de datos abiertos para estimar la exposición y el riesgo potencial de
 las cosechas de hortalizas del Valle Central de Chile (cuencas Aconcagua `054`, Maipo-Mapocho
-`057` y Rapel/Cachapoal `060`) frente a pasivos y eventos mineros. Implementa las fases del
-plan [`PLANS/Cosecha.md`](../PLANS/Cosecha.md).
+`057` y Rapel/Cachapoal `060`) frente a pasivos y eventos mineros, incorporando el
+Inventario Nacional de Humedales (MMA) y capas opcionales por cuenca. Implementa las fases
+del plan [`PLANS/Cosecha.md`](../PLANS/Cosecha.md).
 
 Abrir en el sitio: `/cosechas/` (servir con `python -m http.server 8000` o el despliegue nginx).
 Endpoint de gráficos y mapas: [`/endpoints/cosechas/`](../endpoints/cosechas/index.html) (Chart.js + Leaflet).
@@ -16,7 +17,7 @@ Endpoint de gráficos y mapas: [`/endpoints/cosechas/`](../endpoints/cosechas/in
 
 | Archivo | Descripción |
 |---|---|
-| `index.html` + `app.js` | Mapa Leaflet (comunas hortícolas, cuencas, canales/bocatomas, estaciones DGA y superaciones SMA 2026) y panel con pestañas **Cultivos**, **Agua**, **Normativa** y **Método y límites** |
+| `index.html` + `app.js` | Mapa Leaflet (comunas hortícolas, cuencas, canales/bocatomas, estaciones DGA, superaciones SMA 2026 y humedales opcionales por cuenca) y panel con pestañas **Cultivos**, **Agua**, **Humedales**, **Normativa** y **Método y límites** |
 | `docs/normativa.md` | Tablas de umbrales NCh 1333 (riego) y DS 977/96 Art. 160 (alimentos), vacío regulatorio y referencias Codex/UE (generado por `build_normativa.py`) |
 | `data/normativa.json` | Umbrales en formato máquina usado por el tablero |
 | `data/cultivos.json` | Catastro hortícola 2021 CIREN/ODEPA por comuna: hectáreas por especie, clase de riesgo (alto/medio/bajo), riesgo ponderado, superficie bajo riego y polígono simplificado |
@@ -25,6 +26,9 @@ Endpoint de gráficos y mapas: [`/endpoints/cosechas/`](../endpoints/cosechas/in
 | `data/mapas.geojson` | FeatureCollection de las 100 comunas hortícolas 2021 con atributos de riesgo, cuenca y especies principales |
 | `data/cuencas.geojson` | Cuencas y subcuencas de interés (DGA/MOP) |
 | `data/red_riego.json` | Canales y bocatomas CIREN para Valparaíso, Metropolitana y O'Higgins (simplificados, ~1,9 MB, carga diferida) |
+| `data/humedales.json` | Estadísticas del Inventario Nacional de Humedales (MMA/SIMBIO): superficie total, polígonos, tipos, sistemas principales y humedales urbanos declarados por cuenca |
+| `data/humedales_054.geojson`, `humedales_057.geojson`, `humedales_060.geojson` | Polígonos simplificados de humedales por cuenca (~100 m), carga opcional y diferida desde el mapa |
+| `data/humedales_urbanos.geojson` | Humedales urbanos declarados (MMA) en las tres cuencas, con comuna, resolución y superficie |
 
 ## Scripts (sin claves)
 
@@ -34,6 +38,7 @@ python cosechas/scripts/build_normativa.py        # normativa.json + docs/normat
 python cosechas/scripts/fetch_cultivos.py         # CIREN Censo Agropecuario 2021 (capas 23 y 6)
 python cosechas/scripts/fetch_agua.py             # catálogo DGA + superaciones SMA/DGA del repo + cuencas
 python cosechas/scripts/fetch_infraestructura.py  # CIREN canales (19-21) y bocatomas (11-13)
+python cosechas/scripts/fetch_humedales.py         # MMA SIMBIO_HUMEDALES: humedales.json + GeoJSON por cuenca
 python cosechas/scripts/build_graficos.py          # graficos.json + mapas.geojson (endpoint de gráficos y mapas)
 python -m http.server 8000                        # abrir http://localhost:8000/cosechas/
 ```
@@ -50,7 +55,8 @@ El flujo `.github/workflows/update-cosechas.yml` mantiene los datos al día:
   el registro curado SMA/DGA que actualiza `update-water.yml`, el catálogo DGA de
   estaciones de calidad y las series de `/endpoints/cosechas/`.
 * **Mensual (día 1, `07:00 UTC`)**: ejecuta el pipeline completo (`build_normativa.py`,
-  `fetch_cultivos.py`, `fetch_agua.py`, `fetch_infraestructura.py`, `build_graficos.py`).
+  `fetch_cultivos.py`, `fetch_agua.py`, `fetch_infraestructura.py`, `fetch_humedales.py`,
+  `build_graficos.py`).
 * **Manual**: `workflow_dispatch` con la opción `full=true` para la corrida completa.
 
 Los scripts usan `write_json_if_changed`, que ignora `generated_utc`: si los datos no
@@ -69,6 +75,10 @@ cambiaron, el archivo no se reescribe y el workflow no genera commits vacíos.
   superaciones NCh 1333 del episodio Los Bronces/San Francisco: 250 resultados en 17
   estaciones en la ventana 14–20 dic 2026; peor caso cobre 642 mg/L = 3.210× el límite.
 * **BCN Ley Chile** (`idNorma=71271`) — DS 977/96 Art. 160 vigente.
+* **MMA / SIMBIO** — `SIMBIO_HUMEDALES` (ArcGIS): capa 0 Inventario Nacional de Humedales
+  y capa 1 Humedales Urbanos Declarados. La capa de polígonos entrega `HECTAREAS`; la
+  estadística es de superficie total (no hay campo de longitud). En las tres cuencas:
+  11.884 polígonos y 91.658 ha inventariadas, más 25 humedales urbanos declarados.
 
 ## Clasificación de riesgo por cultivo
 
@@ -94,3 +104,6 @@ El **riesgo ponderado** por comuna es Σ(ha × peso). El detalle de especies est
 * 19 comunas costeras de las tres regiones quedan fuera de las cuencas 054/057/060 y se
   etiquetan como “Costera (fuera)”; representan ~4 % de la superficie hortícola.
 * Los valores censurados (`bajo_ld = 1`) son límites de reporte, no mediciones.
+* En el Inventario Nacional de Humedales hay 10.287 polígonos sin nombre o “Sin Información”
+  (37.205 ha); se informan aparte y los polígonos se asignaron a cuenca por centroide
+  (algunos sistemas pueden cruzar límites). La geometría se simplifica (~100 m) para la web.

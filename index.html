@@ -205,7 +205,7 @@
       <a class="badge" href="endpoints/" style="text-decoration:none;color:#fff">📡 Endpoints de datos</a>
       <a class="badge" href="mapocho/" style="text-decoration:none;color:#fff">🌊 Monitor Mapocho</a>
       <a class="badge" href="residuos_monitor/" style="text-decoration:none;color:#fff">♻️ Monitor de residuos</a>
-      <a class="badge" href="endpoints/cosechas/" style="text-decoration:none;color:#fff">🌱 Gráficos y mapas de cosechas</a>
+      <a class="badge" href="endpoints/cosechas/" style="text-decoration:none;color:#fff">🌱 Cosechas + Humedales</a>
       <a class="badge" href="dataflow/" style="text-decoration:none;color:#fff">🔄 Flujo de datos</a>
       <a class="badge" href="ideas/" style="text-decoration:none;color:#fff">💡 Ideas</a>
       <a class="badge" href="test/" style="text-decoration:none;color:#fff">🧪 Ideas en revisión</a>
@@ -218,7 +218,7 @@
   <section class="home-section" aria-labelledby="sec-agua">
     <div class="home-section-head">
       <h2 id="sec-agua">1 · Agua y territorio</h2>
-      <span>Agua · Mapocho · Cosechas</span>
+      <span>Agua · Mapocho · Cosechas+Humedales</span>
     </div>
     <div class="cards">
     <a class="card water" href="water_monitor/">
@@ -275,23 +275,24 @@
       <div class="card-top">
         <div class="card-icon">🌱</div>
         <div>
-          <h2>Cosechas · Minería e inocuidad</h2>
-          <p>Valle Central · Aconcagua, Maipo-Mapocho y Cachapoal</p>
+          <h2>Cosechas + Humedales</h2>
+          <p>Valle Central · Aconcagua, Maipo-Mapocho y Cachapoal · MMA</p>
         </div>
       </div>
       <div class="card-body">
         <div class="stat-row" id="cosechasStats">
           <div class="stat"><div class="l">Hortalizas 2021</div><div class="v">…</div></div>
           <div class="stat"><div class="l">Riesgo alto</div><div class="v">…</div></div>
-          <div class="stat"><div class="l">Estaciones DGA</div><div class="v">…</div></div>
+          <div class="stat"><div class="l">Humedales</div><div class="v">…</div></div>
         </div>
         <p class="desc">
           Catastro hortícola CIREN/ODEPA 2021 por comuna, amenaza hídrica NCh 1333 del registro
-          SMA 2026 / red DGA, canales y bocatomas de riego, y clasificación de cultivos por riesgo
-          de acumulación de metales (hoja, raíz y bulbo alto; fruto y cereal bajo).
+          SMA 2026 / red DGA, canales y bocatomas de riego, clasificación de cultivos por riesgo
+          de acumulación de metales y humedales del Inventario Nacional MMA por cuenca (capas
+          opcionales y estadística de superficie).
         </p>
         <div class="meta" id="cosechasMeta">cargando…</div>
-        <span class="go">Abrir tablero de cosechas →</span>
+        <span class="go">Abrir tablero Cosechas + Humedales →</span>
       </div>
     </a>
     </div>
@@ -367,6 +368,8 @@
           <li><a href="test/idea3/">3 · Aire por comuna<small>Ranking, evolución y descarga de datos</small></a></li>
           <li><a href="test/idea4/">4 · Episodio Los Bronces<small>Reproducción animada del Estero San Francisco</small></a></li>
           <li><a href="test/idea5/">5 · Embalses y sequía<small>Estado histórico y reservas de riego</small></a></li>
+          <li><a href="ideas/#idea6">6 · Especies de humedales<small>Monitor de aves y biodiversidad por humedal</small></a></li>
+          <li><a href="ideas/#idea7">7 · Peces y vida marina<small>Monitor de peces y ecosistemas marinos</small></a></li>
         </ul>
         <a class="future-foot" href="test/">Panel de pruebas /test/ →</a>
       </div>
@@ -742,16 +745,17 @@
   Promise.all([
     fetch("cosechas/data/cultivos.json", { cache: "no-store" }).then((r) => r.json()),
     fetch("cosechas/data/estaciones_agua.json", { cache: "no-store" }).then((r) => r.json()),
-  ]).then(([cul, agua]) => {
+    fetch("cosechas/data/humedales.json", { cache: "no-store" }).then((r) => r.json()),
+  ]).then(([cul, agua, hum]) => {
     const r = cul.resumen || {};
     const pctAlto = r.ha_hortalizas ? Math.round((r.ha_alto / r.ha_hortalizas) * 100) : 0;
     const peor = (agua.superaciones_por_estacion || [])[0];
     stats.innerHTML =
       `<div class="stat"><div class="l">Hortalizas 2021</div><div class="v">${nf.format(r.ha_hortalizas || 0)} ha</div></div>` +
       `<div class="stat"><div class="l">Riesgo alto</div><div class="v">${nf.format(r.ha_alto || 0)} ha (${pctAlto}%)</div></div>` +
-      `<div class="stat"><div class="l">Estaciones DGA</div><div class="v">${nf.format((agua.catalogo_dga || []).length)}</div></div>`;
+      `<div class="stat"><div class="l">Humedales</div><div class="v">${nf.format((hum.total || {}).area_ha || 0)} ha</div></div>`;
     meta.textContent =
-      `${r.comunas || 0} comunas · 3 cuencas · ` +
+      `${r.comunas || 0} comunas · ${nf.format((hum.total || {}).n || 0)} polígonos de humedales MMA · ` +
       (peor ? `máx. excedencia NCh 1333: ${nf.format(peor.max_times_limit)}× ${peor.peor_parametro}` : "sin superaciones recientes");
   }).catch(() => {
     meta.textContent = "datos en cosechas/data/";

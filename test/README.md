@@ -1,6 +1,8 @@
 # Prototipos en revisión (`/test/`)
 
-Implementaciones de las cinco ideas de `IDEAS.md` para revisión y aprobación.
+Implementaciones de las cinco ideas con prototipo de `IDEAS.md` para revisión y aprobación.
+Las ideas futuras 6 (especies de humedales) y 7 (peces y vida marina) están documentadas en
+`/ideas/#idea6` y `/ideas/#idea7` y aún no tienen prototipo.
 Cada una es un endpoint estático documentado en `/test/ideaX/`; ninguna se ha
 integrado aún a la navegación principal de producción.
 
@@ -25,7 +27,7 @@ python -m http.server 8000
 
 ## Estado y aprobación
 
-- Estado actual: **pendiente de aprobación** para las cinco ideas.
+- Estado actual: **pendiente de aprobación** para las cinco ideas con prototipo; las ideas 6 y 7 son futuras.
 - La tabla de revisión está en `/test/` (`test/index.html`).
 - Aprobar o pedir cambios por issue/PR del repositorio; al aprobar se integra la
   idea a la navegación y a los flujos de producción y se retira de `/test/`.

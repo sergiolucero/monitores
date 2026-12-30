@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Cosechas · Impacto de la minería en la inocuidad de cosechas</title>
+<title>Cosechas + Humedales · Minería, inocuidad y humedales por cuenca</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
@@ -59,7 +59,7 @@
   .sync { font-size: 11.5px; opacity: .88; text-align: right; line-height: 1.35; }
 
   .kpis {
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 10px; padding: 12px 20px 4px;
   }
   .kpi {
@@ -127,7 +127,7 @@
     border-color: #bbf7d0; border-bottom: 1px solid #f0fdf4;
     margin-bottom: -1px;
   }
-  .tab-body { flex: 1; overflow-y: auto; padding: 12px; min-height: 0; font-size: 12.5px; }
+  .tab-body { flex: 1; overflow-y: auto; overflow-x: auto; padding: 12px; min-height: 0; font-size: 12.5px; }
   .tab-body h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .5px;
     color: var(--muted); margin: 14px 0 6px; }
   .tab-body h3:first-child { margin-top: 0; }
@@ -173,27 +173,29 @@
   .footnote { font-size: 11px; color: var(--muted); padding: 0 20px 14px; line-height: 1.5; }
   .footnote a { color: var(--brand-dark); }
 
+  @media (max-width: 1150px) {
+    .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
   @media (max-width: 1050px) {
-    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .layout { grid-template-columns: 1fr; }
     #map { min-height: 360px; }
   }
   @media (max-width: 600px) {
-    .kpis { padding: 10px 12px 2px; }
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px 12px 2px; }
     .layout, .footnote { padding-left: 12px; padding-right: 12px; }
     header.topbar { padding: 10px 12px; }
   }
 </style>
 </head>
 <body>
-<div class="credit-bar" role="banner" aria-label="Crédito">Monitor Agua+Aire creado por Sergio Lucero (<a href="https://quant.cl" target="_blank" rel="noopener">Quant.cl</a>)</div>
+<div class="credit-bar" role="banner" aria-label="Crédito">Monitor Agua+Aire+Cosechas+Humedales creado por Sergio Lucero (<a href="https://quant.cl" target="_blank" rel="noopener">Quant.cl</a>)</div>
 
 <header class="topbar">
   <div class="brand">
     <div class="leaf" aria-hidden="true"></div>
     <div>
-      <h1>Cosechas · Minería e inocuidad de cosechas</h1>
-      <p>Valle Central de Chile · cuencas Aconcagua, Maipo-Mapocho y Cachapoal ·
+      <h1>Cosechas + Humedales · Minería, inocuidad y humedales</h1>
+      <p>Valle Central de Chile · cuencas Aconcagua, Maipo-Mapocho y Cachapoal · humedales MMA ·
         <a href="../">Inicio</a> · <a href="../water_monitor/">Monitor de agua</a></p>
     </div>
   </div>
@@ -211,6 +213,8 @@
     <div class="k-value" id="kpiEst">—</div><div class="k-sub">catálogo de calidad de agua</div></div>
   <div class="kpi"><div class="k-label">Máx. excedencia NCh 1333</div>
     <div class="k-value" id="kpiMax">—</div><div class="k-sub" id="kpiMaxSub">ventana 14–20 dic 2026</div></div>
+  <div class="kpi"><div class="k-label">Humedales (3 cuencas)</div>
+    <div class="k-value" id="kpiHum">—</div><div class="k-sub" id="kpiHumSub">MMA · Inventario Nacional</div></div>
 </section>
 
 <div class="layout">
@@ -222,6 +226,10 @@
       <label class="layer-toggle"><input type="checkbox" id="chkEvento" checked /> Superaciones SMA</label>
       <label class="layer-toggle"><input type="checkbox" id="chkDga" checked /> Estaciones DGA</label>
       <label class="layer-toggle"><input type="checkbox" id="chkRed" /> Canales y bocatomas</label>
+      <label class="layer-toggle"><input type="checkbox" id="chkHum054" /> Humedales Aconcagua</label>
+      <label class="layer-toggle"><input type="checkbox" id="chkHum057" /> Humedales Maipo-Mapocho</label>
+      <label class="layer-toggle"><input type="checkbox" id="chkHum060" /> Humedales Cachapoal</label>
+      <label class="layer-toggle"><input type="checkbox" id="chkHumUrbanos" /> Urbanos declarados</label>
     </div>
     <div id="map"></div>
     <div class="legend">
@@ -230,6 +238,9 @@
       <span class="sw"><span class="dot" style="background:#f59e0b"></span> DGA 2020–2025 supera NCh 1333</span>
       <span class="sw"><span class="dot" style="background:#64748b"></span> estación DGA</span>
       <span class="sw"><span class="dot" style="background:#2563eb"></span> canal / bocatoma</span>
+      <span class="sw"><span class="dot" style="background:#0d9488"></span> humedales continentales</span>
+      <span class="sw"><span class="dot" style="background:#0891b2"></span> artificiales</span>
+      <span class="sw"><span class="dot" style="background:#7c3aed"></span> urbanos declarados</span>
     </div>
   </section>
 
@@ -237,6 +248,7 @@
     <div class="tabs" role="tablist">
       <button class="tab active" data-tab="cultivos" role="tab">Cultivos</button>
       <button class="tab" data-tab="agua" role="tab">Agua</button>
+      <button class="tab" data-tab="humedales" role="tab">Humedales</button>
       <button class="tab" data-tab="normativa" role="tab">Normativa</button>
       <button class="tab" data-tab="metodo" role="tab">Método y límites</button>
     </div>
@@ -246,7 +258,8 @@
 
 <p class="footnote" id="footnote">
   Datos abiertos: Catastro Hortícola 2021 (CIREN/ODEPA), estaciones de calidad de agua DGA,
-  canales y bocatomas CIREN, registro de fiscalización SMA 2026 (Zenodo, CC-BY-4.0).
+  canales y bocatomas CIREN, Inventario Nacional de Humedales (MMA/SIMBIO) y registro de
+  fiscalización SMA 2026 (Zenodo, CC-BY-4.0).
   El cruce es indicativo: no existe monitoreo de metales en alimentos predio por predio.
   Ver <code>cosechas/docs/normativa.md</code> y <code>PLANS/Cosecha.md</code>.
 </p>

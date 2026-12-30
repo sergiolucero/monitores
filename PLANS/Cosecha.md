@@ -1,4 +1,4 @@
-# Plan de Trabajo: Impacto de la Minería en la Inocuidad de Cosechas (Valle Central)
+# Plan de Trabajo: Impacto de la Minería en la Inocuidad de Cosechas + Humedales (Valle Central)
 
 ## 1. Objetivo General
 Desarrollar una metodología basada en datos públicos y una visualización espacial que permita identificar el nivel de exposición y riesgo potencial de las cosechas de hortalizas en el Valle Central de Chile (cuencas del Aconcagua, Maipo-Mapocho y Cachapoal) frente a pasivos y eventos mineros.
@@ -14,8 +14,8 @@ Primera implementación operativa en el directorio [`cosechas/`](../cosechas/REA
 | 1 · Normativa | **Hecha** | `cosechas/docs/normativa.md` + `data/normativa.json` generados por `scripts/build_normativa.py`; NCh 1333 reutilizada de `water_monitor/data/standards.json`; DS 977/96 Art. 160 extraído del texto consolidado BCN. |
 | 2 · Datos | **Parcial** | Catastro hortícola 2021 CIREN/ODEPA (100 comunas), superficie bajo riego 2021, catálogo DGA (283 estaciones en las 3 cuencas), canales/bocatomas CIREN (15.962 trazados y 1.574 bocatomas) y superaciones SMA 2026 / red DGA 2020–2025 del registro curado del repo. Faltan series químicas propias para Aconcagua y Cachapoal. |
 | 3 · Vulnerabilidad | **Hecha** | Clasificación de ~70 especies en riesgo alto/medio/bajo y riesgo ponderado por comuna (`scripts/fetch_cultivos.py` → `data/cultivos.json`). |
-| 4 · Cruce y visualización | **Hecha (comunal)** | Tablero Leaflet (`cosechas/index.html` + `app.js`): comunas hortícolas coloreadas por riesgo, cuencas, canales/bocatomas, estaciones DGA y superaciones SMA; panel con Cultivos, Agua, Normativa y Método. Endpoint de gráficos y mapas en `/endpoints/cosechas/` (`cosechas/data/graficos.json` + `mapas.geojson`, generados por `scripts/build_graficos.py`). |
-| 5 · Documentación | **Parcial** | README y normativa documentados; falta informe narrativo de hallazgos y mapas exportados (PNG/SVG). |
+| 4 · Cruce y visualización | **Hecha (comunal + humedales)** | Tablero Leaflet (`cosechas/index.html` + `app.js`): comunas hortícolas coloreadas por riesgo, cuencas, canales/bocatomas, estaciones DGA y superaciones SMA; capas opcionales de humedales por cuenca (MMA) y panel con Cultivos, Agua, Humedales, Normativa y Método. Endpoint de gráficos y mapas en `/endpoints/cosechas/` (`cosechas/data/graficos.json` + `mapas.geojson`, generados por `scripts/build_graficos.py`). |
+| 5 · Documentación | **Parcial** | README, normativa y capa de humedales documentados; falta informe narrativo de hallazgos y mapas exportados (PNG/SVG). |
 
 ### Hallazgos de la primera implementación
 
@@ -23,6 +23,7 @@ Primera implementación operativa en el directorio [`cosechas/`](../cosechas/REA
 * **Superficie hortícola:** 26.368 ha en las tres regiones (Censo 2021), de las cuales 13.301 ha (50,4 %) son especies de hoja, raíz o bulbo (riesgo alto).
 * **Amenaza hídrica documentada:** 250 superaciones NCh 1333 en 17 estaciones (ventana 14–20 dic 2026), con máximo de cobre 642 mg/L = 3.210× el límite en SF-VTO; para Aconcagua y Cachapoal solo hay catálogo de estaciones.
 * **Escala:** el catastro entrega hectáreas por comuna (no predios), por lo que el cruce es municipal y de priorización; 19 comunas costeras quedan fuera de las tres cuencas (~4 % de la superficie).
+* **Humedales (MMA/SIMBIO):** 11.884 polígonos y 91.658 ha inventariadas en las tres cuencas (Aconcagua 15.640 ha, Maipo-Mapocho 44.508 ha, Rapel/Cachapoal 31.510 ha), con 25 humedales urbanos declarados. La capa entrega `HECTAREAS` (no longitud); 10.287 polígonos figuran como “Sin Información” y se informa su magnitud aparte.
 
 ### Pendientes sugeridos
 
@@ -81,13 +82,17 @@ monitores/cosechas/          # implementación en este monorepositorio
 │   ├── cuencas.geojson      # cuencas y subcuencas de interés
 │   ├── graficos.json        # series agregadas para el endpoint de gráficos
 │   ├── mapas.geojson        # comunas hortícolas 2021 como FeatureCollection
-│   └── red_riego.json       # canales y bocatomas CIREN
+│   ├── red_riego.json       # canales y bocatomas CIREN
+│   ├── humedales.json       # estadísticas MMA por cuenca y tipo
+│   ├── humedales_0xx.geojson# polígonos opcionales por cuenca (054/057/060)
+│   └── humedales_urbanos.geojson # humedales urbanos declarados MMA
 ├── scripts/
 │   ├── common.py
 │   ├── build_normativa.py
 │   ├── fetch_cultivos.py
 │   ├── fetch_agua.py
 │   ├── fetch_infraestructura.py
+│   ├── fetch_humedales.py   # MMA SIMBIO_HUMEDALES (inventario + urbanos)
 │   └── build_graficos.py    # graficos.json + mapas.geojson
 ├── docs/
 │   └── normativa.md         # umbrales y vacío regulatorio
