@@ -150,7 +150,13 @@ def arcgis_all(url: str, out_fields: str, *, where: str = "1=1", geometry: bool 
         if return_centroid:
             params["returnCentroid"] = "true"
         d = get_json(url, params)
-        page = d.get("features", []) or []
+        if not isinstance(d, dict):
+            raise RuntimeError(f"Respuesta ArcGIS inválida de {url}: {str(d)[:200]}")
+        if d.get("error"):
+            raise RuntimeError(f"Error ArcGIS de {url}: {d['error']}")
+        if "features" not in d:
+            raise RuntimeError(f"Respuesta ArcGIS sin 'features' de {url}: {str(d)[:200]}")
+        page = d.get("features") or []
         feats.extend(page)
         if not d.get("exceededTransferLimit") or not page:
             break
@@ -220,11 +226,18 @@ def region_for_point(lon: float, lat: float, regiones: list[dict]) -> str | None
 
 
 def load_conaf_fires() -> tuple[list[dict], dict]:
-    feats = arcgis_all(
-        CONAF_INCENDIOS,
+    fields = (
         "id,nombre,estado,num_reg,reg_id,f_inicio,f_control,f_extincion,sup_total,lat,lon,"
-        "ambito,snaspe,comuna,provincia,region,reg_order,nom_order",
+        "ambito,snaspe,comuna,provincia,region,reg_order,nom_order"
     )
+    feats: list[dict] = []
+    for attempt in range(3):
+        feats = arcgis_all(CONAF_INCENDIOS, fields)
+        if feats:
+            break
+        if attempt < 2:
+            print("  aviso: incendios CONAF devolvió 0 registros; reintentando en 5 s…", flush=True)
+            time.sleep(5)
     fires = []
     for ft in feats:
         a = ft.get("attributes") or {}
@@ -528,9 +541,31 @@ def write_json_if_changed(path: Path, payload: dict) -> bool:
     return True
 
 
+def previous_doc(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
 def main() -> int:
     DATA.mkdir(parents=True, exist_ok=True)
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    target = DATA / "incendios.json"
+    prev = previous_doc(target)
+    warnings: list[str] = []
+
+    def keep_prev(key: str, current: dict, has_data, label: str) -> dict:
+        if has_data(current):
+            return current
+        old = prev.get(key) if isinstance(prev, dict) else None
+        if isinstance(old, dict) and has_data(old):
+            msg = f"{label}: la fuente devolvió 0 registros; se conserva la copia anterior."
+            warnings.append(msg)
+            print(f"  aviso: {msg}", flush=True)
+            return old
+        return current
+
     print("Cargando regiones CONAF…", flush=True)
     regiones = build_region_index()
     print("Cargando incendios CONAF…", flush=True)
@@ -545,6 +580,12 @@ def main() -> int:
     print("Cargando focos de calor NASA FIRMS…", flush=True)
     firms = load_firms(regiones)
     print(f"  {firms['total']} focos 7d · {firms['last_24h']} en 24h", flush=True)
+
+    # Si una fuente responde vacía de forma anómala, conservar la última sección buena
+    conaf = keep_prev("conaf", conaf, lambda c: (c.get("total") or {}).get("fires", 0) > 0, "CONAF incendios")
+    boton = keep_prev("boton_rojo", boton, lambda b: (b.get("n_records") or 0) > 0, "CONAF Botón Rojo")
+    riesgo = keep_prev("riesgo", riesgo, lambda r: (r.get("n") or 0) > 0, "CONAF riesgo")
+    firms = keep_prev("firms", firms, lambda f: (f.get("total") or 0) > 0, "NASA FIRMS")
 
     payload = {
         "generated_utc": now,
@@ -594,8 +635,9 @@ def main() -> int:
         "boton_rojo": boton,
         "riesgo": riesgo,
         "firms": firms,
+        "warnings": warnings,
     }
-    changed = write_json_if_changed(DATA / "incendios.json", payload)
+    changed = write_json_if_changed(target, payload)
     print(f"incendios.json {'actualizado' if changed else 'sin cambios'}", flush=True)
     return 0
 

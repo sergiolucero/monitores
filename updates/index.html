@@ -217,9 +217,11 @@
     <div class="kpis" id="kpis"></div>
     <div class="legend">
       <b>Cómo leer los estados.</b>
-      <span class="pill st-ok">Al día</span> marca dentro del umbral de su cadencia (horaria ≤ 3 h, SINCA ≤ 24 h,
+      <span class="pill st-ok">Al día</span> marca dentro del umbral de su cadencia (horaria ≤ 10 h, SINCA ≤ 24 h,
       residuos ≤ 45 días) o, en archivos que solo se reescriben cuando cambia el contenido, workflow con
-      ejecución exitosa reciente.
+      ejecución exitosa reciente. Los cron horarios de GitHub Actions no son puntuales: en este repositorio
+      el scheduler los ejecuta con rezago (observado ~3–4 corridas/día, cada 5–8 h), por eso el umbral
+      horario es de 10 h.
       <span class="pill st-late">Atrasado</span> sin actualizar dentro del umbral esperado.
       <span class="pill st-missing">Sin datos</span> archivo ilegible o sin marca de tiempo.
       <span class="pill st-optional">Opcional inactivo</span> fuente opcional sin configurar (p. ej. OpenAQ sin clave).
@@ -506,7 +508,7 @@
       script: "water_monitor/scripts/fetch_dga.py → build_static_data.py → check_alerts.py",
       workflow: ".github/workflows/update-water.yml",
       cadence: "hourly", cadenceLabel: "Horaria · :15 UTC",
-      mode: "live", staleAfterH: 3,
+      mode: "live", staleAfterH: 10,
       probe(doc) {
         const ts = parseTs(doc.fetched_utc);
         const steps = doc.steps || {};
@@ -527,7 +529,7 @@
       script: "water_monitor/scripts/fetch_dga.py",
       workflow: ".github/workflows/update-water.yml",
       cadence: "hourly", cadenceLabel: "Horaria · :15 UTC",
-      mode: "live", staleAfterH: 3,
+      mode: "live", staleAfterH: 10,
       probe(doc) {
         return { ts: parseTs(doc.fetched_utc), extras: [{ text: `${fmtNum(doc.count)} estaciones en la capa` }] };
       }
@@ -539,7 +541,7 @@
       script: "water_monitor/scripts/fetch_dga.py",
       workflow: ".github/workflows/update-water.yml",
       cadence: "hourly", cadenceLabel: "Horaria · :15 UTC",
-      mode: "live", staleAfterH: 3,
+      mode: "live", staleAfterH: 10,
       probe(doc) {
         return { ts: parseTs(doc.fetched_utc), extras: [{ text: `${fmtNum(doc.count)} embalses/lagos` }] };
       }
@@ -551,7 +553,7 @@
       script: "water_monitor/scripts/build_static_data.py (desde stations/*.json)",
       workflow: ".github/workflows/update-water.yml",
       cadence: "hourly", cadenceLabel: "Horaria · :15 UTC",
-      mode: "live", staleAfterH: 3,
+      mode: "live", staleAfterH: 10,
       probe(doc) {
         return { ts: parseTs(doc.generated_utc), extras: [{ text: `${fmtNum((doc.features || []).length)} estaciones en el mapa` }] };
       }
@@ -563,7 +565,7 @@
       script: "water_monitor/scripts/check_alerts.py",
       workflow: ".github/workflows/update-water.yml",
       cadence: "hourly", cadenceLabel: "Horaria · :15 UTC",
-      mode: "live", staleAfterH: 3,
+      mode: "live", staleAfterH: 10,
       probe(doc) {
         const cities = Object.values(doc.cities || {});
         const alerts = cities.reduce((s, c) => s + (c.active_alerts || 0), 0);
@@ -634,7 +636,7 @@
       script: "water_monitor/scripts/build_water_history.py",
       workflow: ".github/workflows/update-water.yml",
       cadence: "hourly", cadenceLabel: "Revisión horaria · :15 UTC",
-      mode: "gated", workflowFreshH: 3, staleAfterH: 3,
+      mode: "gated", workflowFreshH: 10, staleAfterH: 10,
       gatedNote: "Ventana móvil de 7 días; solo se reescribe si aparecen superaciones nuevas.",
       probe(doc) {
         return {
@@ -656,7 +658,7 @@
       script: "mapocho/scripts/build_mapocho.py (DuckDB local)",
       workflow: ".github/workflows/update-water.yml",
       cadence: "hourly", cadenceLabel: "Horaria · :15 UTC (registro mensual)",
-      mode: "gated", workflowFreshH: 3, staleAfterH: 3,
+      mode: "gated", workflowFreshH: 10, staleAfterH: 10,
       gatedNote: "El JSON se reconstruye cada hora pero solo se reescribe si cambia el contenido; el registro Zenodo (DuckDB) se refresca en la corrida mensual.",
       probe(doc) {
         const cov = doc.coverage || {};
@@ -747,14 +749,14 @@
       script: "incendios/scripts/fetch_incendios.py",
       workflow: ".github/workflows/update-incendios.yml",
       cadence: "hourly", cadenceLabel: "Horaria · :50 UTC",
-      mode: "gated", workflowFreshH: 3, staleAfterH: 3,
+      mode: "gated", workflowFreshH: 10, staleAfterH: 10,
       gatedNote: "El archivo solo se reescribe si cambia el contenido (write_json_if_changed).",
       probe(doc) {
         const c = doc.conaf || {};
         const extras = [];
         if (c.period && c.period.end) extras.push({ text: `Último día con registro: ${c.period.end}` });
         if (c.total && c.total.fires != null) extras.push({ text: `${fmtNum(c.total.fires)} incendios en la temporada` });
-        return { ts: parseTs(doc.generated_utc), extras };
+        return { ts: parseTs(doc.generated_utc), extras, issues: Array.isArray(doc.warnings) ? doc.warnings : [] };
       }
     },
     {
@@ -764,7 +766,7 @@
       script: "incendios/scripts/fetch_incendios.py",
       workflow: ".github/workflows/update-incendios.yml",
       cadence: "hourly", cadenceLabel: "Horaria · :50 UTC",
-      mode: "gated", workflowFreshH: 3, staleAfterH: 3,
+      mode: "gated", workflowFreshH: 10, staleAfterH: 10,
       gatedNote: "Pronóstico de los próximos días resumido por fecha, región y comuna.",
       probe(doc) {
         const br = doc.boton_rojo || {};
@@ -782,7 +784,7 @@
       script: "incendios/scripts/fetch_incendios.py",
       workflow: ".github/workflows/update-incendios.yml",
       cadence: "hourly", cadenceLabel: "Horaria · :50 UTC",
-      mode: "gated", workflowFreshH: 3, staleAfterH: 3,
+      mode: "gated", workflowFreshH: 10, staleAfterH: 10,
       gatedNote: "Pronóstico de riesgo (Nulo a Muy alto) resumido por nivel y región.",
       probe(doc) {
         const r = doc.riesgo || {};
@@ -799,7 +801,7 @@
       script: "incendios/scripts/fetch_incendios.py",
       workflow: ".github/workflows/update-incendios.yml",
       cadence: "hourly", cadenceLabel: "Horaria · :50 UTC",
-      mode: "gated", workflowFreshH: 3, staleAfterH: 3,
+      mode: "gated", workflowFreshH: 10, staleAfterH: 10,
       note: "Detecciones térmicas satelitales, no necesariamente incendios confirmados por CONAF.",
       probe(doc) {
         const f = doc.firms || {};
@@ -891,7 +893,7 @@
       script: "cosechas/scripts/fetch_agua.py",
       workflow: ".github/workflows/update-cosechas.yml",
       cadence: "hourly", cadenceLabel: "Horaria · :40 UTC",
-      mode: "gated", workflowFreshH: 3, staleAfterH: 3,
+      mode: "gated", workflowFreshH: 10, staleAfterH: 10,
       gatedNote: "Se recalcula en el job horario; solo se reescribe si cambia el contenido.",
       probe(doc) {
         const v = doc.ventana_superaciones || {};
@@ -908,7 +910,7 @@
       script: "cosechas/scripts/build_graficos.py",
       workflow: ".github/workflows/update-cosechas.yml",
       cadence: "hourly", cadenceLabel: "Horaria · :40 UTC",
-      mode: "gated", workflowFreshH: 3, staleAfterH: 3,
+      mode: "gated", workflowFreshH: 10, staleAfterH: 10,
       gatedNote: "Se recalcula en el job horario; solo se reescribe si cambia el contenido.",
       probe(doc) {
         const k = doc.kpis || {};
@@ -956,7 +958,7 @@
       status = probe.customStatus;
       statusSub = probe.statusSub || (probe.issues && probe.issues[0]) || "";
     } else if (src.mode === "gated") {
-      const wfFreshH = src.workflowFreshH || src.staleAfterH || 3;
+      const wfFreshH = src.workflowFreshH || src.staleAfterH || 10;
       const fallbackH = src.staleAfterH || wfFreshH;
       if (wfSuccessAgeH != null && wfSuccessAgeH <= wfFreshH) {
         status = "ok";
@@ -1281,6 +1283,7 @@
     if (wfSub) {
       const ts = actions.ts ? fmtChile(actions.ts) : "—";
       wfSub.innerHTML = `Hasta 30 corridas por workflow en la rama <code>main</code> · consultado ${actions.fromCache ? "desde caché local" : "en vivo"} (${esc(ts)}, hora de Chile). ` +
+        `Los <code>schedule</code> de GitHub Actions son best-effort: se ejecutan con rezago variable (en este repositorio, ~cada 5–8 h aunque el cron sea horario). ` +
         `Cada carga hace como máximo 5 consultas a la API pública de GitHub (límite sin clave: 60/h por IP).`;
     }
   }
